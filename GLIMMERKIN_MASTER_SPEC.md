@@ -1636,7 +1636,7 @@ not a rare one, not the plain fallback) of a type with a trial has one in about 
 The trial is a stone arch set into a wall next to the planned route, like a treasure vault, so nothing on the way to the
 portal depends on it. It is placed after the world is proven finishable and from numbers of its own
 (`seed ^ 0x7c1a15`), so a world with a trial is the same world as without it, cell for cell, apart from the arch and
-its clues. Each world type will get its own trial (`TRIALS`); this first one is Stonesong's.
+its clues. Each world type has its own trial (`TRIALS`).
 
 **The rune lock (Stonesong).** The lock takes three runes, each one of the six littles' kinds, all different, in an
 order. Three carved stones lie on bare floor the route reaches, each with one clue; walking onto one reads it (a
@@ -1674,6 +1674,20 @@ takes three to seven pours at the fewest, and a try allows two moves more than t
 amount (won), when its moves run out, or with "Start again" (only once a pour has been made); then the pools fill
 afresh. After a try the sheet says the closest any pool came. A sealed puzzle says how few pours it takes.
 
+**Stepping song (Cloudspire).** Added 29 November 2026. Four coloured pads. The wind plays a tune on them (each pad
+lights and sounds its own note) and the player steps it back by tapping the pads. Round 1 is two notes and each round
+adds the next note of the same tune, to six in round 5 (`stepTune`, made with the world; never one pad three times
+running). The round plays by itself when the sheet opens and after each round; "Hear it again" plays it again, free. A
+wrong step is a try, and the round starts over. Stepping all five rounds wins.
+
+**Boulder push (Mossroot).** Added 29 November 2026. A board six wide and five high with walls, slick moss, three plates
+and three mossy boulders, and the Glimmerkin. Tap a square to walk there, or a boulder beside the Glimmerkin to push it
+one square away; a boulder pushed onto slick moss slides on until a wall, a boulder or the edge stops it (the Glimmerkin
+never slides). The board is made from a number kept with the world, when the arch is first opened (`boulderBoard`), and
+kept only if a search finds every plate pressed in five to fourteen pushes. One undo each try. A try ends with "Start
+again" (once a push has been made), or by itself when a boulder is stuck with no way to finish and the undo is spent;
+then the board is set out afresh. A sealed board says how few pushes it takes.
+
 A right order opens the arch: a trial badge and 15 stardust added to what the quest carries home (`TRIAL_DUST`), with a
 sheet that says so. A third wrong try seals it: the sheet shows the right order and says that nothing is lost and the
 quest carries on. Tapping a won or sealed arch afterwards only says which it is. The arch glows violet while it can be
@@ -1682,8 +1696,8 @@ tried, gold when won and dark, crossed, when sealed; the carved stones glow unti
 The journal lists "Trials · N won of M tried", with a badge for each trial and how many times it was won. Saved in the
 quest only (the trial's state lives on its cell, `trial`: `id`, `tries`, `past`, `sel`, `found`, `done`, `sealed`, and
 the lock's `ans` and `clues`; a carved stone's cell has `rune`, its clue's number), and at home as `j.trials`
-(`tried`, `won`, `kinds`). What's new (news versions 49, 50 for the potion pot, and 51 for mirror light and tide pools) tells of it, and How it works has a line on it. Rare seeds for each badge and the trial cape come
-later. `test/trials.test.js` checks 20,000 locks, 4,000 worlds, the potion pot's mixes, 5,000 mirror boards and 5,000 tide pools puzzles; `test/trials.py` plays the lock in the browser.
+(`tried`, `won`, `kinds`). What's new (news versions 49, 50 for the potion pot, 51 for mirror light and tide pools, and 52 for the stepping song and boulder push) tells of it, and How it works has a line on it. Rare seeds for each badge and the trial cape come
+later. `test/trials.test.js` checks 20,000 locks, 4,000 worlds, the potion pot's mixes, 5,000 mirror boards, 5,000 tide pools puzzles, 5,000 tunes and 300 boulder boards; `test/trials.py` plays the lock in the browser.
 
 ### 4.6 The save document
 

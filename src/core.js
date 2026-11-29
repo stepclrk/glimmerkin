@@ -580,13 +580,15 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
       }
       if (T && id === 'mirror') Object.assign(T, mirrorBoard(rt));
       if (T && id === 'pools') Object.assign(T, poolsPuzzle(rt));
+      if (T && id === 'song') Object.assign(T, stepTune(rt));
+      if (T && id === 'boulder') T.seed = rt.int(1, 2e9);   // the board is made when the arch is first opened
       if (T && T.id) { const k = rt.pick(ok); world.trial = { x: k % W, y: (k - k % W) / W, id }; cells[k].trial = T; }
     }
   }
   return world;
 }
 /* ---------- trials (section 4.4.17): small sealed rooms that can be failed, but never the quest ---------- */
-const TRIALS = { rune: { name: 'The rune lock', biome: 'stonesong' }, potion: { name: 'The potion pot', biome: 'emberfall' }, mirror: { name: 'Mirror light', biome: 'gloamglass' }, pools: { name: 'Tide pools', biome: 'tidehollow' } };
+const TRIALS = { rune: { name: 'The rune lock', biome: 'stonesong' }, potion: { name: 'The potion pot', biome: 'emberfall' }, mirror: { name: 'Mirror light', biome: 'gloamglass' }, pools: { name: 'Tide pools', biome: 'tidehollow' }, song: { name: 'Stepping song', biome: 'cloudspire' }, boulder: { name: 'Boulder push', biome: 'mossroot' } };
 const TRIAL_IDS = Object.keys(TRIALS), TRIAL_RATE = 1 / 3, TRIAL_TRIES = 3;
 /* The rune lock: three different littles' kinds in an order, and three clues carved on stones around the world that
    between them leave only that order. A clue is one of: a kind's place, a kind in the lock but not in some place,
@@ -695,6 +697,58 @@ function poolsPuzzle(r) {
     return { sizes, start, st: start.slice(), goal, moves: d + 2, used: 0 };
   }
   return { sizes: [3, 5, 8], start: [0, 0, 8], st: [0, 0, 8], goal: 4, moves: 8, used: 0 };
+}
+/* Stepping song (Cloudspire): four pads; the wind plays a tune on them and the player steps it back. Round 1 is two
+   notes, and each round adds one, to six notes in round 5. */
+const SONG_PADS = 4, SONG_ROUNDS = 5;
+function stepTune(r) { const tune = []; while (tune.length < SONG_ROUNDS + 1) { const p = r.int(0, SONG_PADS - 1); if (tune.length >= 2 && tune[tune.length - 1] === p && tune[tune.length - 2] === p) continue; tune.push(p); } return { tune, round: 1, step: 0 }; }
+/* Boulder push (Mossroot): push the mossy boulders onto the plates on a small board. A boulder pushed onto slick moss
+   slides on until something stops it (a wall, a boulder or the edge). The player never slides. Boards are made by
+   search: a board is kept only if every boulder can be put on a plate, in at least five pushes. */
+const BOULDER_W = 6, BOULDER_H = 5, BOULDER_D = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+function boulderPush(B, st, i, h) {   // st: { p: player cell, b: boulder cells }; pushes boulder i in heading h, or null
+  const W = BOULDER_W, k = st.b[i], x = k % W, y = (k - x) / W, d = BOULDER_D[h];
+  const free = (cx, cy) => cx >= 0 && cy >= 0 && cx < W && cy < BOULDER_H && !B.walls.includes(cy * W + cx) && !st.b.includes(cy * W + cx);
+  let nx = x + d[0], ny = y + d[1]; if (!free(nx, ny)) return null;
+  while (B.slick.includes(ny * W + nx) && free(nx + d[0], ny + d[1])) { nx += d[0]; ny += d[1]; }
+  const b = st.b.slice(); b[i] = ny * W + nx; return { p: k, b };
+}
+function boulderReach(B, st) {   // the cells the player can walk to without pushing
+  const W = BOULDER_W, seen = new Set([st.p]), qu = [st.p];
+  while (qu.length) { const k = qu.shift(), x = k % W, y = (k - x) / W; for (const d of BOULDER_D) { const nx = x + d[0], ny = y + d[1], nk = ny * W + nx; if (nx < 0 || ny < 0 || nx >= W || ny >= BOULDER_H || seen.has(nk) || B.walls.includes(nk) || st.b.includes(nk)) continue; seen.add(nk); qu.push(nk); } }
+  return seen;
+}
+const boulderDone = (B, st) => B.plates.every(k => st.b.includes(k));
+// the fewest pushes that put every boulder on a plate from st, -1 if it cannot be done, -2 if not worked out within cap states
+function boulderSolve(B, st, cap) {
+  const W = BOULDER_W, norm = s => { const r = boulderReach(B, s); return [Math.min(...r), s.b.slice().sort((a, b) => a - b)]; };
+  const key = s => { const [m, b] = norm(s); return m + '|' + b.join(); };
+  if (boulderDone(B, st)) return 0;
+  const seen = new Set([key(st)]); let front = [st], d = 0;
+  while (front.length && seen.size < (cap || 60000)) {
+    d++; const next = [];
+    for (const s of front) {
+      const r = boulderReach(B, s);
+      for (let i = 0; i < s.b.length; i++) { const k = s.b[i], x = k % W, y = (k - x) / W;
+        for (let h = 0; h < 4; h++) { const px = x - BOULDER_D[h][0], py = y - BOULDER_D[h][1]; if (px < 0 || py < 0 || px >= W || py >= BOULDER_H || !r.has(py * W + px)) continue;
+          const n = boulderPush(B, s, i, h); if (!n) continue; if (boulderDone(B, n)) return d; const kk = key(n); if (seen.has(kk)) continue; seen.add(kk); next.push(n); } }
+    }
+    front = next;
+  }
+  return front.length ? -2 : -1;   // -2: the search ran out before it was sure
+}
+function boulderBoard(r) {
+  const W = BOULDER_W, N = W * BOULDER_H;
+  for (let n = 0; n < 300; n++) {
+    const cells = r.shuffle([...Array(N).keys()]), walls = cells.slice(0, r.int(4, 6)), rest = cells.slice(walls.length);
+    const plates = rest.slice(0, 3), boulders = rest.slice(3, 6), player = rest[6], slick = rest.slice(7, 7 + r.int(4, 6)).filter(k => !plates.includes(k));
+    const B = { walls, slick, plates };
+    // no boulder may start in a corner it cannot leave, or on a plate
+    const st = { p: player, b: boulders };
+    const least = boulderSolve(B, st, 40000);
+    if (least >= 5 && least <= 14) return Object.assign(B, { start: { p: player, b: boulders.slice() }, least });
+  }
+  return null;
 }
 /* A little is scared of a gloom (a boss too) that scares its main kind, and will not go near it. */
 function scared(enemy, kind) { return GLOOMS[enemy.g].scares === kind; }
@@ -1284,4 +1338,4 @@ function linkLight(g, chain, r) {
 }
 function linkFill(r) { for (;;) { const g = []; for (let i = 0; i < LINK.cols * LINK.rows; i++) g.push(r.int(1, LINK.hues)); if (linkFind(g)) return g; } }
 
-if (typeof module !== 'undefined') module.exports = { LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, POTION_RGB, POTION_WARM, POTION_ALL, potionColour, potionRight, potionWarmth, potionMarks, potionPick, MIRROR_W, MIRROR_H, mirrorBeam, mirrorBoard, POOL_SIZES, poolsPour, poolsLeast, poolsPuzzle, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };
+if (typeof module !== 'undefined') module.exports = { LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, POTION_RGB, POTION_WARM, POTION_ALL, potionColour, potionRight, potionWarmth, potionMarks, potionPick, MIRROR_W, MIRROR_H, mirrorBeam, mirrorBoard, POOL_SIZES, poolsPour, poolsLeast, poolsPuzzle, SONG_PADS, SONG_ROUNDS, stepTune, BOULDER_W, BOULDER_H, boulderPush, boulderReach, boulderDone, boulderSolve, boulderBoard, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };

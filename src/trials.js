@@ -27,7 +27,7 @@ function openTrial(k, prev) {
   const q = Q, w = q.world, [x, y] = qXY(k), T = w.cells[k].trial, reach = nearIn(w, prev || flood(w, q.px, q.py, q), x, y) >= 0;
   if (T.done) { toast(TRIALS[T.id].name + ' is won. Its arch stands open.'); return; }
   if (T.sealed) { toast(TRIALS[T.id].name + ' is sealed in this world. The next world may have a trial of its own.', 3600); return; }
-  ({ rune: openRune, potion: openPotion, mirror: openMirror, pools: openPools })[T.id](k, prev, reach);
+  ({ rune: openRune, potion: openPotion, mirror: openMirror, pools: openPools, song: openSong, boulder: openBoulder })[T.id](k, prev, reach);
 }
 // a trial's sheet drawn again in place keeps where it was scrolled to
 let trialShown = -1;
@@ -188,6 +188,88 @@ function poolsEnd(k, why) {
     () => '<p>Three tries, and no pool came to exactly ' + T.goal + '. It can be done in ' + (T.moves - 2) + ' pours.</p>',
     () => openTrial(k));
 }
+/* Stepping song (Cloudspire). The wind plays the round's notes on the pads; step them back in the same order. A wrong
+   step is a try, and the round plays again. Hear it again is free. */
+const SONG_HZ = [523, 659, 784, 988], SONG_LOOK = ['#4aa3d8', '#d24a8f', '#46c46e', '#e6d38f'];
+function songPad(i, on) { const el = ui.sheet.querySelector('[data-do=pad][data-i="' + i + '"]'); if (el) el.classList.toggle('on', on); }
+function songPlay(k) {
+  const T = Q.world.cells[k].trial, n = T.round + 1, gap = window.__fast ? 60 : 620; T.playing = true; T.playId = (T.playId || 0) + 1; const id = T.playId;
+  const still = () => Q && Q.world.cells[k].trial === T && trialShown === k && T.playId === id && !ui.sheet.hidden;
+  for (let i = 0; i < n; i++) {
+    setTimeout(() => { if (!still()) return; songPad(T.tune[i], true); sfx('note', SONG_HZ[T.tune[i]]); }, 500 + i * gap);
+    setTimeout(() => { if (!still()) return; songPad(T.tune[i], false); }, 500 + i * gap + gap * 0.7);
+  }
+  setTimeout(() => { if (T.playId !== id) return; T.playing = false; if (still()) openTrial(k); }, 500 + n * gap);
+}
+function openSong(k, prev, reach) {
+  const q = Q, T = q.world.cells[k].trial, n = T.round + 1, first = trialShown !== k;
+  let h = '<h2>' + esc(TRIALS[T.id].name) + '</h2><p>The wind plays the pads in turn. Step on them in the same order. Each round adds one more.</p>';
+  h += '<div class="spads">' + SONG_LOOK.map((c, i) => '<button class="spad" data-do="pad" data-i="' + i + '" style="--pc:' + c + '" aria-label="Pad ' + (i + 1) + '"' + (reach ? '' : ' disabled') + '></button>').join('') + '</div>';
+  h += '<p class="msaid">' + (T.playing ? 'Listen…' : 'Round ' + T.round + ' of ' + SONG_ROUNDS + ' · your turn: step ' + (T.step + 1) + ' of ' + n) + '</p>' + trialLeft(T);
+  if (T.miss) h += '<p class="dim" style="text-align:center">Try ' + T.tries + ': ' + T.miss + '</p>';
+  h += '<p class="dim">' + (reach ? 'A wrong step is a try, and the round plays again. If it seals, nothing is lost.' : 'No way to the arch yet. Clear a way first.') + '</p><div class="btns"><button class="btn" data-do="x">Leave it</button><button class="btn main" data-do="hear"' + (reach && !T.playing ? '' : ' disabled') + '>Hear it again</button></div>';
+  trialSheet(k, h, {
+    x: () => { T.playId = (T.playId || 0) + 1; T.playing = false; T.step = 0; closeSheet(); },
+    hear: () => { T.step = 0; songPlay(k); openTrial(k, prev); },
+    pad: d => {
+      if (T.playing || Q !== q) return; const i = +d.i;
+      sfx('note', SONG_HZ[i]); songPad(i, true); setTimeout(() => songPad(i, false), 220);
+      if (T.tune[T.step] !== i) { T.miss = 'pad ' + (T.step + 1) + ' of round ' + T.round + ' was the wrong one.'; T.step = 0; return trialTried(k, false, null, () => '<p>Three wrong steps, and the song is lost on the wind. It was round ' + T.round + ' of ' + SONG_ROUNDS + '.</p>', () => { openTrial(k); songPlay(k); }); }
+      T.step++;
+      if (T.step < T.round + 1) return openTrial(k, prev);
+      T.step = 0; T.round++;
+      if (T.round > SONG_ROUNDS) { T.round = SONG_ROUNDS; return trialTried(k, true, () => '<p class="dim">All five rounds stepped, six notes in the last.</p>', null, null); }
+      openTrial(k, prev); songPlay(k);
+    }
+  });
+  if (first && reach && !T.playing) { songPlay(k); openTrial(k, prev); }
+}
+
+/* Boulder push (Mossroot). Tap a square to walk there, or tap a boulder beside you to push it. One undo a try. A try
+   ends when no way to finish is left (said so), or with Start again; then the board is set out afresh. */
+function boulderView(T, live) {
+  const B = T.board, st = T.st, W = BOULDER_W; let h = '<div class="mgrid bgrid" style="--mw:' + W + '">';
+  for (let k = 0; k < W * BOULDER_H; k++) {
+    const x = k % W, y = (k - x) / W, wall = B.walls.includes(k), bo = st.b.includes(k), plate = B.plates.includes(k), me = st.p === k;
+    const cls = 'mc bc' + (wall ? ' wall' : B.slick.includes(k) ? ' slick' : '') + (plate ? ' plate' : '');
+    h += '<button class="' + cls + '"' + (live && !wall ? ' data-do="cell" data-k="' + k + '"' : ' disabled') + ' aria-label="' + (wall ? 'Wall' : bo ? 'Boulder' + (plate ? ' on a plate' : '') : me ? 'You' : plate ? 'Plate' : 'Moss') + '">' + (bo ? '<i class="bb' + (plate ? ' set' : '') + '"></i>' : me ? '<canvas data-ic="kin" data-size="36"></canvas>' : '') + '</button>';
+  }
+  return h + '</div>';
+}
+function openBoulder(k, prev, reach) {
+  const q = Q, T = q.world.cells[k].trial;
+  if (!T.board) { T.board = boulderBoard(RNG(T.seed)); if (!T.board) { T.done = true; toast('The boulders are already in place.'); return; } T.st = { p: T.board.start.p, b: T.board.start.b.slice() }; T.pushes = 0; T.undo = null; T.undoLeft = 1; }
+  const set = T.st.b.filter(b => T.board.plates.includes(b)).length;
+  let h = '<h2>' + esc(TRIALS[T.id].name) + '</h2><p>Push the mossy boulders onto all three plates. On slick moss a boulder slides until something stops it. Tap a square to walk there, or a boulder beside you to push it.</p>';
+  h += boulderView(T, reach) + '<p class="msaid">' + set + ' of 3 plates · ' + T.pushes + (T.pushes === 1 ? ' push' : ' pushes') + '</p>' + trialLeft(T);
+  if (T.miss) h += '<p class="dim" style="text-align:center">Try ' + T.tries + ': ' + T.miss + '</p>';
+  h += '<p class="dim">' + (reach ? 'One undo each try. Start again ends a try early. If it seals, nothing is lost.' : 'No way to the arch yet. Clear a way first.') + '</p><div class="btns"><button class="btn" data-do="undo"' + (T.undo && T.undoLeft ? '' : ' disabled') + '>Undo</button><button class="btn" data-do="again"' + (T.pushes ? '' : ' disabled') + '>Start again</button><button class="btn main" data-do="x">Leave it</button></div>';
+  trialSheet(k, h, {
+    x: closeSheet,
+    undo: () => { if (T.undo && T.undoLeft) { T.st = T.undo; T.undo = null; T.undoLeft--; T.pushes--; sfx('slide'); } openTrial(k, prev); },
+    again: () => { if (T.pushes) boulderEnd(k, 'You started again.'); },
+    cell: d => {
+      if (Q !== q) return; const to = +d.k, W = BOULDER_W, px = T.st.p % W, py = (T.st.p - px) / W, tx = to % W, ty = (to - tx) / W;
+      const bi = T.st.b.indexOf(to);
+      if (bi >= 0) {
+        const h = BOULDER_D.findIndex(dd => px + dd[0] === tx && py + dd[1] === ty);
+        if (h < 0) { toast('Walk up beside a boulder to push it.'); return; }
+        const n = boulderPush(T.board, T.st, bi, h); if (!n) { toast('That boulder will not move that way.'); sfx('no'); return; }
+        T.undo = { p: T.st.p, b: T.st.b.slice() }; T.st = n; T.pushes++; sfx('slide');
+        if (boulderDone(T.board, T.st)) return trialTried(k, true, () => boulderView(T, false) + '<p class="dim">Every plate is pressed, in ' + T.pushes + (T.pushes === 1 ? ' push.' : ' pushes.') + '</p>', null, null);
+        if (boulderSolve(T.board, T.st, 30000) === -1) { if (!T.undoLeft) return boulderEnd(k, 'A boulder got stuck, with no way to finish from there.'); toast('A boulder is stuck. Undo, or start again.', 3200); }
+        return openTrial(k, prev);
+      }
+      if (!boulderReach(T.board, T.st).has(to)) { toast('No way to walk there.'); return; }
+      T.st = { p: to, b: T.st.b }; openTrial(k, prev);
+    }
+  });
+}
+function boulderEnd(k, why) {
+  const T = Q.world.cells[k].trial; T.miss = why;
+  T.st = { p: T.board.start.p, b: T.board.start.b.slice() }; T.pushes = 0; T.undo = null; T.undoLeft = 1;
+  trialTried(k, false, null, () => '<p>Three tries, and the plates are not all pressed. It can be done in ' + T.board.least + ' pushes.</p>', () => openTrial(k));
+}
 /* Drawing: the arch in its wall, and the carved stones on the floor. */
 function drawTrialArch(c, X, Y, s, t, T, icon) {
   const cx = X + s / 2, by = Y + s * 0.96, won = T && T.done, shut = T && T.sealed;
@@ -207,6 +289,10 @@ function drawTrialArch(c, X, Y, s, t, T, icon) {
     c.fillStyle = won ? '#fff' : '#c7a8ff'; c.beginPath(); c.moveTo(cx, Y + s * 0.56); c.lineTo(cx + s * 0.08, Y + s * 0.7); c.lineTo(cx, Y + s * 0.84); c.lineTo(cx - s * 0.08, Y + s * 0.7); c.closePath(); c.fill();
   } else if (T && T.id === 'pools') {   // a drop of water
     c.fillStyle = won ? '#fff' : '#8fc8ff'; c.beginPath(); c.moveTo(cx, Y + s * 0.56); c.quadraticCurveTo(cx + s * 0.1, Y + s * 0.7, cx + s * 0.08, Y + s * 0.76); c.arc(cx, Y + s * 0.76, s * 0.08, 0, Math.PI); c.quadraticCurveTo(cx - s * 0.1, Y + s * 0.7, cx, Y + s * 0.56); c.fill();
+  } else if (T && T.id === 'boulder') {   // a mossy boulder
+    c.fillStyle = won ? '#fff' : '#9a9ab0'; c.beginPath(); c.arc(cx, Y + s * 0.76, s * 0.1, 0, TAU); c.fill(); c.fillStyle = '#7ccf6f'; c.beginPath(); c.arc(cx, Y + s * 0.74, s * 0.1, Math.PI * 1.15, Math.PI * 1.85); c.fill();
+  } else if (T && T.id === 'song') {   // a note
+    c.fillStyle = won ? '#fff' : '#c7a8ff'; c.strokeStyle = c.fillStyle; c.lineWidth = Math.max(1, s * 0.025); c.beginPath(); c.ellipse(cx - s * 0.03, Y + s * 0.8, s * 0.055, s * 0.04, -0.4, 0, TAU); c.fill(); c.beginPath(); c.moveTo(cx + s * 0.02, Y + s * 0.79); c.lineTo(cx + s * 0.02, Y + s * 0.6); c.lineTo(cx + s * 0.08, Y + s * 0.64); c.stroke();
   } else { c.fillStyle = won ? '#fff' : '#c7a8ff'; starPath(c, cx, Y + s * 0.68, s * 0.09, s * 0.04, 4, 0); c.fill(); }
   c.restore();
 }

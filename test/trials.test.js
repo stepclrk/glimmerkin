@@ -85,7 +85,23 @@ for (let i = 0; i < 5000; i++) {
   const least = C.poolsLeast(P.sizes, P.start, P.goal);
   if (least < 3 || least > P.moves - 2 || P.start.includes(P.goal)) say('a tide pools puzzle not doable in its moves', i);
 }
-console.log({ locks, worlds, asked, withTrial, made, wanted, others, potionPicks: picks, potionNone: nones, potionSolvedBlind: solved + ' of ' + games, boards, pools, problems: problems.length });
+// 6. stepping song: 5,000 tunes of six notes on four pads, never the same pad three times running; 7. boulder push:
+// 300 boards (each made by search), every one finishable in its least pushes, checked again by a second search
+let tunes = 0, bboards = 0; const rs = C.RNG(777);
+for (let i = 0; i < 5000; i++) {
+  const t = C.stepTune(C.RNG(rs.int(1, 1e9))).tune; tunes++;
+  if (t.length !== C.SONG_ROUNDS + 1 || t.some(p => p < 0 || p >= C.SONG_PADS) || t.some((p, j) => j >= 2 && p === t[j - 1] && p === t[j - 2])) say('a tune out of shape', i);
+}
+for (let i = 0; i < 300; i++) {
+  const B = C.boulderBoard(C.RNG(rs.int(1, 2e9))); bboards++;
+  if (!B) { say('no boulder board', i); continue; }
+  const st = { p: B.start.p, b: B.start.b.slice() }, cells = [st.p, ...st.b, ...B.plates, ...B.walls];
+  if (new Set(cells).size !== cells.length) say('a boulder board with two things on a square', i);
+  if (B.plates.some(k => B.slick.includes(k)) || B.start.b.some(k => B.plates.includes(k))) say('a plate on slick moss or a boulder already on a plate', i);
+  const again = C.boulderSolve(B, st, 200000);
+  if (again !== B.least || B.least < 5) say('a boulder board not finishable in its least pushes (' + again + ' and ' + B.least + ')', i);
+}
+console.log({ locks, worlds, asked, withTrial, made, wanted, others, potionPicks: picks, potionNone: nones, potionSolvedBlind: solved + ' of ' + games, boards, pools, tunes, bboards, problems: problems.length });
 for (const id of C.TRIAL_IDS) if ((made[id] || 0) < (wanted[id] || 0) * 0.9) problems.push('too few ' + C.TRIALS[id].name + ' worlds got their trial: ' + (made[id] || 0) + ' of ' + wanted[id]);
 if (others) problems.push(others + ' trials in the wrong world type');
 if (problems.length) { console.log('FAILED:\n  ' + problems.join('\n  ')); process.exit(1); }

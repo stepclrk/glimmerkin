@@ -3,7 +3,7 @@
 # marks each try, and keeps the tries. A right order wins a badge and 15 stardust; three wrong ones seal the arch for
 # that world only, the quest carries on, and nothing else is lost. The journal keeps the count. The potion pot, in
 # Emberfall: a mix from the pantry, what each try says, berries used up only by the right mix. Mirror light, in
-# Gloamglass, and tide pools, in Tidehollow.
+# Gloamglass, and tide pools, in Tidehollow. Stepping song, in Cloudspire, and boulder push, in Mossroot.
 import os, pathlib, tempfile, asyncio
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / 'dist' / 'index.html').as_uri()          # run `sh build.sh` first
@@ -202,6 +202,60 @@ async def main():
           for (let n = 0; n < 200 && !T.sealed && !T.done; n++) { let mv = null; for (let a = 0; a < 3 && !mv; a++) for (let b = 0; b < 3; b++) { const nx = poolsPour(T.sizes, T.st, a, b); if (nx && !nx.includes(T.goal)) { mv = [a, b]; break; } }
             if (!mv) break; tap(mv[0]); await new Promise(r => setTimeout(r, 5)); tap(mv[1]); await new Promise(r => setTimeout(r, 5)); } }""")
         rec('pools sealed', await ev("() => ({ sealed: " + TRIAL + ".sealed, done: " + TRIAL + ".done, h2: ui.sheet.querySelector('h2').textContent, tries: " + TRIAL + ".tries })"))
+
+        # stepping song, in Cloudspire: the wind plays, then step the tune back; a wrong step is a try
+        await ev("() => { closeSheet(); Q = null; scene = 'home'; S.pet.rest = 100; }")
+        rec('song seed', await ev(FIND.replace("'stonesong'", "'cloudspire'")))
+        await ev(TAP_ARCH); await page.wait_for_function("!ui.sheet.hidden && ui.sheet.querySelector('.spads')")
+        rec('song playing', await ev("() => ({ playing: " + TRIAL + ".playing, said: ui.sheet.querySelector('.msaid').textContent, pads: ui.sheet.querySelectorAll('[data-do=pad]').length })"))
+        await page.wait_for_function("() => !" + TRIAL + ".playing", timeout=15000)
+        PAD = "i => ui.sheet.querySelector('[data-do=pad][data-i=\"' + i + '\"]').click()"
+        tune = await ev("() => " + TRIAL + ".tune.slice()")
+        await ev(PAD, tune[0])
+        rec('song step', await ev("() => ({ step: " + TRIAL + ".step, said: ui.sheet.querySelector('.msaid').textContent })"))
+        await ev(PAD, (tune[1] + 1) % 4)   # the wrong pad
+        await page.wait_for_function("() => " + TRIAL + ".tries === 1")
+        rec('song miss', await ev("() => ({ tries: " + TRIAL + ".tries, round: " + TRIAL + ".round, step: " + TRIAL + ".step, text: ui.sheet.textContent })"))
+        await page.wait_for_function("() => !" + TRIAL + ".playing", timeout=15000)
+        for r in range(1, 6):
+            for i in range(r + 1):
+                await page.wait_for_function("() => !" + TRIAL + ".playing || " + TRIAL + ".done", timeout=15000)
+                await ev(PAD, tune[i])
+        await page.wait_for_function("() => " + TRIAL + ".done", timeout=15000)
+        rec('song won', await ev("() => ui.sheet.querySelector('h2').textContent"))
+
+        # boulder push, in Mossroot: walk, push, slide, undo, and every plate pressed
+        await ev("() => { closeSheet(); Q = null; scene = 'home'; S.pet.rest = 100; }")
+        rec('boulder seed', await ev(FIND.replace("'stonesong'", "'mossroot'")))
+        await ev(TAP_ARCH); await page.wait_for_function("!ui.sheet.hidden && ui.sheet.querySelector('.bgrid')")
+        rec('boulder', await ev("() => ({ h2: ui.sheet.querySelector('h2').textContent, boulders: ui.sheet.querySelectorAll('.bb').length, plates: ui.sheet.querySelectorAll('.plate').length, me: !!ui.sheet.querySelector('.bgrid canvas'), said: ui.sheet.querySelector('.msaid').textContent })"))
+        await page.screenshot(path=os.path.join(SHOTS, 'trial-boulder.png'))
+        # the fewest pushes, found by search here and played by tapping: walk beside each boulder, then push it
+        await ev("""async () => { const T = """ + TRIAL + """, B = T.board, W = BOULDER_W, tap = k => ui.sheet.querySelector('[data-do=cell][data-k="' + k + '"]').click(), wait = () => new Promise(r => setTimeout(r, 10));
+          const key = s => s.p + '|' + s.b.join(), seen = new Map([[key(T.st), null]]); let qu = [T.st], end = null;
+          while (qu.length && !end) { const nq = []; for (const s of qu) { const r = boulderReach(B, s); for (let i = 0; i < s.b.length && !end; i++) { const k = s.b[i], x = k % W, y = (k - x) / W; for (let h = 0; h < 4; h++) { const px = x - [0, 1, 0, -1][h], py = y - [-1, 0, 1, 0][h], pk = py * W + px; if (px < 0 || py < 0 || px >= W || py >= BOULDER_H || !r.has(pk)) continue; const n = boulderPush(B, s, i, h); if (!n || seen.has(key(n))) continue; seen.set(key(n), [s, pk, k]); if (boulderDone(B, n)) { end = n; break; } nq.push(n); } } } qu = nq; }
+          const steps = []; for (let s = end; seen.get(key(s)); s = seen.get(key(s))[0]) steps.unshift(seen.get(key(s)).slice(1));
+          window.__bsteps = steps.length;
+          for (const [pk, bk] of steps) { if (T.st.p !== pk) { tap(pk); await wait(); } tap(bk); await wait(); } }""")
+        await page.wait_for_function("() => " + TRIAL + ".done", timeout=20000)
+        rec('boulder won', await ev("() => ({ h2: ui.sheet.querySelector('h2').textContent, pushes: " + TRIAL + ".pushes, least: " + TRIAL + ".board.least, steps: __bsteps })"))
+        # a second board: a push, then undo; then Start again three times seals it
+        await ev("() => { closeSheet(); Q = null; scene = 'home'; S.pet.rest = 100; }")
+        await ev(FIND.replace("'stonesong'", "'mossroot'").replace('s = 1000', 's = 1100').replace('s < 1060', 's < 1200'))
+        await ev(TAP_ARCH); await page.wait_for_function("!ui.sheet.hidden && ui.sheet.querySelector('.bgrid')")
+        PUSH_ANY = """async () => { const T = """ + TRIAL + """, B = T.board, W = BOULDER_W, r = boulderReach(B, T.st), tap = k => ui.sheet.querySelector('[data-do=cell][data-k="' + k + '"]').click();
+          for (let i = 0; i < T.st.b.length; i++) { const k = T.st.b[i], x = k % W, y = (k - x) / W; for (let h = 0; h < 4; h++) { const px = x - [0, 1, 0, -1][h], py = y - [-1, 0, 1, 0][h], pk = py * W + px; if (px < 0 || py < 0 || px >= W || py >= BOULDER_H || !r.has(pk) || !boulderPush(B, T.st, i, h)) continue; if (T.st.p !== pk) tap(pk); await new Promise(z => setTimeout(z, 10)); tap(k); return true; } } return false; }"""
+        before = await ev("() => JSON.stringify(" + TRIAL + ".st)")
+        rec('boulder pushed', await ev(PUSH_ANY))
+        await ev("() => ui.sheet.querySelector('[data-do=undo]').click()")
+        rec('boulder undo', await ev("b => ({ back: JSON.stringify(" + TRIAL + ".st.b) === JSON.stringify(JSON.parse(b).b), left: " + TRIAL + ".undoLeft, off: ui.sheet.querySelector('[data-do=undo]').disabled })", before))
+        for i in range(3):
+            await ev(PUSH_ANY)
+            await page.wait_for_function("() => !ui.sheet.querySelector('[data-do=again]') || !ui.sheet.querySelector('[data-do=again]').disabled")
+            if await ev("() => " + TRIAL + ".sealed || " + TRIAL + ".done"): break
+            await ev("() => ui.sheet.querySelector('[data-do=again]').click()")
+            await page.wait_for_function("n => " + TRIAL + ".tries === n", arg=i + 1)
+        rec('boulder sealed', await ev("() => ({ sealed: " + TRIAL + ".sealed, h2: ui.sheet.querySelector('h2').textContent, text: ui.sheet.textContent })"))
         await b.close()
 
     R = RESULTS
@@ -235,6 +289,14 @@ async def main():
         ('Start again after a pour uses a try and fills the pools afresh', R['pools again']['moved']['used'] == 1 and R['pools again']['tries'] == 1 and R['pools again']['st'] == R['pools again']['start'] and R['pools again']['used'] == 0),
         ('pouring the right pours wins', R['pools won']['h2'] == 'Tide pools opens' and R['pools won']['goal'] and R['pools won']['j']['kinds'].get('pools') == 1),
         ('three tries that run out of moves seal the pools', R['pools sealed']['sealed'] and not R['pools sealed']['done'] and R['pools sealed']['h2'] == 'Tide pools is sealed' and R['pools sealed']['tries'] == 3),
+        ('the stepping song plays its round first, on four pads', R['song playing']['playing'] and R['song playing']['said'] == 'Listen…' and R['song playing']['pads'] == 4),
+        ('a right step moves on to the next', R['song step']['step'] == 1 and 'step 2 of 2' in R['song step']['said']),
+        ('a wrong step is a try, and the round starts over', R['song miss']['tries'] == 1 and R['song miss']['round'] == 1 and R['song miss']['step'] == 0 and 'was the wrong one' in R['song miss']['text']),
+        ('stepping all five rounds wins', R['song won'] == 'Stepping song opens'),
+        ('boulder push shows three boulders, three plates and the Glimmerkin', R['boulder']['h2'] == 'Boulder push' and R['boulder']['boulders'] == 3 and R['boulder']['plates'] == 3 and R['boulder']['me'] and R['boulder']['said'].startswith('0 of 3 plates')),
+        ('the fewest pushes, tapped out, press every plate and win', R['boulder won']['h2'] == 'Boulder push opens' and R['boulder won']['pushes'] == R['boulder won']['least'] == R['boulder won']['steps']),
+        ('a push can be undone once a try', R['boulder pushed'] and R['boulder undo'] == {'back': True, 'left': 0, 'off': True}),
+        ('three tries ended by Start again seal the boulders', R['boulder sealed']['sealed'] and R['boulder sealed']['h2'] == 'Boulder push is sealed' and 'It can be done in' in R['boulder sealed']['text']),
         ('three wrong mixes seal the pot, and every berry is still in the pantry', R['pot, sealed']['sealed'] and R['pot, sealed']['h2'] == 'The potion pot is sealed' and R['pot, sealed']['pantry'] and 'still in the pantry' in R['pot, sealed']['text']),
         ('no script errors', not errs),
     ])
