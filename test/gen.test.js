@@ -143,15 +143,28 @@ function vaultProblem(w) {
   if (C.nearIn(w, C.planSolve(w), x, y) < 0) return 'a vault the route never reaches';
   return null;
 }
+// A wild world (4.4.18) is nine by thirteen, with one rest spot on bare floor the planned route reaches, away from the start.
+let wilds = 0, rests = 0;
+function wildProblem(w) {
+  wilds++;
+  if (w.W !== 9 || w.H !== 13) return 'a wild world that is not nine by thirteen';
+  const spots = w.cells.map((c, k) => [c, k]).filter(([c]) => c.rest);
+  if (spots.length !== 1 || !w.rest || keyOf(w, w.rest) !== spots[0][1]) return 'not one rest spot';
+  rests++;
+  const [c, k] = spots[0], region = C.planSolve(w);
+  if (c.t !== 'floor' || c.item || c.enemy || c.lamp || c.pad !== undefined || !region.has(k)) return 'a rest spot off the route or under something';
+  if (Math.abs(w.rest.x - w.start.x) + Math.abs(w.rest.y - w.start.y) < 4) return 'a rest spot by the start';
+  return null;
+}
 // 6,000 worlds as a first generation sees them, then 3,000 deeper ones for later generations (DEEP in core.js), whose
 // littles have grown and carry more sparks.
 const deepStats = C.DEEP.map(() => ({ n: 0, crit: 0, foes: 0, hearts: 0, bosses: 0, most: 0 }));
-for (let t = 0; t < 9000; t++) {
-  const deep = t < 6000 ? 0 : 1 + (t % 2);
-  const size = r.pick(['nook', 'vale', 'realm']), q = deep ? r.int(15, 40) : r.int(0, 14), ps = r.int(1, 3);
+for (let t = 0; t < 10500; t++) {
+  const deep = t < 6000 ? 0 : t < 9000 ? 1 + (t % 2) : t % 3, wild = t >= 9000;   // and 1,500 wild worlds (4.4.18), last so the others stay as they were
+  const size = wild ? 'wild' : r.pick(['nook', 'vale', 'realm']), q = deep ? r.int(15, 40) : r.int(0, 14), ps = r.int(1, 3);
   const party = []; for (let i = 0; i < ps; i++) { const kind = r.pick(kinds), kind2 = r.chance(0.2) ? r.pick(kinds.filter(k => k !== kind)) : undefined; party.push({ kind, kind2, max: 3 + (kind === 'stone' || kind2 === 'stone' ? 1 : 0), sp: 0 }); }
   if (deep) party.forEach(p => { p.max += r.int(0, 2); });   // grown-up littles
-  const rare = r.chance(0.2), gifts = ['a', 'b', 'c'].slice(0, r.int(0, 3)), noRule = r.chance(0.15), noPair = r.chance(0.15);   // a gentle start holds rules and pairs back
+  const rare = !wild && r.chance(0.2), gifts = ['a', 'b', 'c'].slice(0, r.int(0, 3)), noRule = r.chance(0.15), noPair = r.chance(0.15);   // a gentle start holds rules and pairs back
   // a journey errand in some of the worlds, rolled from numbers of its own so the other worlds stay as they were
   const errand = !rare && re.chance(0.4) ? { id: re.pick(C.ERRAND_IDS), el: re.pick(C.ELS) } : null;
   const vaultAsked = rv.chance(0.5), puzzleAsked = rp.chance(0.35), relicAsked = ra.chance(0.35), relicIds = relicAsked ? (ra.chance(0.3) ? [ra.pick(C.RELIC_IDS)] : C.RELIC_IDS) : undefined, puzzleIds = puzzleAsked ? (rp.chance(0.3) ? [rp.pick(C.PUZZLE_IDS)] : C.PUZZLE_IDS) : undefined;
@@ -172,6 +185,7 @@ for (let t = 0; t < 9000; t++) {
   if (relicAsked && !rare) { relicsAsked++; const bad = relicProblem(w, relicIds); if (bad) { fail++; console.log('RELIC', bad); continue; } }
   if (puzzleAsked && !rare) { puzzlesAsked++; const bad = puzzleProblem(w, puzzleIds); if (bad) { fail++; console.log('PUZZLE', bad); continue; } }
   if (vaultAsked && !rare) { vaultsAsked++; const bad = vaultProblem(w); if (bad) { fail++; console.log('VAULT', bad); continue; } }
+  if (wild) { const bad = wildProblem(w); if (bad) { fail++; console.log('WILD', bad); continue; } }
   if (w.rule) { rules[w.rule] = (rules[w.rule] || 0) + 1; const bad = ruleProblem(w); if (bad) { fail++; if (fail < 6) console.log('RULE', w.rule, bad); continue; } }
   party.forEach(p => p.sp = p.max);
   const st = { gateOpen: false }; let shards = 0, won = false, carried = false;
@@ -242,7 +256,7 @@ console.log({ worlds: n, fail, gates, moons, foes, rares, bosses, bossScares, sw
     for (const c of w.cells) if (c.item && c.item.k === 'chest') { chests++; if (c.item.tool) toolsNone++; }
     for (const c of w5.cells) if (c.item && c.item.k === 'chest' && c.item.tool) toolsPlenty++;
   }
-  console.log('eggs per ordinary world', (eggs / N).toFixed(3), 'first worlds with an egg', firsts, 'of', N, 'chests with a tool', (toolsNone / chests).toFixed(3), 'with plenty held', (toolsPlenty / chests).toFixed(3));
+  console.log('wild worlds', wilds, 'with a rest spot', rests); console.log('eggs per ordinary world', (eggs / N).toFixed(3), 'first worlds with an egg', firsts, 'of', N, 'chests with a tool', (toolsNone / chests).toFixed(3), 'with plenty held', (toolsPlenty / chests).toFixed(3));
   if (eggs / N < 0.12 || eggs / N > 0.22) { fail++; console.log('ordinary worlds do not hold an egg about one quest in six'); }
   if (firsts < N * 0.98) { fail++; console.log('the first world does not always hold an egg'); }
   if (Math.abs(toolsNone / chests - 0.45) > 0.04 || Math.abs(toolsPlenty / chests - 0.25) > 0.04) { fail++; console.log('chests do not hold tools as they should'); }

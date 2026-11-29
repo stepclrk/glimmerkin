@@ -41,7 +41,8 @@ function startQuest(portal) {
 function layoutQuest() {
   if (!Q) return; const w = Q.world, ah = VH - topIn - botIn - 20;
   Q.ts = Math.max(24, Math.floor(Math.min((VW - 16) / w.W, ah / w.H, 76))); Q.ox = Math.round((VW - Q.ts * w.W) / 2); Q.oy = Math.round(topIn + 10 + (ah - Q.ts * w.H) / 2);
-  const sc = Q.stat || (Q.stat = document.createElement('canvas')); sc.width = cv.width; sc.height = cv.height;
+  if (wildLayout(Q, ah)) return;   // a world bigger than the screen scrolls (4.4.18)
+  Q.scroll = null; const sc = Q.stat || (Q.stat = document.createElement('canvas')); sc.width = cv.width; sc.height = cv.height;
   const c = sc.getContext('2d'), B = Q.B, ts = Q.ts; c.setTransform(DPR, 0, 0, DPR, 0, 0);
   const g = c.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, B.bg[0]); g.addColorStop(1, B.bg[1]); c.fillStyle = g; c.fillRect(0, 0, VW, VH);
   glow(c, VW * 0.2, VH * 0.3, VW * 0.7, B.accent[0], B.accent[1], B.accent[2], 0.1); glow(c, VW * 0.85, VH * 0.75, VW * 0.6, B.fl[0], 60, 50, 0.14);
@@ -60,7 +61,7 @@ const cellMid = (x, y) => [Q.ox + (x + 0.5) * Q.ts, Q.oy + (y + 0.5) * Q.ts];
 
 function drawQuest(dt) {
   const c = ctx, q = Q, w = q.world, ts = q.ts, B = q.B;
-  c.drawImage(q.stat, 0, 0, VW, VH); if (q.rule) ruleTick(q, dt);
+  if (q.scroll) wildFrame(c, q, dt); else c.drawImage(q.stat, 0, 0, VW, VH); if (q.rule) ruleTick(q, dt);
   const awake = q.loot.shards >= w.need, ents = [], badges = [];
   q.hintT = (q.hintT === undefined ? 3 : q.hintT) - dt; if (q.hintT <= 0 && !q.done) { q.hintT = 0.4; refreshHints(q); }   // which tools would help, every moment or so, once the start's toasts have passed
   for (let k = 0; k < w.cells.length; k++) {
@@ -72,6 +73,7 @@ function drawQuest(dt) {
     if (cell.puzzle) { const P = cell.puzzle; drawPuzzle(c, X, Y, ts, T, P.id, P.step); if (P.step < 2) badges.push([X + ts * 0.84, Y + ts * 0.1, puzzleBadge(P)]); }
     if (cell.trial) { drawTrialArch(c, X, Y, ts, T, cell.trial); if (!cell.trial.done && !cell.trial.sealed) badges.push([X + ts * 0.84, Y + ts * 0.1, 'star']); }
     if (cell.rune) { const R = trialOf(q); drawRuneStone(c, X, Y, ts, T, R && R.found && R.found.includes(cell.rune)); }
+    if (cell.rest) drawRestSpot(c, X, Y, ts, T, q.rested);
     if (cell.vault) { drawVault(c, X, Y, ts, T, cell.vault.open); if (!cell.vault.open) badges.push([X + ts * 0.84, Y + ts * 0.1, 'tool:' + cell.vault.tool]); }
     if (q.rule) drawRuleCell(c, q, cell, k, X, Y, ts);
     let iy = Y + ts * 0.5;
@@ -114,6 +116,7 @@ function drawQuest(dt) {
   ents.sort((a, b) => a.y - b.y); for (const e of ents) e.draw();
   for (const [bx, by, id] of badges) drawBadge(c, bx, by, ts * 0.4, T, id);   // what a vault asks for, over everything that stands in front of it
   if (q.seen) { drawDark(c, q); if (q.seer) for (let k = 0; k < w.cells.length; k++) { const cell = w.cells[k]; if (cell.crit && ((cell.t === 'ob' && !cell.cleared) || cell.enemy)) { const x = k % w.W, y = (k - x) / w.W, a = 0.55 + 0.45 * Math.sin(T * 4 + k); c.fillStyle = 'rgba(255,233,160,' + a + ')'; starPath(c, q.ox + x * ts + ts * 0.84, q.oy + y * ts + ts * 0.16, ts * 0.13, ts * 0.05, 4, T); c.fill(); } } }
+  if (q.scroll) wildMap(c, q);
   for (const m of q.motes) glow(c, VW * (0.5 + 0.55 * Math.sin(T * m.sx + m.ax)), topIn + (VH - topIn - botIn) * (0.5 + 0.5 * Math.sin(T * m.sy + m.ay)), 7, B.accent[0], B.accent[1], B.accent[2], 0.35);
 }
 
@@ -265,7 +268,7 @@ async function doWalk(k) {
     if (Math.abs(x - x0) + Math.abs(y - y0) > 1.5) await ruleCarry(q, x0, y0, x, y);       // a gust, or a slide
     else await anim(0.14, u => { q.fx = lerp(x0, x, u); q.fy = lerp(y0, y, u); q.petHop = Math.sin(u * Math.PI) * 0.1; });
     if (Q !== q) return;
-    q.px = x; q.py = y; q.fx = x; q.fy = y; q.petHop = 0; q.trail.unshift(step); if (q.trail.length > 6) q.trail.length = 6; sfx('step'); collectAt(step); if (q.rule) ruleStep(q, step); if (q.world.trial) trialStep(q, step);
+    q.px = x; q.py = y; q.fx = x; q.fy = y; q.petHop = 0; q.trail.unshift(step); if (q.trail.length > 6) q.trail.length = 6; sfx('step'); collectAt(step); if (q.rule) ruleStep(q, step); if (q.world.trial) trialStep(q, step); if (q.world.rest) restStep(q, step);
     if (w.gate && x === w.gate.x && y === w.gate.y && !q.gateLatched) latchGate('The gate knows you now and stays open.');
     if (x === w.exit.x && y === w.exit.y && tok === q.walkTok) { arriveExit(); break; }
   }
@@ -373,6 +376,7 @@ function useTool(tool, k) {
 /* ---------- tapping the world ---------- */
 function questTap(pt) {
   const q = Q; if (!q || q.busy || q.done) return;
+  if (q.scroll && wildMapHit(q, pt)) return;
   const w = q.world, x = Math.floor((pt.x - q.ox) / q.ts), y = Math.floor((pt.y - q.oy) / q.ts); if (x < 0 || y < 0 || x >= w.W || y >= w.H) return;
   const k = qKey(x, y), c = w.cells[k], prev = flood(w, q.px, q.py, q); q.sel = { x, y, t: T };
   if (w.plate && w.plate.x === x && w.plate.y === y) return openPlate(prev);

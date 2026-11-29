@@ -91,7 +91,8 @@ const DEEP = [{ gates: 5, foe: 0.45, hearts: 4 }, { gates: 6, foe: 0.6, hearts: 
 const SIZES = {
   nook: { W: 5, H: 7, label: 'Nook', need: 2 },
   vale: { W: 7, H: 7, label: 'Vale', need: 3 },
-  realm: { W: 7, H: 9, label: 'Realm', need: 3 }
+  realm: { W: 7, H: 9, label: 'Realm', need: 3 },
+  wild: { W: 9, H: 13, label: 'Wild world', need: 4 }   // bigger than the screen: the view follows the Glimmerkin (4.4.18)
 };
 
 /* World rules: each world type has one, from the second quest on. */
@@ -428,13 +429,13 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
     // sandy flats, some of them on the way to the portal: crossable only while the tide is out
     const onPath = r.shuffle(pe.map(e => e.y * W + e.x).concat(path.map(n => n.j * 2 * W + n.i * 2)).filter(spot));
     const off = r.shuffle(cells.map((_, k) => k).filter(k => spot(k) && !onPath.includes(k)));
-    const want = { nook: 3, vale: 4, realm: 5 }[sizeKey], picks = onPath.slice(0, Math.min(2, onPath.length)).concat(off).slice(0, want);
+    const want = { nook: 3, vale: 4, realm: 5, wild: 7 }[sizeKey], picks = onPath.slice(0, Math.min(2, onPath.length)).concat(off).slice(0, want);
     for (const k of picks) cells[k].flat = true;
     world.flats = picks.length;
   } else if (world.rule === 'gloamglass') {
     // crystal lamps, mostly in dead ends and side passages, that stay lit once passed
     const ends = r.shuffle(cells.map((_, k) => k).filter(k => spot(k) && (k % W) % 2 === 0 && ((k - k % W) / W) % 2 === 0)).sort((a, b) => ((deg.get(nid((a % W) / 2, (a - a % W) / W / 2)) || 0) - (deg.get(nid((b % W) / 2, (b - b % W) / W / 2)) || 0)));
-    const n = { nook: 2, vale: 3, realm: 3 }[sizeKey]; for (const k of ends.slice(0, n)) cells[k].lamp = true;
+    const n = { nook: 2, vale: 3, realm: 3, wild: 5 }[sizeKey]; for (const k of ends.slice(0, n)) cells[k].lamp = true;
     world.lamps = Math.min(n, ends.length);
   }
 
@@ -566,6 +567,12 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
   // a trial: a sealed room behind a stone arch, set in a wall like a vault, off the way. Each world type has a trial
   // of its own (TRIALS); only the ones built so far are asked for (`trials`). It is rolled from numbers of its own, and
   // whatever it needs inside the world (the rune lock's carved stones) is placed after the world is proven finishable
+  if (sizeKey === 'wild' && !opts.plain) {
+    // a wild world's rest spot (4.4.18): bare floor the planned route reaches, well away from the start, from numbers of its own
+    const rr = RNG((seed ^ 0x4e570) >>> 0), sk = world.start.y * W + world.start.x, ek = world.exit.y * W + world.exit.x;
+    const bare = [...region.keys()].filter(k => { const c = cells[k], x = k % W, y = (k - x) / W; return c && c.t === 'floor' && k !== sk && k !== ek && Math.abs(x - world.start.x) + Math.abs(y - world.start.y) >= 4 && Object.keys(c).every(f => f === 't' || (!c[f] && f !== 'pad')) && !(world.song || []).some(p => p.x === x && p.y === y) && !(world.secret && world.secret.x === x && world.secret.y === y) && !(world.plate && world.plate.x === x && world.plate.y === y); });
+    if (bare.length) { const k = rr.pick(bare); cells[k].rest = true; world.rest = { x: k % W, y: (k - k % W) / W }; }
+  }
   if (opts.trial && !opts.plain && !opts.rare) {
     const rt = RNG((seed ^ 0x7c1a15) >>> 0), id = (opts.trials || TRIAL_IDS).find(i => TRIALS[i] && TRIALS[i].biome === biome.id);
     if (id && rt.chance(opts.trial === true ? TRIAL_RATE : opts.trial)) {
@@ -575,7 +582,7 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
       if (T && id === 'rune') {
         // three carved stones, each with one clue, on bare floor the planned route reaches
         const busy = new Set([world.start.y * W + world.start.x, world.exit.y * W + world.exit.x, ...(world.song || []).map(p => p.y * W + p.x), world.secret ? world.secret.y * W + world.secret.x : -1, world.plate ? world.plate.y * W + world.plate.x : -1]);
-        const bare = [...region.keys()].filter(k => { const c = cells[k]; return c && c.t === 'floor' && !busy.has(k) && Object.keys(c).every(f => f === 't' || !c[f]); });
+        const bare = [...region.keys()].filter(k => { const c = cells[k]; return c && c.t === 'floor' && !busy.has(k) && Object.keys(c).every(f => f === 't' || (!c[f] && f !== 'pad')); });
         if (bare.length >= 3) { Object.assign(T, runeLock(rt)); rt.shuffle(bare).slice(0, 3).forEach((k, i) => { cells[k].rune = i + 1; }); } else T.id = null;
       }
       if (T && id === 'mirror') Object.assign(T, mirrorBoard(rt));

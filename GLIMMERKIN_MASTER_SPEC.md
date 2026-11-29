@@ -91,6 +91,7 @@ source parts below into `dist/index.html`.
 | `src/village.js` | Glimmer village: the elders' cottages, their roles, and drawing and tapping the village |
 | `src/quest.js` | Quests: walking, sending littles, tools, bosses, results |
 | `src/trials.js` | Trials: the arch's sheet, the rune lock's tries and marks, winning and sealing, drawing the arch and the carved stones |
+| `src/wild.js` | Wild worlds: the view that follows the Glimmerkin, the corner map, the edge chevrons and the rest spot |
 | `src/rules.js` | Each world type's own rule, at play: clocks, drawing, taps |
 | `src/bonus.js` | Bonus worlds: the secret door, going in and coming back, what every bonus world shares |
 | `src/starfall.js` | The bonus world Starfall |
@@ -1700,6 +1701,30 @@ The journal lists "Trials · N won of M tried · K of 6 kinds", with a badge for
 quest only (the trial's state lives on its cell, `trial`: `id`, `tries`, `past`, `sel`, `found`, `done`, `sealed`, and
 the lock's `ans` and `clues`; a carved stone's cell has `rune`, its clue's number), and at home as `j.trials`
 (`tried`, `won`, `kinds`, `seeds`). What's new (news versions 49, 50 for the potion pot, 51 for mirror light and tide pools, 52 for the stepping song and boulder push, and 53 for the seeds and the cape) tells of it, and How it works has a line on it. `test/trials.test.js` checks 20,000 locks, 4,000 worlds, the potion pot's mixes, 5,000 mirror boards, 5,000 tide pools puzzles, 5,000 tunes and 300 boulder boards; `test/trials.py` plays every trial in the browser, with the seed and the cape.
+
+### 4.4.18 Wild worlds
+
+Added 29 November 2026, in `src/wild.js`, with the generator's part in `src/core.js`: a world bigger than the screen.
+From the journey's third region (`WILD_REGION`, the owner's choice), one of the three portals on offer is a wild world,
+never the one of the region's own world type (`rollPortals`). A wild world is nine tiles across and thirteen down
+(`SIZES.wild`, labelled "Wild world"), needs four star shards, and is made by `genWorld` like any other world, so it is
+proven finishable the same way; `test/gen.test.js` makes 1,500 of them.
+
+The tiles keep the size a realm's would have (about seven across and nine down on screen) and the view follows the
+Glimmerkin, easing across and down as it walks (`wildLayout`, `wildFrame`). Taps land on the tile under the finger
+wherever the view is. A small map in the top right corner of the play area shows the whole world: walls, floor, what
+still blocks the way, the portal (brighter once it is awake), the rest spot, the Glimmerkin and a gold box for the part
+on screen; in a world where only what has been seen shows (Gloamglass dark), the map shows only that. Taps on the map do
+nothing to the world. A soft chevron pulses at each edge of the view with more world beyond it.
+
+Each wild world has a rest spot: a small fire on bare floor the route reaches, at least four steps from the start,
+placed after the world is proven finishable and from numbers of its own (`seed ^ 0x4e570`). Walking onto it once gives
+every little that is below its sparks one spark back, and the fire goes low (`restStep`). While every little is full it
+says so and waits. Saved in the quest only (`rest` on its cell and on the world; `rested` on the quest). What's new
+(news version 54) tells of it, and How it works has a line on it. `test/wild.py` checks the portals, the size, the view
+following, the map, the rest spot and finishing a wild world in the browser.
+
+The mockup's "more of the world this way" chip is drawn as the edge chevrons instead.
 
 ### 4.6 The save document
 

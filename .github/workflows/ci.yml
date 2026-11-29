@@ -110,6 +110,8 @@ jobs:
         run: python3 test/sound.py
       - name: Trials
         run: python3 test/trials.py
+      - name: Wild worlds
+        run: python3 test/wild.py
       - name: The picnic basket
         run: python3 test/picnic.py
       - name: The hatchery
