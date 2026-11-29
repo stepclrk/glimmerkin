@@ -31,7 +31,7 @@ before changing anything.
 ```sh
 sh build.sh                 # build the game into dist/index.html
 node test/syntax.js         # the built script parses
-node test/gen.test.js       # 9,000 generated worlds (3,000 of them deeper, for later generations), none unfinishable
+node test/gen.test.js       # 10,500 generated worlds (3,000 of them deeper, for later generations, 1,500 wild), none unfinishable
 node test/bonus.test.js     # secret doors and every bonus world's generator are fair
 node test/grounds.test.js   # 4,000 gardens, every one walkable all over, every bed and hidden place in reach
 node test/notes.test.js     # notes from the nest, the service worker's half: one a day, 8 to 20, only kinds switched on
@@ -66,6 +66,7 @@ python3 test/picnic.py      # browser: the picnic basket: packing, setting out, 
 python3 test/requests.py    # browser: the requests board: three a day, giving what is asked, favours, the favour-only costumes
 python3 test/sound.py       # browser: the sound button: on top in every screen and over sheets, off at once, kept in the save
 python3 test/trials.py      # browser: trials: the arch after eight quests, carved stones, the rune lock's tries and marks, winning, sealing, the journal, the potion pot, mirror light, tide pools, stepping song, boulder push, rare seeds, the trial cape
+python3 test/wild.py        # browser: wild worlds: offered from the journey's third region, nine by thirteen, the view following, the corner map, the rest spot, finishing one
 ( cd server && npm ci && npm run lint && npm test )    # server: type-check and tests (DATABASE_URL: see README)
 sh setup.sh && docker compose up -d --build && python3 test/hosted.py  # browser: the running stack on port 7777
 ```
