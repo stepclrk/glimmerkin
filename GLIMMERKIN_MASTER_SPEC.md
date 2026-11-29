@@ -94,6 +94,7 @@ source parts below into `dist/index.html`.
 | `src/wild.js` | Wild worlds: the view that follows the Glimmerkin, the corner map, the edge chevrons and the rest spot |
 | `src/movers.js` | Things that move: the wandering gloom's steps, the rolling boulder, the lost little found, and drawing them |
 | `src/twoways.js` | Two ways out: the quick portal, asleep or awake, and the far way's doubled bright finish |
+| `src/weather.js` | Weather for a visit: rain filling the dry hollow, fog, wind's gusts, and drawing them |
 | `src/rules.js` | Each world type's own rule, at play: clocks, drawing, taps |
 | `src/bonus.js` | Bonus worlds: the secret door, going in and coming back, what every bonus world shares |
 | `src/starfall.js` | The bonus world Starfall |
@@ -1776,6 +1777,31 @@ The mockup's labels on the two portals are the toast and the different look inst
 tells of it, and How it works has a line on it. `test/twoways.test.js` checks 5,000 worlds with and without it;
 `test/twoways.py` checks the unlock, the quick portal asleep and awake, and both bright finishes.
 
+### 4.4.21 Weather
+
+Added 29 November 2026, in `src/weather.js`, with the generator's part in `src/core.js` (`weatherFor`). It opens after
+the fourteenth finished quest (an unlock sheet, "Weather"). Just under half the worlds (`WEATHER_RATE`; never a rare
+world or the plain fallback) get weather for the visit, rolled from numbers of their own (`seed ^ 0x3e47e5`) after the
+world is proven finishable: rain, fog or wind (`weather` on the world). Wind keeps out of Mossroot and Cloudspire, which
+have slides and gusts of their own, and fog out of Gloamglass, which is dark already. The weather is named beside the
+world's rule at the top ("Slick moss · Rain"), and the rule's sheet (or a sheet of its own, when there is no rule)
+tells of it. The first visit in each weather says so in a toast (`j.weatherTold`).
+
+**Rain.** Streaks of rain over the play area. A rain world has a dry hollow (`hollow`): a bare wall tile between two
+floor tiles the plan already reaches, never beside slick moss. Eight seconds after arriving (held while a sheet is
+open or anything is busy) it fills into a path, drawn as a puddle, and says so. It only ever adds a shortcut: the
+portal and everything the plan reached stay reached.
+
+**Fog.** Only a few steps around the Glimmerkin can be seen; beyond, a light grey fog. The world is the same underneath.
+
+**Wind.** Streaks blowing one way (`windDir`). Every nine to fourteen seconds, while nothing else is happening, a gust
+pushes the Glimmerkin one step that way, but only onto a quiet floor tile (nothing on it, no portal, no rule's tile, no
+boulder), so it never collects, triggers or blocks anything; the first gust of a visit says so.
+
+The mockup's labels are the chip and the toasts instead. What's new (news version 57) tells of it, and How it works has
+a line on it. `test/weather.test.js` checks 5,000 worlds with and without weather and every hollow; `test/weather.py`
+checks the unlock, the chip and sheet, the rain's path, the fog and a gust.
+
 ### 4.6 The save document
 
 The whole game state for one player is a single JSON object, `S` in `src/game.js`, of a few kilobytes. It
@@ -1788,7 +1814,7 @@ there, `built` the nest pieces built, `order` this journey's regions in order, `
 version shown), `today` (today's world: `day`, `done`), `j.days` (days today's world was finished), `advent` (December's gifts:
 `y`, `got`), `j.gifts` (gifts opened), `j.frost` (frostberries eaten), and on an egg `kinds`, `from` and `pair`
 (a friends' egg, with `pair` on the little it hatches and on its `away` entry) with `j.feggs` (friends' eggs laid), `j.rules` (visits made while a world's rule applied, by world type) and `j.bonus`
-(visits to each bonus world), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`, `seeds`). For things that move (4.4.19) `j.moveTold` and `j.lostHome`. For two ways out (4.4.20) `j.twoTold`.
+(visits to each bonus world), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`, `seeds`). For things that move (4.4.19) `j.moveTold` and `j.lostHome`. For two ways out (4.4.20) `j.twoTold`. For weather (4.4.21) `j.weatherTold`.
 
 Loading and storing happens in one place: `loadLocal`, `saveLocal`, `save`, `initCloud` and `pushCloud`. That
 is the only part of the game the hosted version changes. The rule it applies stays the same: the newer of
