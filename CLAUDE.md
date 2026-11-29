@@ -65,7 +65,7 @@ python3 test/builds.py      # browser: big builds: the mooring post, the observa
 python3 test/picnic.py      # browser: the picnic basket: packing, setting out, berries for sparks, what is left coming home
 python3 test/requests.py    # browser: the requests board: three a day, giving what is asked, favours, the favour-only costumes
 python3 test/sound.py       # browser: the sound button: on top in every screen and over sheets, off at once, kept in the save
-python3 test/trials.py      # browser: trials: the arch after eight quests, carved stones, the rune lock's tries and marks, winning, sealing, the journal, the potion pot, mirror light, tide pools, stepping song, boulder push
+python3 test/trials.py      # browser: trials: the arch after eight quests, carved stones, the rune lock's tries and marks, winning, sealing, the journal, the potion pot, mirror light, tide pools, stepping song, boulder push, rare seeds, the trial cape
 ( cd server && npm ci && npm run lint && npm test )    # server: type-check and tests (DATABASE_URL: see README)
 sh setup.sh && docker compose up -d --build && python3 test/hosted.py  # browser: the running stack on port 7777
 ```
