@@ -31,6 +31,7 @@ function openUnlocks(due, then) {
 /* What's new: for players who were here before a change, shown once. Each entry has the news version it came in,
    and is left out while the thing it tells of is still locked: the unlock sheet tells of it later. */
 const NEWS = [
+  { v: 62, need: 'village', icon: 'flower:bloom', title: 'The flower show', text: 'Every third weekend the Saturday fair holds a flower show. Choose three blooms from the garden for the theme, like something warm or a cross of two kinds. They stay where they grow, and every entry gets a rosette.' },
   { v: 61, need: 'village', icon: 'rosette:1', title: 'The Saturday fair', text: 'On Saturdays and Sundays there is a fair in Glimmer village, with one contest each weekend: the best-dressed Glimmerkin, then a little-games contest. Tap the tent to enter. Every entry gets a rosette and stardust.' },
   { v: 60, need: 'garden', icon: 'flower:bloom', title: 'Rain showers', text: 'Every few hours a rain shower falls on the garden. It waters every bed that needs tending, in every quarter, even while you are away, and the littles dance in it. Afterwards a rainbow ends over a hidden place you have not found yet.' },
   { v: 59, need: 'village', icon: 'vbuild:well', title: 'Village builds', text: 'Glimmer village has a Builds button. Buy the well, the bakery, the workshop and the bandstand with stardust. The well gives a drink for Rest each day, the bandstand a tune for Joy, the workshop a tool each week, and the bakery sells the cooking pot\'s treats.' },

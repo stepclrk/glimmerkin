@@ -1,15 +1,37 @@
 /* ===== The Saturday fair (section 4.4.24) =====
    On Saturdays, and through Sunday, bunting goes up in Glimmer village and a fair tent stands at the back. Each weekend
-   has one contest, in turn (FAIR_CONTESTS): the best-dressed Glimmerkin, then a little-games contest. One entry a
-   weekend; three villagers enter too, with entries rolled from the weekend alone, and every entry gets a rosette:
+   has one contest, in turn (FAIR_CONTESTS): the best-dressed Glimmerkin, then a little-games contest, then the flower show
+   (section 4.4.25). One entry a weekend; three villagers enter too, with entries rolled from the weekend alone, and every entry gets a rosette:
    red for first, blue for second, yellow for third and green for taking part, with stardust to match.
    Saved as `fair`: `key` (the weekend's Saturday, as a local day), `place` (1 to 4, once entered) and `ros` (rosettes
    won, by place). */
-const FAIR_CONTESTS = ['dressed', 'games'];
+const FAIR_CONTESTS = ['dressed', 'games', 'flowers'];
 const FAIR = {
   dressed: { name: 'The best-dressed Glimmerkin', text: 'Dress your Glimmerkin in the wardrobe and enter it as it is. Each thing worn counts, more for one in its season, and more again for something on the head, at the neck and on the face.' },
-  games: { name: 'The little-games contest', text: 'Choose a little to play its own game for the fair. The closer it comes to the goal, or past it, the better.' }
+  games: { name: 'The little-games contest', text: 'Choose a little to play its own game for the fair. The closer it comes to the goal, or past it, the better.' },
+  flowers: { name: 'The flower show', text: 'Choose three of your blooms from the garden for the theme. They stay where they grow.' }
 };
+/* The flower show's theme, one a show in turn: what a bloom must be to fit it. */
+const SHOW_THEMES = {
+  warm: { name: 'something warm', fits: (id, b) => FLOWERS[id].hue < 70 || FLOWERS[id].hue > 300 },
+  cool: { name: 'something cool', fits: (id, b) => FLOWERS[id].hue >= 70 && FLOWERS[id].hue <= 300 },
+  cross: { name: 'a cross of two kinds', fits: (id, b) => FLOWERS[id].a !== FLOWERS[id].b },
+  glimmer: { name: 'all that glimmers', fits: (id, b) => !!b.gl },
+  lily: { name: 'lilies by lantern light', fits: (id, b) => isLily(id) }
+};
+const SHOW_IDS = Object.keys(SHOW_THEMES);
+const showTheme = () => SHOW_IDS[((Math.floor(fairKey() / 7 / FAIR_CONTESTS.length) % SHOW_IDS.length) + SHOW_IDS.length) % SHOW_IDS.length];
+/* Every bloom in the garden, in every quarter, by 'quarter:bed'. */
+const showBlooms = () => quarterStores().flatMap(({ q, Z }) => Object.keys(Z.beds).filter(i => Z.beds[i].st >= 3).map(i => ({ k: q + ':' + i, b: Z.beds[i] })));
+/* Three blooms against the theme, from 0 to 1: each 1 if it fits and 0.3 if not, a quarter more if it glimmers, and a
+   quarter more for three different flowers. */
+function showScore(list) {
+  const T = SHOW_THEMES[showTheme()]; let n = 0;
+  for (const b of list.slice(0, 3)) n += (T.fits(b.el, b) ? 1 : 0.3) + (b.gl ? 0.25 : 0);
+  if (list.length >= 3 && new Set(list.slice(0, 3).map(b => b.el)).size === 3) n += 0.25;
+  return Math.min(1, n / 4);
+}
+let SHOW_SEL = [];
 const ROSETTE = { 1: { name: 'Red rosette', place: 'first', col: '#e8434f', dust: 30 }, 2: { name: 'Blue rosette', place: 'second', col: '#3f7fe0', dust: 20 }, 3: { name: 'Yellow rosette', place: 'third', col: '#f2c230', dust: 15 }, 4: { name: 'Green rosette', place: 'taking part', col: '#3fb56a', dust: 10 } };
 const FAIR_RIVALS = 3;
 function fairDow() { return new Date().getDay(); }
@@ -49,10 +71,23 @@ function openFair() {
     });
     return;
   }
+  if (id === 'flowers') { openShow(); return; }
   const ls = S.littles.filter(l => gameOf(l));
   openSheet(head + field + (ls.length ? '<div class="list">' + ls.map(l => '<button class="card" data-do="play" data-id="' + l.id + '"><canvas data-ic="little:' + l.id + '" data-size="52"></canvas><span class="tx"><strong>' + esc(l.name) + '</strong><small>' + esc(GAMES[gameOf(l)].name) + '</small></span><span class="tag">Play</span></button>').join('') + '</div>' : '<p>No little has a game of its own yet.</p>') + rosetteRow() + '<div class="btns"><button class="btn main" data-do="ok">Not now</button></div>', {
     ok: closeSheet,
     play: d => { const l = petById(+d.id) || petById(d.id); if (!l || !gameOf(l)) return; closeSheet(); leaveVillage(); startGame(gameOf(l), l, false); if (BW) BW.fair = fairKey(); }
+  });
+}
+function openShow() {
+  const all = showBlooms(), by = k => all.find(o => o.k === k); SHOW_SEL = SHOW_SEL.filter(by);
+  const ic = o => '<canvas data-ic="flower:' + o.b.el + (o.b.gl ? ':g' : '') + '" data-size="44"></canvas>';
+  const slots = [0, 1, 2].map(i => SHOW_SEL[i] ? '<button class="showslot on" data-do="pick" data-k="' + SHOW_SEL[i] + '">' + ic(by(SHOW_SEL[i])) + '</button>' : '<span class="showslot"></span>').join('');
+  openSheet('<h2>The flower show</h2><p>This weekend\'s theme: <b>' + esc(SHOW_THEMES[showTheme()].name) + '</b>. Choose three of your blooms. They stay where they grow. Every entry gets a rosette.</p><div class="showslots">' + slots + '</div>' +
+    (all.length ? '<h3>Your blooms</h3><div class="showgrid">' + all.map(o => '<button class="showslot' + (SHOW_SEL.includes(o.k) ? ' picked' : '') + '" data-do="pick" data-k="' + o.k + '" title="' + esc(FLOWERS[o.b.el].name) + '">' + ic(o) + '</button>').join('') + '</div>' : '<p class="dim">Nothing is in bloom in the garden yet. Grow a flower to enter it.</p>') +
+    '<p class="dim">Also entered: ' + fairRivals().map(r => esc(r.name)).join(', ') + '.</p>' + rosetteRow() + '<div class="btns"><button class="btn" data-do="no">Not this week</button><button class="btn main" data-do="go"' + (SHOW_SEL.length ? '' : ' disabled') + '>Enter ' + (SHOW_SEL.length === 1 ? 'this' : 'these') + '</button></div>', {
+    no: closeSheet,
+    pick: d => { const i = SHOW_SEL.indexOf(d.k); if (i >= 0) SHOW_SEL.splice(i, 1); else if (SHOW_SEL.length < 3) SHOW_SEL.push(d.k); else { toast('Three blooms at most. Tap one chosen to take it out.'); return; } sfx('pick'); openShow(); },
+    go: () => { const list = SHOW_SEL.map(by).filter(Boolean).map(o => o.b); if (!list.length) return; const p = fairEnter(showScore(list)); SHOW_SEL = []; S.j.shown = (S.j.shown || 0) + 1; sfx('win'); openFairResult(p, 'The judges look closely at every petal.'); }
   });
 }
 function openFairResult(place, line) {
