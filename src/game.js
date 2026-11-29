@@ -331,6 +331,7 @@ function paintIcons(root) {
     else if (kind === 'relic') drawRelic(c, size * 0.04, size * 0.02, size * 0.92, 0.5, a, b === 'done', true);
     else if (kind === 'puzzle') drawPuzzle(c, size * 0.04, size * 0.02, size * 0.92, 0.5, a, +(b || 0), true);
     else if (kind === 'treat') drawTreatIcon(c, size, a);
+    else if (kind === 'rosette') drawRosette(c, m, size * 0.36, size * 0.3, (ROSETTE[a] || ROSETTE[4]).col);
     else if (kind === 'vbuild') drawVBuild(c, a, size / 2, size * 0.92, size * 0.8, 0);
     else if (kind === 'trial') drawTrialArch(c, size * 0.04, size * 0.02, size * 0.92, 0.5, { id: a, done: b === 'won', sealed: b === 'sealed' }, true);
     else if (kind === 'vault') drawVault(c, size * 0.04, size * 0.02, size * 0.92, 0.5, a === 'open', true);

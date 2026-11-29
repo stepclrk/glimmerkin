@@ -95,6 +95,7 @@ source parts below into `dist/index.html`.
 | `src/movers.js` | Things that move: the wandering gloom's steps, the rolling boulder, the lost little found, and drawing them |
 | `src/pot.js` | The cooking pot: recipes, cooking, mush, eating treats and their good on the next quest |
 | `src/showers.js` | Rain showers in the garden: when they fall, watering every bed waiting, the rainbow over a hidden place |
+| `src/fair.js` | The Saturday fair: the tent, the contest of the weekend, the villagers' entries, rosettes |
 | `src/vbuilds.js` | Village builds: the well, the bakery, the workshop and the bandstand, bought and used |
 | `src/twoways.js` | Two ways out: the quick portal, asleep or awake, and the far way's doubled bright finish |
 | `src/weather.js` | Weather for a visit: rain filling the dry hollow, fog, wind's gusts, and drawing them |
@@ -1875,6 +1876,31 @@ everyone with that nest. It rains for 6 minutes (`SHOWER_LEN`), then a rainbow s
 What's new (news version 60) tells of it, and How it works has a line in the garden's. `test/showers.py` checks the
 first hour, the spacing, watering and a little coming first, while away, rain and dancing, the rainbow and the map.
 
+### 4.4.24 The Saturday fair
+
+Added 29 November 2026, in `src/fair.js`. On Saturdays, and through Sunday, Glimmer village has a fair: bunting along
+the hill, a striped tent at the back between the builds labelled "Saturday fair", a Fair button in the bar, and a
+toast on walking in while there is still an entry to make. Tapping the tent or Fair opens the fair's sheet.
+
+- **One contest a weekend,** in turn by the week (`FAIR_CONTESTS`): the best-dressed Glimmerkin, then the little-games
+  contest. The flower show (4.4.25) joins them later.
+- **The best-dressed Glimmerkin.** The Glimmerkin is entered as it is dressed (the sheet offers the wardrobe first).
+  Each thing worn counts 1, or 2 if it is a costume of the season now, and 1 more for something on the head, at the
+  neck and on the face, out of 5. Littles do not dress up (4.4.9), so this contest is the Glimmerkin's, not a little's.
+- **The little-games contest.** Choose a little with a game of its own (4.3.3); the village closes and it plays. A
+  score at or beyond a quarter past the goal counts in full. Leaving before playing enters nothing. It is played for
+  the fair, not as the daily ask, so it pays only the fair's prize.
+- **The judging.** Three villagers enter too, named after the elders and then made up, each with an entry rolled from
+  the weekend alone. The place is one more than the entries better than yours. Every entry gets a rosette: red for
+  first (30 stardust), blue for second (20), yellow for third (15) and green for taking part (10).
+- **One entry a weekend.** After it, the sheet shows the place and the next weekend's contest. A row of rosettes won
+  shows on the fair's sheets.
+
+Saved as `fair`: `key` (the weekend's Saturday as a local day), `place` (0 until entered, then 1 to 4) and `ros`
+(rosettes won, by place); `j.fairs` counts entries. What's new (news version 61) tells of it, and How it works has a
+line on it. `test/fair.py` checks a weekday, Saturday and Sunday, both contests, the scores and places, one entry a
+weekend, and an older save.
+
 ### 4.6 The save document
 
 The whole game state for one player is a single JSON object, `S` in `src/game.js`, of a few kilobytes. It
@@ -1887,7 +1913,7 @@ there, `built` the nest pieces built, `order` this journey's regions in order, `
 version shown), `today` (today's world: `day`, `done`), `j.days` (days today's world was finished), `advent` (December's gifts:
 `y`, `got`), `j.gifts` (gifts opened), `j.frost` (frostberries eaten), and on an egg `kinds`, `from` and `pair`
 (a friends' egg, with `pair` on the little it hatches and on its `away` entry) with `j.feggs` (friends' eggs laid), `j.rules` (visits made while a world's rule applied, by world type) and `j.bonus`
-(visits to each bonus world), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`, `seeds`). For things that move (4.4.19) `j.moveTold` and `j.lostHome`. For two ways out (4.4.20) `j.twoTold`. For weather (4.4.21) `j.weatherTold`. For the cooking pot (4.3.4) `pot`. For village builds (4.4.22) `village.builds`, `village.used` and `village.made`. For rain showers (4.4.23) `garden.rainFrom` and `garden.rainTold`.
+(visits to each bonus world), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`, `seeds`). For things that move (4.4.19) `j.moveTold` and `j.lostHome`. For two ways out (4.4.20) `j.twoTold`. For weather (4.4.21) `j.weatherTold`. For the cooking pot (4.3.4) `pot`. For village builds (4.4.22) `village.builds`, `village.used` and `village.made`. For rain showers (4.4.23) `garden.rainFrom` and `garden.rainTold`. For the Saturday fair (4.4.24) `fair` and `j.fairs`.
 
 Loading and storing happens in one place: `loadLocal`, `saveLocal`, `save`, `initCloud` and `pushCloud`. That
 is the only part of the game the hosted version changes. The rule it applies stays the same: the newer of
