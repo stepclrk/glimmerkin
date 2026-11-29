@@ -8,7 +8,7 @@ const ITEM_ICON = it => it.look ? 'errand:' + it.look + ':' + (it.el || 'bloom')
 function questWorld(portal, party) {
   const B = BIOMES.find(b => b.id === portal.biome) || BIOMES[0], can = new Set(); party.forEach(l => kindsOf(l).forEach(k => can.add(k)));
   const flier = l => kindsOf(l).includes('gale') || l.charm === 'feather';
-  return genWorld(portal.seed, party.map(l => ({ kind: l.kind, kind2: l.kind2, max: maxSparks(l) })), S.quests, portal.rare ? 'realm' : portal.size, B.id, { eggOk: eggRoom() > 0 || (!!portal.rare && !portal.region), rare: !!portal.rare, gifts: rollGifts(portal, B), can: [...can], fly: party.some(flier), held: S.tools, twin: S.quests >= 3 ? 0.15 : 0, noRule: !unlocked('rules'), noPair: !unlocked('together'), deep: worldDepth(), secret: unlocked('bonus') && !portal.region && (portal.secret || true), errand: journeyErrand(portal), vault: portal.locked ? 1 : S.quests >= VAULT_FROM && !portal.region, vaultTools: Object.keys(TOOLS).filter(k => (S.tools[k] || 0) - (portal.locked && portal.needs.includes(k) ? 1 : 0) > 0), locks: portal.locked ? portal.needs : undefined, puzzle: S.quests >= PUZZLE_FROM && !portal.region, puzzles: puzzlesFor(portal, party.some(flier)), relic: S.quests >= RELIC_FROM && !portal.region, relics: relicsFor(), trial: trialsOpen() && !portal.region, movers: movesOpen() });
+  return genWorld(portal.seed, party.map(l => ({ kind: l.kind, kind2: l.kind2, max: maxSparks(l) })), S.quests, portal.rare ? 'realm' : portal.size, B.id, { eggOk: eggRoom() > 0 || (!!portal.rare && !portal.region), rare: !!portal.rare, gifts: rollGifts(portal, B), can: [...can], fly: party.some(flier), held: S.tools, twin: S.quests >= 3 ? 0.15 : 0, noRule: !unlocked('rules'), noPair: !unlocked('together'), deep: worldDepth(), secret: unlocked('bonus') && !portal.region && (portal.secret || true), errand: journeyErrand(portal), vault: portal.locked ? 1 : S.quests >= VAULT_FROM && !portal.region, vaultTools: Object.keys(TOOLS).filter(k => (S.tools[k] || 0) - (portal.locked && portal.needs.includes(k) ? 1 : 0) > 0), locks: portal.locked ? portal.needs : undefined, puzzle: S.quests >= PUZZLE_FROM && !portal.region, puzzles: puzzlesFor(portal, party.some(flier)), relic: S.quests >= RELIC_FROM && !portal.region, relics: relicsFor(), trial: trialsOpen() && !portal.region, movers: movesOpen(), twoWays: twoWaysOpen() });
 }
 function startQuest(portal) {
   const p = S.pet, party = partyLittles();
@@ -28,7 +28,7 @@ function startQuest(portal) {
     errand: world.errand || null, carry: false, lost: null, locked: !!portal.locked, kept: Object.fromEntries((world.locks || []).map(t => [t, 1])),
     basket: basketSetOut(), seer: can.has('glow'), dbl: can.has('bloom'), dew2: can.has('tide'), clover: party.some(l => l.charm === 'clover'), fetchN: 0, petHop: 0, petMoodT: 0, stat: null, ts: 40, ox: 0, oy: 0, look: petLook(p), motes: [], bag: null
   };
-  ruleStart(Q); moversStart(Q); Q.eye = world.cells.some(c => c.enemy && c.enemy.boss) ? bossEye(Q, null) : null;
+  ruleStart(Q); moversStart(Q); twoWaysStart(Q); Q.eye = world.cells.some(c => c.enemy && c.enemy.boss) ? bossEye(Q, null) : null;
   for (let i = 0; i < (REDUCED ? 4 : 12); i++) Q.motes.push({ ax: Math.random() * TAU, ay: Math.random() * TAU, sx: rnd(0.1, 0.4), sy: rnd(0.1, 0.4) });
   scene = 'quest'; buildQuestBar(); updateQuestHud(); setSceneUI(); save();
   if (portal.region) { toast('The heart of ' + B.name + '. Something large is waiting near the way out.', 4200); sfx('roar'); }
@@ -82,6 +82,7 @@ function drawQuest(dt) {
     if (cell.t === 'islet') iy = drawIslet(c, X, Y, ts, T, B) - ts * 0.14;
     if (w.plate && w.plate.x === x && w.plate.y === y) drawPlate(c, X, Y, ts, T, q.gateOpen);
     if (w.exit.x === x && w.exit.y === y) drawPortal(c, X, Y, ts, T, awake);
+    if (cell.quick) drawQuick(c, X, Y, ts, T, awake);
     if (cell.drop) drawErrandPlace(c, X, Y, ts, T, q.loot.shards >= w.need ? q.errand : null, q.carry);
     if (cell.woke) drawFlower(c, cell.woke, X + ts / 2, Y + ts * 0.86, ts * 0.8, T, 3);
     if (w.secret && !q.secretUsed && w.secret.x === x && w.secret.y === y) drawSecretDoor(c, X, Y, ts, T);
@@ -276,7 +277,8 @@ async function doWalk(k) {
     if (Q !== q) return;
     q.px = x; q.py = y; q.fx = x; q.fy = y; q.petHop = 0; q.goingTo = -1; q.trail.unshift(step); if (q.trail.length > 6) q.trail.length = 6; sfx('step'); collectAt(step); if (q.rule) ruleStep(q, step); if (q.world.trial) trialStep(q, step); if (q.world.rest) restStep(q, step);
     if (w.gate && x === w.gate.x && y === w.gate.y && !q.gateLatched) latchGate('The gate knows you now and stays open.');
-    if (x === w.exit.x && y === w.exit.y && tok === q.walkTok) { arriveExit(); break; }
+    if (x === w.exit.x && y === w.exit.y && tok === q.walkTok) { q.quickWay = false; arriveExit(); break; }
+    if (w.quick && tok === q.walkTok && quickStep(q, step)) break;
   }
   q.walking = false; if (Q === q && q.nextWalk === null && tok === q.walkTok && secretHere(q)) openSecret();
   if (Q === q && q.nextWalk !== null && !q.done && !q.busy) { const n = q.nextWalk; q.nextWalk = null; doWalk(n); } else q.nextWalk = null;
@@ -293,7 +295,7 @@ async function arriveExit() {
   q.done = true; sfx('win'); const [mx, my] = cellMid(q.px, q.py); burst(mx, my, 40, 46, { kind: 'star', v: 220, size: 7, life: 1.1 }); burst(mx, my, 20, 280, { v: 160 });
   // Bright finish: sparks still unspent shower up as stardust
   const spare = q.lits.reduce((n, f) => n + f.sp, 0);
-  if (spare) { for (const f of q.lits) if (f.sp) burst(q.ox + (f.x + 0.5) * q.ts, q.oy + (f.y + 0.4) * q.ts, 6 * f.sp, f.L.hue, { kind: 'star', v: 150, size: 5, g: -120, life: 1.2 }); floatText(mx, my - 26, 'Bright finish +' + spare * BRIGHT + ' stardust', '#ffe6a0'); }
+  if (spare) { for (const f of q.lits) if (f.sp) burst(q.ox + (f.x + 0.5) * q.ts, q.oy + (f.y + 0.4) * q.ts, 6 * f.sp, f.L.hue, { kind: 'star', v: 150, size: 5, g: -120, life: 1.2 }); floatText(mx, my - 26, 'Bright finish +' + spare * BRIGHT * (farWay(q) ? 2 : 1) + ' stardust', '#ffe6a0'); }
   await anim(0.9, u => { q.petHop = Math.sin(u * Math.PI * 3) * 0.2; }); if (Q === q) finishQuest(true);
 }
 
@@ -577,7 +579,7 @@ function finishQuest(success) {
   const q = Q, p = S.pet, lines = []; let dust = q.loot.dust + q.loot.shards * 3 + (success ? (q.rare ? 30 : 15) : 0); if (!success) dust = Math.floor(dust / 2);
   if (success && q.lostKid) { dust += LOST_DUST; S.j.lostHome = (S.j.lostHome || 0) + 1; lines.push('The lost ' + KINDS[q.lostKid].species + ' found its way home: ' + LOST_DUST + ' stardust.'); }
   if (success && q.errand) { dust += ERRAND_DUST; lines.push('Errand done: ' + errandDone(q.errand) + ' ' + ERRAND_DUST + ' stardust for it.'); }
-  const bright = success ? q.lits.reduce((n, f) => n + f.sp, 0) : 0; if (bright) { dust += bright * BRIGHT; lines.push('Bright finish: ' + bright + (bright > 1 ? ' sparks' : ' spark') + ' left over, worth ' + bright * BRIGHT + ' stardust.'); }
+  const bright = success ? q.lits.reduce((n, f) => n + f.sp, 0) : 0, bx = success && farWay(q) ? 2 : 1; if (bright) { dust += bright * BRIGHT * bx; lines.push('Bright finish: ' + bright + (bright > 1 ? ' sparks' : ' spark') + ' left over, worth ' + bright * BRIGHT * bx + ' stardust' + (bx > 1 ? ', doubled for taking the far way.' : '.')); }
   for (const k in q.loot.berries) S.pantry[k] = (S.pantry[k] || 0) + q.loot.berries[k];
   const packed = basketHome(q); if (packed) lines.push((packed > 1 ? packed + ' berries' : 'One berry') + ' from the picnic basket came home to the pantry.');
   if (success && q.full) { S.pantry[q.B.el] = (S.pantry[q.B.el] || 0) + 1; lines.push('Full belly: ' + p.name + ' found one more ' + BERRY[q.B.el] + ' on the way home.'); }   // Belly of 60 or more when the party set out

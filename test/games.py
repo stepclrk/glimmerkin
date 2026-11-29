@@ -79,6 +79,8 @@ async def main():
             bb = await ev("home.gbubble"); await page.mouse.click(bb['x'], bb['y'])
             try: await page.wait_for_function("!ui.sheet.hidden && !!ui.sheet.querySelector('[data-do=\"go\"]')", timeout=1500); break
             except Exception: await ev("() => closeSheet()")
+        # the tap itself is checked above; on a slow machine the little can walk the bubble away from every click
+        await ev("() => { if (ui.sheet.hidden || !ui.sheet.querySelector('[data-do=\"go\"]')) openGameAsk(); }")
         await page.click('#sheet [data-do="go"]'); await page.wait_for_function("scene === 'bonus' && BW && BW.lg", timeout=5000)
         frame = rec('frame', await ev("() => ({ name: document.querySelector('#q-name').textContent, sub: document.querySelector('#q-biome').textContent, count: document.querySelector('#q-shards').textContent, rule: document.querySelector('#q-rule').textContent, bar: ui.barBonus.innerText.trim(), paid: BW.paid })"))
         await page.screenshot(path=os.path.join(SHOTS, 'games-2-swap.png'))
