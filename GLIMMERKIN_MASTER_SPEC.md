@@ -1660,6 +1660,20 @@ the right mix (the owner's choice); a wrong try or a sealed pot spends none. Eve
 its own, and a player told one berry can work out 121 of the 126 cases in three tries from what the tries say alone,
 before the colour helps.
 
+**Mirror light (Gloamglass).** Added 29 November 2026. A board six wide and five high: a lamp on the left edge shines
+east, mirrors lean one way or the other ('/' or '\\') and turn the beam a quarter turn, rocks stop it, and it must
+reach the crystal. The board is made from a beam path with three or four turns, so it can always be lit, with one or two
+decoy mirrors and two to four rocks off the path; its mirrors are then turned at random, never already right
+(`mirrorBoard`, made with the world). Tapping a mirror turns it, and turning is free; "Light it" is a try, and draws the
+beam where it went, saying where it stopped (a rock, the edge, or a loop). A sealed board shows one way that works.
+
+**Tide pools (Tidehollow).** Added 29 November 2026. Three pools of different sizes (from `POOL_SIZES`, such as 3, 5
+and 8), the largest full. Tap a pool to pour from and a pool to pour into; a pour stops when the first is empty or the
+other full. One pool must come to exactly the amount asked. The puzzle is made with the world (`poolsPuzzle`): the amount
+takes three to seven pours at the fewest, and a try allows two moves more than that. A try ends when a pool holds the
+amount (won), when its moves run out, or with "Start again" (only once a pour has been made); then the pools fill
+afresh. After a try the sheet says the closest any pool came. A sealed puzzle says how few pours it takes.
+
 A right order opens the arch: a trial badge and 15 stardust added to what the quest carries home (`TRIAL_DUST`), with a
 sheet that says so. A third wrong try seals it: the sheet shows the right order and says that nothing is lost and the
 quest carries on. Tapping a won or sealed arch afterwards only says which it is. The arch glows violet while it can be
@@ -1668,8 +1682,8 @@ tried, gold when won and dark, crossed, when sealed; the carved stones glow unti
 The journal lists "Trials · N won of M tried", with a badge for each trial and how many times it was won. Saved in the
 quest only (the trial's state lives on its cell, `trial`: `id`, `tries`, `past`, `sel`, `found`, `done`, `sealed`, and
 the lock's `ans` and `clues`; a carved stone's cell has `rune`, its clue's number), and at home as `j.trials`
-(`tried`, `won`, `kinds`). What's new (news versions 49, and 50 for the potion pot) tells of it, and How it works has a line on it. Rare seeds for each badge and the trial cape come
-later. `test/trials.test.js` checks 20,000 locks, 4,000 worlds and the potion pot's mixes; `test/trials.py` plays the lock in the browser.
+(`tried`, `won`, `kinds`). What's new (news versions 49, 50 for the potion pot, and 51 for mirror light and tide pools) tells of it, and How it works has a line on it. Rare seeds for each badge and the trial cape come
+later. `test/trials.test.js` checks 20,000 locks, 4,000 worlds, the potion pot's mixes, 5,000 mirror boards and 5,000 tide pools puzzles; `test/trials.py` plays the lock in the browser.
 
 ### 4.6 The save document
 

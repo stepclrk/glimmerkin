@@ -27,8 +27,11 @@ function openTrial(k, prev) {
   const q = Q, w = q.world, [x, y] = qXY(k), T = w.cells[k].trial, reach = nearIn(w, prev || flood(w, q.px, q.py, q), x, y) >= 0;
   if (T.done) { toast(TRIALS[T.id].name + ' is won. Its arch stands open.'); return; }
   if (T.sealed) { toast(TRIALS[T.id].name + ' is sealed in this world. The next world may have a trial of its own.', 3600); return; }
-  (T.id === 'potion' ? openPotion : openRune)(k, prev, reach);
+  ({ rune: openRune, potion: openPotion, mirror: openMirror, pools: openPools })[T.id](k, prev, reach);
 }
+// a trial's sheet drawn again in place keeps where it was scrolled to
+let trialShown = -1;
+function trialSheet(k, h, handlers) { const y = !ui.sheet.hidden && trialShown === k ? ui.sheet.scrollTop : 0; openSheet(h, handlers, () => { trialShown = -1; }); trialShown = k; ui.sheet.scrollTop = y; }
 const trialLeft = T => { const n = TRIAL_TRIES - T.tries; return triesDots(T) + '<p class="dim" style="text-align:center;margin:0 0 6px">' + n + (n === 1 ? ' try left' : ' tries left') + '</p>'; };
 // a try made: counted, and the trial won, sealed or still open (in which case its sheet opens again)
 function trialTried(k, ok, winBody, sealBody, reopen) {
@@ -59,7 +62,7 @@ function openRune(k, prev, reach) {
   h += '<div class="rpick">' + RUNE_KINDS.map(r => '<button class="rslot f" data-do="pick" data-k="' + r + '"' + (T.sel.includes(r) || T.sel.length >= 3 ? ' disabled' : '') + ' aria-label="' + runeName(r) + '"><canvas data-ic="kind:' + r + '" data-size="38"></canvas></button>').join('') + '</div>';
   h += '<h3>Carved stones · ' + found.length + ' of 3 found</h3>' + (found.length ? '<ul class="plain">' + found.map(n => '<li>' + esc(runeClue(T.clues[n - 1])) + '</li>').join('') + '</ul>' : '<p class="dim">None found yet. They lie on the ground around this world: step on one to read it.</p>');
   h += '<p class="dim">' + (reach ? 'If the lock seals, nothing is lost: the quest carries on.' : 'No way to the arch yet. Clear a way first.') + '</p><div class="btns"><button class="btn" data-do="x">Leave it for now</button><button class="btn main" data-do="go"' + (T.sel.length === 3 && reach ? '' : ' disabled') + '>Try this order</button></div>';
-  openSheet(h, {
+  trialSheet(k, h, {
     x: closeSheet,
     pick: d => { if (T.sel.length < 3 && !T.sel.includes(d.k)) { T.sel.push(d.k); sfx('pick'); } openTrial(k, prev); },
     un: d => { T.sel.splice(+d.i, 1); openTrial(k, prev); },
@@ -95,7 +98,7 @@ function openPotion(k, prev, reach) {
   h += '<div class="rrow"><span class="n">Try ' + (T.tries + 1) + '</span>' + [0, 1, 2].map(i => berrySlot(T.sel[i], T.sel[i] ? ' data-do="un" data-i="' + i + '" role="button" aria-label="Take out ' + BERRY[T.sel[i]] + '"' : '')).join('') + (T.sel.length ? '<span class="pc s" style="background:' + potionRgb(T.sel) + '"></span>' : '') + '</div>';
   h += '<div class="rpick">' + ELS.map(el => '<button class="rslot f" data-do="pick" data-k="' + el + '"' + (left(el) <= 0 || T.sel.length >= 3 ? ' disabled' : '') + ' aria-label="' + BERRY[el] + ', ' + left(el) + ' left"><canvas data-ic="berry:' + el + '" data-size="38"></canvas><em class="rn">×' + Math.max(0, left(el)) + '</em></button>').join('') + '</div>';
   h += '<p class="dim">' + POTION_ORDER + '</p><p class="dim">' + (reach ? 'The berries are used up only when the mix is right. If the pot seals, nothing is lost.' : 'No way to the arch yet. Clear a way first.') + '</p><div class="btns"><button class="btn" data-do="x">Leave it</button><button class="btn main" data-do="go"' + (T.sel.length === 3 && reach ? '' : ' disabled') + '>Stir it in</button></div>';
-  openSheet(h, {
+  trialSheet(k, h, {
     x: closeSheet,
     pick: d => { if (T.sel.length < 3 && left(d.k) > 0) { T.sel.push(d.k); sfx('pick'); } openTrial(k, prev); },
     un: d => { T.sel.splice(+d.i, 1); openTrial(k, prev); },
@@ -113,6 +116,78 @@ function tryPotion(k) {
     () => '<p>Three tries, and the colour would not come right. The mix was ' + T.ans.map(el => esc(BERRY[el])).join(', ') + '.</p><div class="psteam"><span class="pc" style="background:' + potionRgb(T.ans) + '"></span><span>The steam</span></div><p>Your berries are all still in the pantry.</p>',
     () => openTrial(k));
 }
+/* Mirror light (Gloamglass). Tap a mirror to turn it; Light it is a try, and shows where the beam went. */
+const MIRROR_STOP = { rock: 'The beam stopped at a rock.', edge: 'The beam ran off the edge.', loop: 'The beam went round in a loop.' };
+function mirrorGrid(T, beam, live) {
+  let h = '<div class="mgrid" style="--mw:' + MIRROR_W + '">';
+  for (let y = 0; y < MIRROR_H; y++) for (let x = 0; x < MIRROR_W; x++) {
+    const m = T.mirrors.findIndex(q => q[0] === x && q[1] === y), rock = T.rocks.some(q => q[0] === x && q[1] === y), lamp = x === 0 && y === T.lamp, cry = x === T.crystal[0] && y === T.crystal[1];
+    const cls = 'mc' + ((x + y) % 2 ? ' alt' : '') + (rock ? ' rock' : '');
+    if (m >= 0) h += '<button class="' + cls + '"' + (live ? ' data-do="turn" data-i="' + m + '"' : ' disabled') + ' aria-label="Mirror, leaning ' + (T.turns[m] === '/' ? 'right' : 'left') + '"><i class="mbar ' + (T.turns[m] === '/' ? 'r' : 'l') + '"></i></button>';
+    else h += '<span class="' + cls + '">' + (lamp ? '<i class="mlamp"></i>' : cry ? '<i class="mcry' + (beam && beam.lit ? ' on' : '') + '"></i>' : '') + '</span>';
+  }
+  if (beam) h += '<svg class="mbeam" viewBox="0 0 ' + MIRROR_W + ' ' + MIRROR_H + '" aria-hidden="true"><polyline points="' + beam.path.map(([x, y]) => (x + 0.5) + ',' + (y + 0.5)).join(' ') + '"/></svg>';
+  return h + '</div>';
+}
+function openMirror(k, prev, reach) {
+  const q = Q, T = q.world.cells[k].trial, last = T.past[T.past.length - 1];
+  let h = '<h2>' + esc(TRIALS[T.id].name) + '</h2><p>Turn the mirrors so that the lamp\'s beam reaches the crystal. Tap a mirror to turn it, then light the lamp to see where the beam goes.</p>' + trialLeft(T);
+  h += mirrorGrid(T, T.showBeam ? last.beam : null, true);
+  if (last) h += '<p class="msaid">Try ' + T.past.length + ': ' + MIRROR_STOP[last.beam.stop] + (T.showBeam ? '' : ' Light it again to see the beam.') + '</p>';
+  h += '<p class="dim">' + (reach ? 'Turning mirrors is free: only lighting the lamp is a try. If it seals, nothing is lost.' : 'No way to the arch yet. Clear a way first.') + '</p><div class="btns"><button class="btn" data-do="x">Leave it</button><button class="btn main" data-do="go"' + (reach ? '' : ' disabled') + '>Light it</button></div>';
+  trialSheet(k, h, {
+    x: closeSheet,
+    turn: d => { const i = +d.i; T.turns[i] = T.turns[i] === '/' ? '\\' : '/'; T.showBeam = false; sfx('pick'); openTrial(k, prev); },
+    go: () => { if (Q === q) tryMirror(k); }
+  });
+}
+function tryMirror(k) {
+  const T = Q.world.cells[k].trial; if (!T || T.done || T.sealed) return;
+  const beam = mirrorBeam(T, T.turns); T.past.push({ turns: T.turns.slice(), beam }); T.showBeam = true;
+  trialTried(k, beam.lit,
+    () => mirrorGrid(T, beam, false) + '<p class="dim">The crystal caught the light.</p>',
+    () => { const ans = mirrorWay(T); return '<p>Three tries, and the beam did not reach the crystal. One way that works:</p>' + mirrorGrid(Object.assign({}, T, { turns: ans }), mirrorBeam(T, ans), false); },
+    () => openTrial(k));
+}
+// a way of turning the mirrors that lights the crystal, for the sealed sheet
+function mirrorWay(T) { const n = T.mirrors.length; for (let b = 0; b < 1 << n; b++) { const t = T.mirrors.map((_, i) => b >> i & 1 ? '\\' : '/'); if (mirrorBeam(T, t).lit) return t; } return T.turns; }
+
+/* Tide pools (Tidehollow). Tap a pool to pour from, then a pool to pour into. A try is a run of pours: it ends when a
+   pool holds the amount asked (won) or the moves run out; Start again ends it early. Either way the pools fill afresh. */
+function poolsView(T, live) {
+  const top = Math.max(...T.sizes);
+  return '<div class="pools">' + T.sizes.map((c, i) => { const v = T.st[i]; return '<button class="pool' + (T.from === i ? ' sel' : '') + (v === T.goal ? ' goal' : '') + '"' + (live ? ' data-do="pool" data-i="' + i + '"' : ' disabled') + ' aria-label="Pool ' + (i + 1) + ': ' + v + ' of ' + c + '"><b>' + v + ' of ' + c + '</b><span class="pbox" style="height:' + Math.round(40 + 90 * c / top) + 'px"><span class="pw" style="height:' + Math.round(100 * v / c) + '%"></span></span></button>'; }).join('') + '</div>';
+}
+function openPools(k, prev, reach) {
+  const q = Q, T = q.world.cells[k].trial;
+  let h = '<h2>' + esc(TRIALS[T.id].name) + '</h2><p>Pour water between the three pools until one holds exactly ' + T.goal + ' shells of water. Tap a pool to pour from, then the pool to pour into. A pour stops when the first pool is empty or the other is full.</p>' + trialLeft(T);
+  h += poolsView(T, reach) + '<p class="msaid">' + (T.from !== undefined && T.from !== null ? 'Pouring from pool ' + (T.from + 1) + ': tap where to pour it.' : 'Moves ' + T.used + ' of ' + T.moves + '.') + '</p>';
+  const last = T.past[T.past.length - 1]; if (last) h += '<p class="dim">Try ' + T.past.length + ': ' + (last.why === 'moves' ? 'the moves ran out' : 'started again') + '. The closest any pool came was ' + last.best + '.</p>';
+  h += '<p class="dim">' + (reach ? 'Each try has ' + T.moves + ' moves. Start again ends a try early. If it seals, nothing is lost.' : 'No way to the arch yet. Clear a way first.') + '</p><div class="btns"><button class="btn" data-do="again"' + (T.used ? '' : ' disabled') + '>Start again</button><button class="btn main" data-do="x">Leave it</button></div>';
+  trialSheet(k, h, {
+    x: () => { T.from = null; closeSheet(); },
+    again: () => { if (T.used) poolsEnd(k, 'again'); },
+    pool: d => {
+      const i = +d.i;
+      if (T.from === null || T.from === undefined) { if (T.st[i]) { T.from = i; sfx('pick'); } else toast('That pool is empty. Pick one with water in it.'); return openTrial(k, prev); }
+      if (T.from === i) { T.from = null; return openTrial(k, prev); }
+      const nx = poolsPour(T.sizes, T.st, T.from, i); T.from = null;
+      if (!nx) { toast('That pool is already full.'); return openTrial(k, prev); }
+      T.st = nx; T.used++; T.best = Math.max(T.best || 0, ...nx.filter(v => v <= T.goal)); sfx('wave');
+      if (nx.includes(T.goal)) return poolsEnd(k, 'won');
+      if (T.used >= T.moves) return poolsEnd(k, 'moves');
+      openTrial(k, prev);
+    }
+  });
+}
+function poolsEnd(k, why) {
+  const T = Q.world.cells[k].trial, won = why === 'won', shown = T.st.slice();
+  T.past.push({ why, best: T.best || 0, st: shown }); T.st = T.start.slice(); T.used = 0; T.from = null; T.best = 0;
+  trialTried(k, won,
+    () => poolsView(Object.assign({}, T, { st: shown, from: null }), false) + '<p class="dim">One pool holds exactly ' + T.goal + '.</p>',
+    () => '<p>Three tries, and no pool came to exactly ' + T.goal + '. It can be done in ' + (T.moves - 2) + ' pours.</p>',
+    () => openTrial(k));
+}
 /* Drawing: the arch in its wall, and the carved stones on the floor. */
 function drawTrialArch(c, X, Y, s, t, T, icon) {
   const cx = X + s / 2, by = Y + s * 0.96, won = T && T.done, shut = T && T.sealed;
@@ -128,6 +203,10 @@ function drawTrialArch(c, X, Y, s, t, T, icon) {
     c.fillStyle = won ? '#3a2a1a' : '#15101f'; c.beginPath(); c.ellipse(cx, Y + s * 0.78, s * 0.13, s * 0.1, 0, 0, TAU); c.fill();
     c.fillStyle = won ? '#fff6d0' : '#ff9a6b'; c.beginPath(); c.ellipse(cx, Y + s * 0.72, s * 0.11, s * 0.035, 0, 0, TAU); c.fill();
     c.strokeStyle = won ? '#fff' : '#c7a8ff'; c.lineWidth = Math.max(1, s * 0.025); c.beginPath(); c.moveTo(cx - s * 0.03, Y + s * 0.66); c.quadraticCurveTo(cx - s * 0.07, Y + s * 0.6, cx - s * 0.02, Y + s * 0.54); c.moveTo(cx + s * 0.04, Y + s * 0.66); c.quadraticCurveTo(cx, Y + s * 0.6, cx + s * 0.05, Y + s * 0.54); c.stroke();
+  } else if (T && T.id === 'mirror') {   // a crystal
+    c.fillStyle = won ? '#fff' : '#c7a8ff'; c.beginPath(); c.moveTo(cx, Y + s * 0.56); c.lineTo(cx + s * 0.08, Y + s * 0.7); c.lineTo(cx, Y + s * 0.84); c.lineTo(cx - s * 0.08, Y + s * 0.7); c.closePath(); c.fill();
+  } else if (T && T.id === 'pools') {   // a drop of water
+    c.fillStyle = won ? '#fff' : '#8fc8ff'; c.beginPath(); c.moveTo(cx, Y + s * 0.56); c.quadraticCurveTo(cx + s * 0.1, Y + s * 0.7, cx + s * 0.08, Y + s * 0.76); c.arc(cx, Y + s * 0.76, s * 0.08, 0, Math.PI); c.quadraticCurveTo(cx - s * 0.1, Y + s * 0.7, cx, Y + s * 0.56); c.fill();
   } else { c.fillStyle = won ? '#fff' : '#c7a8ff'; starPath(c, cx, Y + s * 0.68, s * 0.09, s * 0.04, 4, 0); c.fill(); }
   c.restore();
 }

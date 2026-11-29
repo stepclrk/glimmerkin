@@ -2,7 +2,8 @@
 # world can have a stone arch in a wall. Walking onto a carved stone reads its clue; the rune lock takes three runes,
 # marks each try, and keeps the tries. A right order wins a badge and 15 stardust; three wrong ones seal the arch for
 # that world only, the quest carries on, and nothing else is lost. The journal keeps the count. The potion pot, in
-# Emberfall: a mix from the pantry, what each try says, berries used up only by the right mix.
+# Emberfall: a mix from the pantry, what each try says, berries used up only by the right mix. Mirror light, in
+# Gloamglass, and tide pools, in Tidehollow.
 import os, pathlib, tempfile, asyncio
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / 'dist' / 'index.html').as_uri()          # run `sh build.sh` first
@@ -154,6 +155,53 @@ async def main():
             await ev("() => ui.sheet.querySelector('[data-do=go]').click()")
             await page.wait_for_function("n => " + TRIAL + ".tries === n", arg=i + 1)
         rec('pot, sealed', await ev("p => ({ h2: ui.sheet.querySelector('h2').textContent, text: ui.sheet.textContent, pantry: JSON.stringify(S.pantry) === JSON.stringify(p), sealed: " + TRIAL + ".sealed })", pan1))
+
+        # mirror light, in Gloamglass: turning is free, lighting is a try, the beam shows where it went
+        await ev("() => { closeSheet(); Q = null; scene = 'home'; S.pet.rest = 100; }")
+        rec('mirror seed', await ev(FIND.replace("'stonesong'", "'gloamglass'")))
+        await ev(TAP_ARCH); await page.wait_for_function("!ui.sheet.hidden && ui.sheet.querySelector('.mgrid')")
+        rec('mirror', await ev("() => ({ h2: ui.sheet.querySelector('h2').textContent, mirrors: ui.sheet.querySelectorAll('[data-do=turn]').length, n: " + TRIAL + ".mirrors.length, lamp: !!ui.sheet.querySelector('.mlamp'), crystal: !!ui.sheet.querySelector('.mcry'), beam: !!ui.sheet.querySelector('.mbeam') })"))
+        t0 = await ev("() => " + TRIAL + ".turns[0]")
+        await ev("() => ui.sheet.querySelector('[data-do=turn][data-i=\"0\"]').click()")
+        rec('mirror turned', await ev("t => ({ turned: " + TRIAL + ".turns[0] !== t, tries: " + TRIAL + ".tries })", t0))
+        await ev("() => ui.sheet.querySelector('[data-do=turn][data-i=\"0\"]').click()")   # back as it was: not lit
+        await ev("() => ui.sheet.querySelector('[data-do=go]').click()")
+        await page.wait_for_function("() => " + TRIAL + ".tries === 1")
+        rec('mirror try', await ev("() => ({ beam: !!ui.sheet.querySelector('.mbeam polyline'), said: (ui.sheet.querySelector('.msaid') || {}).textContent || '' })"))
+        await page.screenshot(path=os.path.join(SHOTS, 'trial-mirror.png'))
+        # turn the mirrors that need it, by tapping them, and light it
+        await ev("""async () => { const T = """ + TRIAL + """, way = mirrorWay(T); for (let i = 0; i < way.length; i++) if (T.turns[i] !== way[i]) { ui.sheet.querySelector('[data-do=turn][data-i="' + i + '"]').click(); await new Promise(r => setTimeout(r, 20)); } }""")
+        await ev("() => ui.sheet.querySelector('[data-do=go]').click()")
+        await page.wait_for_function("() => " + TRIAL + ".done")
+        rec('mirror won', await ev("() => ({ h2: ui.sheet.querySelector('h2').textContent, lit: !!ui.sheet.querySelector('.mcry.on') })"))
+        await page.screenshot(path=os.path.join(SHOTS, 'trial-mirror-won.png'))
+
+        # tide pools, in Tidehollow: pour the fewest pours by tapping the pools
+        await ev("() => { closeSheet(); Q = null; scene = 'home'; S.pet.rest = 100; }")
+        poolseed = rec('pools seed', await ev(FIND.replace("'stonesong'", "'tidehollow'")))
+        await ev(TAP_ARCH); await page.wait_for_function("!ui.sheet.hidden && ui.sheet.querySelector('.pools')")
+        rec('pools', await ev("() => ({ h2: ui.sheet.querySelector('h2').textContent, n: ui.sheet.querySelectorAll('[data-do=pool]').length, again: ui.sheet.querySelector('[data-do=again]').disabled, text: ui.sheet.textContent })"))
+        await page.screenshot(path=os.path.join(SHOTS, 'trial-pools.png'))
+        # a pour that does nothing useful, then Start again: a try used, and the pools filled afresh
+        await ev("() => { ui.sheet.querySelector('[data-do=pool][data-i=\"2\"]').click(); ui.sheet.querySelector('[data-do=pool][data-i=\"0\"]').click(); }")
+        moved = await ev("() => ({ used: " + TRIAL + ".used, st: " + TRIAL + ".st.slice() })")
+        await ev("() => ui.sheet.querySelector('[data-do=again]').click()")
+        await page.wait_for_function("() => " + TRIAL + ".tries === 1")
+        rec('pools again', await ev("m => ({ moved: m, tries: " + TRIAL + ".tries, st: " + TRIAL + ".st.slice(), start: " + TRIAL + ".start.slice(), used: " + TRIAL + ".used })", moved))
+        await ev("""async () => { const T = """ + TRIAL + """, key = s => s.join(), seen = new Map([[key(T.start), null]]), qu = [T.start]; let end = null;
+          while (qu.length && !end) { const st = qu.shift(); for (let a = 0; a < 3 && !end; a++) for (let b = 0; b < 3; b++) { const nx = poolsPour(T.sizes, st, a, b); if (nx && !seen.has(key(nx))) { seen.set(key(nx), [st, a, b]); if (nx.includes(T.goal)) { end = nx; break; } qu.push(nx); } } }
+          const steps = []; for (let s = end; seen.get(key(s)); s = seen.get(key(s))[0]) steps.unshift(seen.get(key(s)).slice(1));
+          for (const [a, b] of steps) { ui.sheet.querySelector('[data-do=pool][data-i="' + a + '"]').click(); await new Promise(r => setTimeout(r, 20)); if (T.done) break; ui.sheet.querySelector('[data-do=pool][data-i="' + b + '"]').click(); await new Promise(r => setTimeout(r, 20)); } }""")
+        await page.wait_for_function("() => " + TRIAL + ".done")
+        rec('pools won', await ev("() => ({ h2: ui.sheet.querySelector('h2').textContent, goal: !!ui.sheet.querySelector('.pool.goal'), j: S.j.trials })"))
+        # a second pools world: three tries that run out of moves seal it
+        await ev("() => { closeSheet(); Q = null; scene = 'home'; S.pet.rest = 100; }")
+        rec('pools seed 2', await ev(FIND.replace("'stonesong'", "'tidehollow'").replace('s = 1000', 's = %d' % (poolseed + 1))))
+        await ev(TAP_ARCH); await page.wait_for_function("!ui.sheet.hidden && ui.sheet.querySelector('.pools')")
+        await ev("""async () => { const T = """ + TRIAL + """, tap = i => ui.sheet.querySelector('[data-do=pool][data-i="' + i + '"]').click();
+          for (let n = 0; n < 200 && !T.sealed && !T.done; n++) { let mv = null; for (let a = 0; a < 3 && !mv; a++) for (let b = 0; b < 3; b++) { const nx = poolsPour(T.sizes, T.st, a, b); if (nx && !nx.includes(T.goal)) { mv = [a, b]; break; } }
+            if (!mv) break; tap(mv[0]); await new Promise(r => setTimeout(r, 5)); tap(mv[1]); await new Promise(r => setTimeout(r, 5)); } }""")
+        rec('pools sealed', await ev("() => ({ sealed: " + TRIAL + ".sealed, done: " + TRIAL + ".done, h2: ui.sheet.querySelector('h2').textContent, tries: " + TRIAL + ".tries })"))
         await b.close()
 
     R = RESULTS
@@ -179,6 +227,14 @@ async def main():
         ('the last of a berry cannot be picked twice', R['pot, last of a berry'] == {'off': True, 'ember': False}),
         ('a wrong mix says how many berries are right and how warm it is, and spends nothing', R['pot, wrong mix']['pantry'] and 'of 3 berr' in R['pot, wrong mix']['said'] and ('warm' in R['pot, wrong mix']['said']) and R['pot, wrong mix']['marks']['right'] < 3),
         ('the right mix wins, uses up its three berries and gives 15 stardust', R['pot, right mix']['h2'] == 'The potion pot opens' and sum(R['pot, right mix']['spent']) == 3 and R['pot, right mix']['dust'] == 15 and R['pot, right mix']['j']['kinds'].get('potion') == 1),
+        ('mirror light shows a board of mirrors to turn, the lamp and the crystal', R['mirror']['h2'] == 'Mirror light' and R['mirror']['mirrors'] == R['mirror']['n'] >= 4 and R['mirror']['lamp'] and R['mirror']['crystal'] and not R['mirror']['beam']),
+        ('turning a mirror is free', R['mirror turned'] == {'turned': True, 'tries': 0}),
+        ('lighting the lamp is a try, and shows where the beam went', R['mirror try']['beam'] and R['mirror try']['said'].startswith('Try 1: The beam')),
+        ('mirrors turned the right way light the crystal and win', R['mirror won']['h2'] == 'Mirror light opens' and R['mirror won']['lit']),
+        ('tide pools shows three pools and the amount asked', R['pools']['h2'] == 'Tide pools' and R['pools']['n'] == 3 and R['pools']['again'] and 'exactly' in R['pools']['text']),
+        ('Start again after a pour uses a try and fills the pools afresh', R['pools again']['moved']['used'] == 1 and R['pools again']['tries'] == 1 and R['pools again']['st'] == R['pools again']['start'] and R['pools again']['used'] == 0),
+        ('pouring the right pours wins', R['pools won']['h2'] == 'Tide pools opens' and R['pools won']['goal'] and R['pools won']['j']['kinds'].get('pools') == 1),
+        ('three tries that run out of moves seal the pools', R['pools sealed']['sealed'] and not R['pools sealed']['done'] and R['pools sealed']['h2'] == 'Tide pools is sealed' and R['pools sealed']['tries'] == 3),
         ('three wrong mixes seal the pot, and every berry is still in the pantry', R['pot, sealed']['sealed'] and R['pot, sealed']['h2'] == 'The potion pot is sealed' and R['pot, sealed']['pantry'] and 'still in the pantry' in R['pot, sealed']['text']),
         ('no script errors', not errs),
     ])
