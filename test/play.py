@@ -30,7 +30,7 @@ async def spot(page, ev):
     pts = await ev("(() => { const H = home, ps = H.petS, ny = H.gy + H.ry * 0.12; return {head: [H.cx, ny - ps * 0.8], left: [H.cx - ps * 0.32, ny - ps * 0.5], right: [H.cx + ps * 0.32, ny - ps * 0.5], tummy: [H.cx, ny - ps * 0.15]}; })()")
     rec('spot zones', await ev("(p => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, spotAt({x: v[0], y: v[1]})])))(%s)" % str(pts).replace("'", '"')))
     other = [k for k in ['head', 'left', 'right', 'tummy'] if k != fav][0]
-    await ev("S.wish = {day: localDay(), n: 0, k: 'cuddle', a: '', need: 24, got: 0, done: false, at: 0}; S.spot = null; S.j.spots = 0")
+    await ev("S.wish = {day: localDay(), n: 0, k: 'cuddle', a: '', need: 24, got: 0, done: false, at: 0}; S.spot = null; S.j.spots = 0; S.j.touch = Object.assign(S.j.touch || {}, {tickle: Math.max(1, (S.j.touch || {}).tickle || 0)})")   # a fast stroke on the tummy can tickle: its first-time toast is not the one checked here
     await stroke(page, pts[other][0], pts[other][1], 6, 10)
     plain = await ev("({got: S.wish.got, found: !!(S.spot && S.spot.found), tilt: home.pa.tilt, wiggle: home.pa.wiggle})")
     await stroke(page, pts[fav][0], pts[fav][1], 6, 10); await page.wait_for_timeout(150)
