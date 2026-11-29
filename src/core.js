@@ -563,8 +563,57 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
       if (ok.length) { const k = ra.pick(ok), id = ra.pick(ids); world.relic = { x: k % W, y: (k - k % W) / W, id }; cells[k].relic = { id, done: false }; }
     }
   }
+  // a trial: a sealed room behind a stone arch, set in a wall like a vault, off the way. Each world type has a trial
+  // of its own (TRIALS); only the ones built so far are asked for (`trials`). It is rolled from numbers of its own, and
+  // whatever it needs inside the world (the rune lock's carved stones) is placed after the world is proven finishable
+  if (opts.trial && !opts.plain && !opts.rare) {
+    const rt = RNG((seed ^ 0x7c1a15) >>> 0), id = (opts.trials || TRIAL_IDS).find(i => TRIALS[i] && TRIALS[i].biome === biome.id);
+    if (id && rt.chance(opts.trial === true ? TRIAL_RATE : opts.trial)) {
+      const cut = world.cut ? world.cut.y * W + world.cut.x : -1, ok = [];
+      for (let k = 0; k < cells.length; k++) { const x = k % W, y = (k - x) / W; if (cells[k].t === 'wall' && !cells[k].vault && !cells[k].puzzle && !cells[k].relic && k !== cut && (x + y) % 2 === 1 && nearIn(world, region, x, y) >= 0) ok.push(k); }
+      const T = ok.length ? { id, tries: 0, done: false, sealed: false, past: [], sel: [] } : null;
+      if (T && id === 'rune') {
+        // three carved stones, each with one clue, on bare floor the planned route reaches
+        const busy = new Set([world.start.y * W + world.start.x, world.exit.y * W + world.exit.x, ...(world.song || []).map(p => p.y * W + p.x), world.secret ? world.secret.y * W + world.secret.x : -1, world.plate ? world.plate.y * W + world.plate.x : -1]);
+        const bare = [...region.keys()].filter(k => { const c = cells[k]; return c && c.t === 'floor' && !busy.has(k) && Object.keys(c).every(f => f === 't' || !c[f]); });
+        if (bare.length >= 3) { Object.assign(T, runeLock(rt)); rt.shuffle(bare).slice(0, 3).forEach((k, i) => { cells[k].rune = i + 1; }); } else T.id = null;
+      }
+      if (T && T.id) { const k = rt.pick(ok); world.trial = { x: k % W, y: (k - k % W) / W, id }; cells[k].trial = T; }
+    }
+  }
   return world;
 }
+/* ---------- trials (section 4.4.17): small sealed rooms that can be failed, but never the quest ---------- */
+const TRIALS = { rune: { name: 'The rune lock', biome: 'stonesong' } };
+const TRIAL_IDS = Object.keys(TRIALS), TRIAL_RATE = 1 / 3, TRIAL_TRIES = 3;
+/* The rune lock: three different littles' kinds in an order, and three clues carved on stones around the world that
+   between them leave only that order. A clue is one of: a kind's place, a kind in the lock but not in some place,
+   one kind straight after another, one somewhere before another, two kinds both in the lock, or two kinds not in it. */
+const RUNE_KINDS = ['ember', 'tide', 'stone', 'bloom', 'gale', 'glow'];
+function runeFits(c, a) {
+  const at = k => a.indexOf(k);
+  if (c.t === 'pos') return a[c.i] === c.k;
+  if (c.t === 'notpos') return at(c.k) >= 0 && a[c.i] !== c.k;
+  if (c.t === 'next') return at(c.a) >= 0 && at(c.b) === at(c.a) + 1;
+  if (c.t === 'before') return at(c.a) >= 0 && at(c.b) > at(c.a);
+  if (c.t === 'in') return at(c.a) >= 0 && at(c.b) >= 0;
+  if (c.t === 'out') return at(c.a) < 0 && at(c.b) < 0;
+  return false;
+}
+const RUNE_ALL = (() => { const out = []; for (const a of RUNE_KINDS) for (const b of RUNE_KINDS) for (const c of RUNE_KINDS) if (a !== b && b !== c && a !== c) out.push([a, b, c]); return out; })();
+function runeLeft(clues) { return RUNE_ALL.filter(a => clues.every(c => runeFits(c, a))); }
+function runeLock(r) {
+  const ans = r.shuffle(RUNE_KINDS.slice()).slice(0, 3), out = RUNE_KINDS.filter(k => !ans.includes(k)), pool = [];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { if (i !== j) pool.push({ t: 'notpos', k: ans[i], i: j }); if (i < j) { pool.push({ t: 'before', a: ans[i], b: ans[j] }); pool.push({ t: 'in', a: ans[i], b: ans[j] }); } }
+  for (let i = 0; i < 2; i++) pool.push({ t: 'next', a: ans[i], b: ans[i + 1] });
+  for (let i = 0; i < 3; i++) for (let j = i + 1; j < 3; j++) pool.push({ t: 'out', a: out[i], b: out[j] });
+  // the softest set of three that leaves one order; failing that, one clue that names a place
+  for (let n = 0; n < 300; n++) { const set = r.shuffle(pool.slice()).slice(0, 3); if (runeLeft(set).length === 1) return { ans, clues: set }; }
+  for (let n = 0; n < 300; n++) { const i = r.int(0, 2), set = [{ t: 'pos', k: ans[i], i }, ...r.shuffle(pool.slice()).slice(0, 2)]; if (runeLeft(set).length === 1) return { ans, clues: r.shuffle(set) }; }
+  return { ans, clues: [{ t: 'pos', k: ans[0], i: 0 }, { t: 'pos', k: ans[1], i: 1 }, { t: 'pos', k: ans[2], i: 2 }] };
+}
+// how a try at the rune lock went, place by place: 'ok' right kind in the right place, 'near' in the lock but elsewhere, 'no' not in it
+function runeMarks(ans, try_) { return try_.map((k, i) => ans[i] === k ? 'ok' : ans.includes(k) ? 'near' : 'no'); }
 /* A little is scared of a gloom (a boss too) that scares its main kind, and will not go near it. */
 function scared(enemy, kind) { return GLOOMS[enemy.g].scares === kind; }
 function fightCost(enemy, kinds, ring) {
@@ -1153,4 +1202,4 @@ function linkLight(g, chain, r) {
 }
 function linkFill(r) { for (;;) { const g = []; for (let i = 0; i < LINK.cols * LINK.rows; i++) g.push(r.int(1, LINK.hues)); if (linkFind(g)) return g; } }
 
-if (typeof module !== 'undefined') module.exports = { LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };
+if (typeof module !== 'undefined') module.exports = { LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };

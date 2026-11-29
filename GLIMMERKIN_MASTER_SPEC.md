@@ -90,6 +90,7 @@ source parts below into `dist/index.html`.
 | `src/story.js` | The story of the glooms: its six chapters, who tells them, calming, and the journal's part |
 | `src/village.js` | Glimmer village: the elders' cottages, their roles, and drawing and tapping the village |
 | `src/quest.js` | Quests: walking, sending littles, tools, bosses, results |
+| `src/trials.js` | Trials: the arch's sheet, the rune lock's tries and marks, winning and sealing, drawing the arch and the carved stones |
 | `src/rules.js` | Each world type's own rule, at play: clocks, drawing, taps |
 | `src/bonus.js` | Bonus worlds: the secret door, going in and coming back, what every bonus world shares |
 | `src/starfall.js` | The bonus world Starfall |
@@ -1623,6 +1624,41 @@ Saved as `builds`, the ids bought. What's new (news version 48) tells of it, and
 `test/builds.py` checks the sheet, refusal, building once, the trader, the observatory against the world itself, the
 tower's spark, drawing and an older save.
 
+### 4.4.17 Trials
+
+Added 29 November 2026, in `src/trials.js`, with the generator's part in `src/core.js`: the first thing in the game that
+can be failed. The rule (agreed with the owner): failing a trial loses only that trial's prize, never the quest, never
+stardust already carried, and never anything at home. A trial gives three tries, says after each what was right, and a
+trial that is not worked out in three is sealed for that world only.
+
+Trials open after the eighth finished quest (an unlock sheet, "Trials"). From then, an ordinary world (not a region's,
+not a rare one, not the plain fallback) of a type with a trial has one in about a third of its worlds (`TRIAL_RATE`).
+The trial is a stone arch set into a wall next to the planned route, like a treasure vault, so nothing on the way to the
+portal depends on it. It is placed after the world is proven finishable and from numbers of its own
+(`seed ^ 0x7c1a15`), so a world with a trial is the same world as without it, cell for cell, apart from the arch and
+its clues. Each world type will get its own trial (`TRIALS`); this first one is Stonesong's.
+
+**The rune lock (Stonesong).** The lock takes three runes, each one of the six littles' kinds, all different, in an
+order. Three carved stones lie on bare floor the route reaches, each with one clue; walking onto one reads it (a
+toast) and keeps it on the lock's sheet. Clues are of six sorts: "The second rune is Tide.", "Ember is in the lock, but
+not first.", "Stone comes straight after Gale.", "Glow comes somewhere before Bloom.", "Ember and Tide are both in the
+lock." and "Neither Gale nor Glow is in the lock." The three clues of every lock leave exactly one order of the 120
+(`runeLock` keeps drawing until they do). Tapping the arch opens the lock: the tries left as dots, every try so far with
+a mark on each rune (green: right place; gold ring: in the lock, wrong place; grey: not in it) and a key to the marks,
+three slots (a rune tapped in a slot comes back out), the six runes to pick from, the clues found, and "Leave it for
+now" and "Try this order". The lock can be tried before every clue is found.
+
+A right order opens the arch: a trial badge and 15 stardust added to what the quest carries home (`TRIAL_DUST`), with a
+sheet that says so. A third wrong try seals it: the sheet shows the right order and says that nothing is lost and the
+quest carries on. Tapping a won or sealed arch afterwards only says which it is. The arch glows violet while it can be
+tried, gold when won and dark, crossed, when sealed; the carved stones glow until read.
+
+The journal lists "Trials · N won of M tried", with a badge for each trial and how many times it was won. Saved in the
+quest only (the trial's state lives on its cell, `trial`: `id`, `tries`, `past`, `sel`, `found`, `done`, `sealed`, and
+the lock's `ans` and `clues`; a carved stone's cell has `rune`, its clue's number), and at home as `j.trials`
+(`tried`, `won`, `kinds`). What's new (news version 49) tells of it, and How it works has a line on it. Rare seeds for each badge and the trial cape come
+later. `test/trials.test.js` checks 20,000 locks and 3,000 worlds; `test/trials.py` plays the lock in the browser.
+
 ### 4.6 The save document
 
 The whole game state for one player is a single JSON object, `S` in `src/game.js`, of a few kilobytes. It
@@ -1635,7 +1671,7 @@ there, `built` the nest pieces built, `order` this journey's regions in order, `
 version shown), `today` (today's world: `day`, `done`), `j.days` (days today's world was finished), `advent` (December's gifts:
 `y`, `got`), `j.gifts` (gifts opened), `j.frost` (frostberries eaten), and on an egg `kinds`, `from` and `pair`
 (a friends' egg, with `pair` on the little it hatches and on its `away` entry) with `j.feggs` (friends' eggs laid), `j.rules` (visits made while a world's rule applied, by world type) and `j.bonus`
-(visits to each bonus world), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`.
+(visits to each bonus world), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`).
 
 Loading and storing happens in one place: `loadLocal`, `saveLocal`, `save`, `initCloud` and `pushCloud`. That
 is the only part of the game the hosted version changes. The rule it applies stays the same: the newer of
