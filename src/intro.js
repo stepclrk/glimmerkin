@@ -19,6 +19,7 @@ const UNLOCKS = [
   { id: 'movers', at: 10, icon: 'gloom:0:2', title: 'Things that move', text: () => 'Some worlds now have things that move. A gloom may walk a short beat: slip past while it is away, or send a little as usual. A boulder may roll across the way between two holes in the walls: it never rolls onto you, so wait for it to pass. And a lost little may be waiting somewhere: find it and it follows you, and bring it through the portal for ' + LOST_DUST + ' stardust.' },
   { id: 'twoways', at: 12, icon: 'biome:cloudspire', title: 'Two ways out', text: () => 'Some worlds now have two portals: a quick one near the start and the far one. Both wake with the star shards. Go the far way and the bright finish pays double.' },
   { id: 'weather', at: 14, icon: 'ob:fog', title: 'Weather', text: () => 'Worlds can now have weather for the visit, shown beside the world\'s rule. Rain fills a dry hollow into a new path, fog hides all but a few steps around you, and wind now and then pushes your Glimmerkin a step. None of it is ever needed to finish.' },
+  { id: 'pot', at: 15, icon: 'treat:jelly', title: 'The cooking pot', text: () => 'Open Feed and press Cooking pot to cook three berries into a treat for ' + S.pet.name + '. You know one recipe, Glowdrop jelly. Each world type hides another, found after a quest there, or by cooking the right three berries. A wrong mix makes mush, which is eaten all the same.' },
 ];
 const unlocked = id => { const u = UNLOCKS.find(x => x.id === id); return !u || (u.when ? u.when() : (S.quests || 0) >= u.at); };
 /* Unlocks reached but not yet shown, marked as shown. */
@@ -30,6 +31,7 @@ function openUnlocks(due, then) {
 /* What's new: for players who were here before a change, shown once. Each entry has the news version it came in,
    and is left out while the thing it tells of is still locked: the unlock sheet tells of it later. */
 const NEWS = [
+  { v: 58, need: 'pot', icon: 'treat:jelly', title: 'The cooking pot', text: 'Open Feed and press Cooking pot to cook three berries into a treat. Six recipes, one from each world type: some fill Joy, Belly or Rest at once, and some help on the next quest. A wrong mix makes mush, which is eaten all the same.' },
   { v: 57, need: 'weather', icon: 'ob:fog', title: 'Weather', text: 'Worlds can now have weather for the visit, shown beside the world\'s rule. Rain fills a dry hollow into a new path, fog hides all but a few steps around you, and wind now and then pushes your Glimmerkin a step. None of it is ever needed to finish.' },
   { v: 56, need: 'twoways', icon: 'biome:cloudspire', title: 'Two ways out', text: 'Some worlds now have a quick portal near the start as well as the far one. Both wake with the star shards. Go the far way and the bright finish pays double.' },
   { v: 55, need: 'movers', icon: 'gloom:0:2', title: 'Things that move', text: 'Some worlds now have a gloom that walks a short beat, a boulder that rolls across the way between two holes in the walls, or a lost little to find and bring through the portal for 10 stardust. The boulder never rolls onto your Glimmerkin: wait for it to pass.' },
