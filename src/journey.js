@@ -199,7 +199,7 @@ function drawCarry(c, id, x, y, s, t) {
 }
 /* An errand's thing where a star shard would be: x, y is the centre of the tile. */
 function drawErrandThing(c, it, x, y, s, t) {
-  if (it.look === 'lost') {
+  if (it.look === 'lost' || it.k === 'lost') {
     const L = it._L || (it._L = lookFor(it.el, it.seed || 1)); drawCreature(c, L, x, y + s * 0.34, s * 0.4, t, { mood: 'sad', glow: 0.3 });
     c.save(); c.fillStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.arc(x + s * 0.26, y - s * 0.3, s * 0.11, 0, TAU); c.fill(); c.fillStyle = '#5a4a7a'; c.font = 'bold ' + Math.round(s * 0.17) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', x + s * 0.26, y - s * 0.29); c.restore();
   } else if (it.look === 'gather') {
