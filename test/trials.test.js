@@ -69,7 +69,23 @@ for (const ans of A) for (const smell of new Set(ans)) {
 if (C.potionMarks(['ember', 'ember', 'tide'], ['ember', 'tide', 'glow']).right !== 2) problems.push('potion berries not counted as a handful');
 if (solved < games * 0.9) problems.push('potion mixes too hard to work out: ' + solved + ' of ' + games);
 
-console.log({ locks, worlds, asked, withTrial, made, wanted, others, potionPicks: picks, potionNone: nones, potionSolvedBlind: solved + ' of ' + games, problems: problems.length });
+// 4. mirror light: 5,000 boards, each with a way to light the crystal, none already lit, and the lamp's beam stopping
+// somewhere it can say; 5. tide pools: 5,000 puzzles, each one doable in the moves a try has, and never at the start
+let boards = 0, pools = 0;
+const rm = C.RNG(404);
+for (let i = 0; i < 5000; i++) {
+  const B = C.mirrorBoard(C.RNG(rm.int(1, 1e9))); boards++;
+  if (!B) { say('no mirror board', i); continue; }
+  if (B.mirrors.length < 4 || B.mirrors.length > 7) say('a board with ' + B.mirrors.length + ' mirrors', i);
+  if (C.mirrorBeam(B, B.turns).lit) say('a board already lit', i);
+  let way = false; const n = B.mirrors.length; for (let b = 0; b < 1 << n && !way; b++) way = C.mirrorBeam(B, B.mirrors.map((_, j) => b >> j & 1 ? '\\' : '/')).lit;
+  if (!way) say('a board that cannot be lit', i);
+  if (B.rocks.some(q => q[0] === 0 && q[1] === B.lamp) || B.mirrors.some(q => q[0] === B.crystal[0] && q[1] === B.crystal[1])) say('a rock on the lamp or a mirror on the crystal', i);
+  const P = C.poolsPuzzle(C.RNG(rm.int(1, 1e9))); pools++;
+  const least = C.poolsLeast(P.sizes, P.start, P.goal);
+  if (least < 3 || least > P.moves - 2 || P.start.includes(P.goal)) say('a tide pools puzzle not doable in its moves', i);
+}
+console.log({ locks, worlds, asked, withTrial, made, wanted, others, potionPicks: picks, potionNone: nones, potionSolvedBlind: solved + ' of ' + games, boards, pools, problems: problems.length });
 for (const id of C.TRIAL_IDS) if ((made[id] || 0) < (wanted[id] || 0) * 0.9) problems.push('too few ' + C.TRIALS[id].name + ' worlds got their trial: ' + (made[id] || 0) + ' of ' + wanted[id]);
 if (others) problems.push(others + ' trials in the wrong world type');
 if (problems.length) { console.log('FAILED:\n  ' + problems.join('\n  ')); process.exit(1); }

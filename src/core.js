@@ -578,13 +578,15 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
         const bare = [...region.keys()].filter(k => { const c = cells[k]; return c && c.t === 'floor' && !busy.has(k) && Object.keys(c).every(f => f === 't' || !c[f]); });
         if (bare.length >= 3) { Object.assign(T, runeLock(rt)); rt.shuffle(bare).slice(0, 3).forEach((k, i) => { cells[k].rune = i + 1; }); } else T.id = null;
       }
+      if (T && id === 'mirror') Object.assign(T, mirrorBoard(rt));
+      if (T && id === 'pools') Object.assign(T, poolsPuzzle(rt));
       if (T && T.id) { const k = rt.pick(ok); world.trial = { x: k % W, y: (k - k % W) / W, id }; cells[k].trial = T; }
     }
   }
   return world;
 }
 /* ---------- trials (section 4.4.17): small sealed rooms that can be failed, but never the quest ---------- */
-const TRIALS = { rune: { name: 'The rune lock', biome: 'stonesong' }, potion: { name: 'The potion pot', biome: 'emberfall' } };
+const TRIALS = { rune: { name: 'The rune lock', biome: 'stonesong' }, potion: { name: 'The potion pot', biome: 'emberfall' }, mirror: { name: 'Mirror light', biome: 'gloamglass' }, pools: { name: 'Tide pools', biome: 'tidehollow' } };
 const TRIAL_IDS = Object.keys(TRIALS), TRIAL_RATE = 1 / 3, TRIAL_TRIES = 3;
 /* The rune lock: three different littles' kinds in an order, and three clues carved on stones around the world that
    between them leave only that order. A clue is one of: a kind's place, a kind in the lock but not in some place,
@@ -630,6 +632,69 @@ function potionPick(r, have) {
   const units = []; for (const el of ELS) for (let i = 0; i < Math.min(3, have[el] || 0); i++) units.push(el);
   if (units.length < 3) return null;
   return r.shuffle(units).slice(0, 3).sort((a, b) => ELS.indexOf(a) - ELS.indexOf(b));
+}
+/* Mirror light (Gloamglass): a lamp on the left edge of a small board shines east; mirrors turn the beam a quarter turn
+   ('/' or '\\', flipped by a tap), rocks stop it, and it must reach the crystal. The board is made from a beam path, so
+   it can always be lit, and its mirrors are then turned at random (never already right). Mirrors off the path are decoys. */
+const MIRROR_W = 6, MIRROR_H = 5;
+const MIRROR_TURN = { '/': { 1: 0, 0: 1, 3: 2, 2: 3 }, '\\': { 1: 2, 2: 1, 3: 0, 0: 3 } };   // headings 0 north, 1 east, 2 south, 3 west
+const MIRROR_D = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+// where the beam goes: the cells it passes, and whether it reaches the crystal (or stops at a rock, the edge, or loops)
+function mirrorBeam(B, turns) {
+  const path = []; let x = 0, y = B.lamp, h = 1, seen = new Set();
+  for (let n = 0; n < 80; n++) {
+    path.push([x, y]); const k = y * MIRROR_W + x;
+    if (x === B.crystal[0] && y === B.crystal[1]) return { path, lit: true, stop: 'crystal' };
+    const m = B.mirrors.findIndex(q => q[0] === x && q[1] === y); if (m >= 0) h = MIRROR_TURN[turns[m]][h];
+    const key = k * 4 + h; if (seen.has(key)) return { path, lit: false, stop: 'loop' }; seen.add(key);
+    const nx = x + MIRROR_D[h][0], ny = y + MIRROR_D[h][1];
+    if (nx < 0 || ny < 0 || nx >= MIRROR_W || ny >= MIRROR_H) return { path, lit: false, stop: 'edge' };
+    if (B.rocks.some(q => q[0] === nx && q[1] === ny)) return { path, lit: false, stop: 'rock' };
+    x = nx; y = ny;
+  }
+  return { path, lit: false, stop: 'loop' };
+}
+function mirrorBoard(r) {
+  for (let n = 0; n < 400; n++) {
+    const lamp = r.int(0, MIRROR_H - 1), used = new Set(), mirrors = [], ans = [];
+    let x = 0, y = lamp, h = 1, ok = true; used.add(y * MIRROR_W + x);
+    const turnsWanted = r.int(3, 4);
+    for (let t = 0; t <= turnsWanted && ok; t++) {
+      const run = r.int(1, 3);
+      for (let i = 0; i < run; i++) { x += MIRROR_D[h][0]; y += MIRROR_D[h][1]; if (x < 0 || y < 0 || x >= MIRROR_W || y >= MIRROR_H || used.has(y * MIRROR_W + x)) { ok = false; break; } used.add(y * MIRROR_W + x); }
+      if (!ok || t === turnsWanted) break;
+      const nh = r.chance(0.5) ? (h + 1) % 4 : (h + 3) % 4, kind = MIRROR_TURN['/'][h] === nh ? '/' : '\\';
+      if (x === 0 && y === lamp) { ok = false; break; }
+      mirrors.push([x, y]); ans.push(kind); h = nh;
+    }
+    if (!ok || mirrors.length < 3 || (x === 0 && y === lamp) || mirrors.some(q => q[0] === x && q[1] === y)) continue;
+    const crystal = [x, y], free = []; for (let k = 0; k < MIRROR_W * MIRROR_H; k++) if (!used.has(k)) free.push([k % MIRROR_W, (k - k % MIRROR_W) / MIRROR_W]);
+    r.shuffle(free); const decoys = free.slice(0, r.int(1, 2)), rocks = free.slice(2, 2 + r.int(2, 4));
+    decoys.forEach(q => { mirrors.push(q); ans.push(r.chance(0.5) ? '/' : '\\'); });
+    const B = { lamp, crystal, mirrors, rocks };
+    if (!mirrorBeam(B, ans).lit) continue;
+    for (let m = 0; m < 60; m++) { const turns = ans.map(() => r.chance(0.5) ? '/' : '\\'); if (!mirrorBeam(B, turns).lit) return Object.assign(B, { turns, start: turns.slice() }); }
+  }
+  return null;
+}
+/* Tide pools (Tidehollow): three pools of different sizes, the largest full; pour one into another (until the one poured
+   from is empty or the other is full) so that one pool holds exactly the amount asked. Each try has a few moves more
+   than the fewest that do it. */
+const POOL_SIZES = [[3, 5, 8], [4, 7, 11], [3, 7, 10], [5, 7, 12], [4, 9, 13], [2, 5, 9], [3, 8, 11], [5, 6, 11]];
+function poolsPour(sizes, st, a, b) { if (a === b || !st[a] || st[b] >= sizes[b]) return null; const m = Math.min(st[a], sizes[b] - st[b]), out = st.slice(); out[a] -= m; out[b] += m; return out; }
+function poolsLeast(sizes, start, goal) {
+  const seen = new Map([[start.join(), 0]]), qu = [start];
+  while (qu.length) { const st = qu.shift(), d = seen.get(st.join()); if (st.includes(goal)) return d; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { const nx = poolsPour(sizes, st, a, b); if (nx && !seen.has(nx.join())) { seen.set(nx.join(), d + 1); qu.push(nx); } } }
+  return -1;
+}
+function poolsPuzzle(r) {
+  for (let n = 0; n < 200; n++) {
+    const sizes = r.pick(POOL_SIZES), start = [0, 0, sizes[2]], goal = r.int(1, sizes[2] - 1);
+    if (sizes.includes(goal)) continue;
+    const d = poolsLeast(sizes, start, goal); if (d < 3 || d > 7) continue;
+    return { sizes, start, st: start.slice(), goal, moves: d + 2, used: 0 };
+  }
+  return { sizes: [3, 5, 8], start: [0, 0, 8], st: [0, 0, 8], goal: 4, moves: 8, used: 0 };
 }
 /* A little is scared of a gloom (a boss too) that scares its main kind, and will not go near it. */
 function scared(enemy, kind) { return GLOOMS[enemy.g].scares === kind; }
@@ -1219,4 +1284,4 @@ function linkLight(g, chain, r) {
 }
 function linkFill(r) { for (;;) { const g = []; for (let i = 0; i < LINK.cols * LINK.rows; i++) g.push(r.int(1, LINK.hues)); if (linkFind(g)) return g; } }
 
-if (typeof module !== 'undefined') module.exports = { LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, POTION_RGB, POTION_WARM, POTION_ALL, potionColour, potionRight, potionWarmth, potionMarks, potionPick, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };
+if (typeof module !== 'undefined') module.exports = { LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, POTION_RGB, POTION_WARM, POTION_ALL, potionColour, potionRight, potionWarmth, potionMarks, potionPick, MIRROR_W, MIRROR_H, mirrorBeam, mirrorBoard, POOL_SIZES, poolsPour, poolsLeast, poolsPuzzle, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };
