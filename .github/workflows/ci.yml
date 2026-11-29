@@ -36,6 +36,8 @@ jobs:
         run: node test/notes.test.js
       - name: Little games (every board fair, none stuck)
         run: node test/littlegames.test.js
+      - name: Trials (every rune lock has one answer, worlds unchanged)
+        run: node test/trials.test.js
       - uses: actions/upload-artifact@v4
         with:
           name: glimmerkin-page
@@ -106,6 +108,8 @@ jobs:
         run: python3 test/requests.py
       - name: Sound button
         run: python3 test/sound.py
+      - name: Trials
+        run: python3 test/trials.py
       - name: The picnic basket
         run: python3 test/picnic.py
       - name: The hatchery

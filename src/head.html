@@ -148,6 +148,18 @@ ul.plain{margin:0 0 6px;padding-left:18px;font-size:15px;line-height:1.5}
 .cell.unk canvas{filter:brightness(0) invert(.4);opacity:.5}
 .cell small{font-size:10px;font-weight:600;color:var(--mute)}
 
+/* trials: the rune lock */
+.rrow{display:flex;align-items:center;gap:8px;margin:6px 0}
+.rrow .n{width:46px;font-size:12px;font-weight:800;color:var(--mute)}
+.rslot{position:relative;display:inline-flex;align-items:center;justify-content:center;width:50px;height:50px;border-radius:14px;border:1.5px dashed var(--edge);background:rgba(255,255,255,.03);padding:0;color:inherit;font:inherit}
+.rslot.f{border-style:solid;background:rgba(255,255,255,.06)}
+button.rslot{cursor:pointer}button.rslot:disabled{opacity:.3}span.rslot[role=button]{cursor:pointer}
+.rmk{position:absolute;right:-4px;bottom:-4px;width:16px;height:16px;border-radius:50%;border:2px solid var(--night)}
+.rlegend .rmk{position:static;display:inline-block;vertical-align:-3px;margin-right:4px;border-color:transparent}
+.rmk.ok{background:var(--mint)}.rmk.near{background:transparent;box-shadow:inset 0 0 0 3px var(--lantern)}.rmk.no{background:#6f6790}
+.rlegend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mute);margin:2px 0 8px}
+.rpick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0}
+.rtries{display:flex;gap:6px;justify-content:center;margin:4px 0}.rtries b{width:12px;height:12px;border-radius:50%;background:var(--lantern)}.rtries b.u{background:transparent;border:1.5px solid var(--edge)}
 #toast{position:absolute;left:50%;top:148px;transform:translate(-50%,-8px);max-width:calc(100% - 40px);padding:9px 16px;border-radius:999px;background:rgba(18,12,38,.92);border:1px solid var(--edge);font-size:14px;font-weight:700;text-align:center;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){#sheet{animation:none}#q-bag span.hint{animation:none}.act,.meter b,#bond b,#toast{transition:none}}

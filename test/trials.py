@@ -1,0 +1,142 @@
+# Trials (spec section 4.4.17) in a phone-sized headless browser: no arch before eight quests; after them, a Stonesong
+# world can have a stone arch in a wall. Walking onto a carved stone reads its clue; the rune lock takes three runes,
+# marks each try, and keeps the tries. A right order wins a badge and 15 stardust; three wrong ones seal the arch for
+# that world only, the quest carries on, and nothing else is lost. The journal keeps the count.
+import os, pathlib, tempfile, asyncio
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PAGE = (ROOT / 'dist' / 'index.html').as_uri()          # run `sh build.sh` first
+CHROME = os.environ.get('CHROME_PATH')
+SHOTS = os.environ.get('SHOTS_DIR', tempfile.gettempdir())
+LAUNCH = dict(args=['--no-sandbox'], **({'executable_path': CHROME} if CHROME else {}))
+SEED_JS = "(() => { let a = 4519; Math.random = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })()"
+RESULTS = {}
+def rec(label, value):
+    print(label, value); RESULTS[label] = value; return value
+def finish(checks):
+    failed = [name for name, ok in checks if not ok]
+    print('FAILED: ' + ', '.join(failed) if failed else 'ALL CHECKS PASSED')
+    raise SystemExit(1 if failed else 0)
+from playwright.async_api import async_playwright
+# Starts Stonesong quests from seed 1000 up until one has a trial (or none in 60 tries), and opens every way.
+FIND = """() => { for (let s = 1000; s < 1060; s++) { closeSheet(); S.pet.rest = 100; startQuest({seed: s, biome: 'stonesong', size: 'vale', name: 'Rune Rise'}); if (Q.world.trial) {
+  const w = Q.world; w.cells.forEach(c => { if (c.t === 'ob') c.cleared = true; c.enemy = null; }); Q.gateOpen = true; Q.songOpen = true; return s; } Q = null; scene = 'home'; } return -1; }"""
+COUNT = """() => { let n = 0; for (let s = 1000; s < 1060; s++) { closeSheet(); S.pet.rest = 100; startQuest({seed: s, biome: 'stonesong', size: 'vale', name: 'Rune Rise'}); if (Q.world.trial) n++; Q = null; scene = 'home'; } closeSheet(); return n; }"""
+TAP_ARCH = "() => { const a = Q.world.trial; questTap({x: Q.ox + (a.x + 0.5) * Q.ts, y: Q.oy + (a.y + 0.5) * Q.ts}); }"
+TRIAL = "(() => { const a = Q.world.trial; return Q.world.cells[a.y * Q.world.W + a.x].trial; })()"
+SHEET = "() => ({ h2: (ui.sheet.querySelector('h2') || {}).textContent || '', text: ui.sheet.textContent, slots: ui.sheet.querySelectorAll('.rrow').length, marks: [...ui.sheet.querySelectorAll('.rmk:not(.rlegend .rmk)')].map(e => e.className.replace('rmk ', '')), go: !!(ui.sheet.querySelector('[data-do=go]') || {}).disabled, open: !ui.sheet.hidden })"
+# Picks three runes in the sheet by tapping them, then taps Try this order.
+PICK = "async ks => { for (const k of ks) { ui.sheet.querySelector('[data-do=pick][data-k=' + k + ']').click(); await new Promise(r => setTimeout(r, 30)); } }"
+
+async def main():
+    errs = []
+    async with async_playwright() as p:
+        b = await p.chromium.launch(**LAUNCH)
+        page = await (await b.new_context(viewport={'width': 390, 'height': 760}, device_scale_factor=2, has_touch=True)).new_page()
+        page.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'ERR_TUNNEL' not in m.text else None)
+        page.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
+        await page.add_init_script(SEED_JS)
+        await page.goto(PAGE); await page.wait_for_function("typeof S !== 'undefined' && S && S.pet && scene === 'home'", timeout=15000)
+        ev = page.evaluate
+        await ev("""() => { window.__fast = true; closeSheet(); S.quests = 7; S.seen = UNLOCKS.map(u => u.id).filter(i => i !== 'trials'); S.news = NEWS_V; S.pet.rest = 100; S.pet.asleep = false;
+          S.party = S.littles.slice(0, 2).map(l => l.id); window.__toasts = []; const t0 = toast; window.toast = (m, ms) => { __toasts.push(m); t0(m, ms); }; }""")
+        rec('before eight quests', await ev(COUNT))
+        await ev("() => { S.quests = 8; }")
+        rec('unlock', await ev("() => ({ due: UNLOCKS.find(u => u.id === 'trials').at, open: unlocked('trials'), news: NEWS.some(n => n.v === 49 && n.need === 'trials') })"))
+        await ev("() => { S.seen.push('trials'); }")
+        rec('after eight quests', await ev(COUNT))
+        seed = rec('seed', await ev(FIND))
+        if seed < 0: finish([('a Stonesong world with a trial', False)])
+        await page.wait_for_timeout(300)
+        await page.screenshot(path=os.path.join(SHOTS, 'trial-world.png'))
+
+        # walking onto each carved stone reads its clue (stepping by tapping the stone, as a player does)
+        stones = await ev("() => Q.world.cells.map((c, k) => c.rune ? k : -1).filter(k => k >= 0)")
+        for k in stones:
+            await ev("k => { Q.busy = false; closeSheet(); const [x, y] = qXY(k); questTap({x: Q.ox + (x + 0.5) * Q.ts, y: Q.oy + (y + 0.5) * Q.ts}); }", k)
+            await page.wait_for_function("k => qKey(Q.px, Q.py) === k && !Q.busy", arg=k, timeout=15000)
+        rec('stones read', await ev("() => ({ found: " + TRIAL + ".found.slice().sort(), toasts: __toasts.filter(t => t.startsWith('A carved stone')).length })"))
+
+        # the arch's sheet: three clues, the picker, nothing to try until three runes are set
+        await ev(TAP_ARCH)
+        await page.wait_for_function("!ui.sheet.hidden && ui.sheet.querySelector('.rpick')")
+        rec('sheet', await ev(SHEET))
+        await page.screenshot(path=os.path.join(SHOTS, 'trial-sheet.png'))
+        ans = await ev("() => " + TRIAL + ".ans.slice()")
+        kinds = await ev("() => RUNE_KINDS.slice()")
+        wrong = [k for k in kinds if k not in ans][:3]       # none of these is in the lock
+        near = [ans[1], ans[2], ans[0]]                     # all in it, none in place
+        # a wrong try: marked, and kept
+        await ev(PICK, wrong)
+        rec('three set', await ev(SHEET))
+        await ev("() => ui.sheet.querySelector('[data-do=go]').click()")
+        await page.wait_for_function("() => " + TRIAL + ".tries === 1 && !!ui.sheet.querySelector('.rlegend')")
+        rec('try 1', await ev(SHEET))
+        await ev(PICK, near)
+        await ev("() => ui.sheet.querySelector('[data-do=go]').click()")
+        await page.wait_for_function("() => " + TRIAL + ".tries === 2")
+        rec('try 2', await ev(SHEET))
+        await page.screenshot(path=os.path.join(SHOTS, 'trial-tries.png'))
+        # taking a rune back out of a slot
+        await ev(PICK, ans[:2])
+        await ev("() => ui.sheet.querySelector('[data-do=un][data-i=\"0\"]').click()")
+        rec('take one out', await ev("() => " + TRIAL + ".sel.slice()"))
+        await ev("() => { " + TRIAL + ".sel = []; openTrial(qKey(Q.world.trial.x, Q.world.trial.y)); }")
+        dust0 = await ev("() => ({ loot: Q.loot.dust, j: JSON.parse(JSON.stringify(S.j.trials)) })")
+        await ev(PICK, ans)
+        await ev("() => ui.sheet.querySelector('[data-do=go]').click()")
+        await page.wait_for_function("() => " + TRIAL + ".done")
+        rec('won', await ev("d => ({ h2: ui.sheet.querySelector('h2').textContent, text: ui.sheet.textContent, gained: Q.loot.dust - d.loot, j: S.j.trials })", dust0))
+        await page.screenshot(path=os.path.join(SHOTS, 'trial-won.png'))
+        await ev("() => closeSheet()")
+        __ = await ev("() => { __toasts.length = 0; }")
+        await ev(TAP_ARCH); await page.wait_for_timeout(100)
+        rec('won arch tapped', await ev("() => ({ sheet: !ui.sheet.hidden, toast: __toasts.slice(-1)[0] || '' })"))
+
+        # a second world: three wrong tries seal it, and the quest carries on
+        await ev("() => { closeSheet(); Q = null; scene = 'home'; }")
+        seed2 = rec('seed 2', await ev(FIND.replace('s = 1000', 's = %d' % (seed + 1))))
+        before = await ev("() => ({ dust: Q.loot.dust, shards: Q.loot.shards, j: JSON.parse(JSON.stringify(S.j.trials)) })")
+        await ev(TAP_ARCH)
+        await page.wait_for_function("!ui.sheet.hidden && ui.sheet.querySelector('.rpick')")
+        ans2 = await ev("() => " + TRIAL + ".ans.slice()")
+        wrong2 = [k for k in kinds if k not in ans2][:3]
+        for i in range(3):
+            await ev(PICK, wrong2)
+            await ev("() => ui.sheet.querySelector('[data-do=go]').click()")
+            await page.wait_for_function("n => " + TRIAL + ".tries === n", arg=i + 1)
+        rec('sealed', await ev("b => ({ h2: ui.sheet.querySelector('h2').textContent, text: ui.sheet.textContent, sealed: " + TRIAL + ".sealed, dust: Q.loot.dust - b.dust, shards: Q.loot.shards - b.shards, done: Q.done, j: S.j.trials, before: b.j })", before))
+        await page.screenshot(path=os.path.join(SHOTS, 'trial-sealed.png'))
+        await ev("() => { closeSheet(); __toasts.length = 0; }")
+        await ev(TAP_ARCH); await page.wait_for_timeout(100)
+        rec('sealed arch tapped', await ev("() => ({ sheet: !ui.sheet.hidden, toast: __toasts.slice(-1)[0] || '' })"))
+
+        # the journal
+        await ev("() => { closeSheet(); Q = null; scene = 'home'; setSceneUI(); openJournal(); }")
+        await page.wait_for_function("!ui.sheet.hidden")
+        rec('journal', await ev("() => { const h = [...ui.sheet.querySelectorAll('h3')].find(e => e.textContent.startsWith('Trials')); return h ? h.textContent : ''; }"))
+        # an older save, without trials, loads with them at nothing
+        rec('old save', await ev("() => { delete S.j.trials; afterLoad(); return S.j.trials; }"))
+        await b.close()
+
+    R = RESULTS
+    rec('errors', errs)
+    finish([
+        ('no trials before eight quests', R['before eight quests'] == 0),
+        ('trials open at eight quests, with a what\'s new entry', R['unlock'] == {'due': 8, 'open': True, 'news': True}),
+        ('some Stonesong worlds have a trial after eight quests', 5 <= R['after eight quests'] <= 40),
+        ('walking onto the carved stones reads all three clues', R['stones read']['found'] == [1, 2, 3] and R['stones read']['toasts'] >= 3),
+        ('the arch opens the rune lock, with three clues found and nothing to try yet', R['sheet']['h2'] == 'The rune lock' and 'Carved stones · 3 of 3 found' in R['sheet']['text'] and R['sheet']['go'] and '3 tries left' in R['sheet']['text']),
+        ('three runes set, the try is allowed', not R['three set']['go']),
+        ('a try of runes not in the lock is marked so, and kept', R['try 1']['marks'] == ['no'] * 3 and '2 tries left' in R['try 1']['text']),
+        ('a try with every rune out of place is marked so', R['try 2']['marks'][3:] == ['near'] * 3 and '1 try left' in R['try 2']['text']),
+        ('a rune can be taken back out', len(R['take one out']) == 1),
+        ('the right order wins a badge and 15 stardust', R['won']['h2'] == 'The rune lock opens' and 'A trial badge' in R['won']['text'] and R['won']['gained'] == 15 and R['won']['j']['won'] == 1 and R['won']['j']['tried'] == 1 and R['won']['j']['kinds'] == {'rune': 1}),
+        ('a won arch says so and opens nothing', not R['won arch tapped']['sheet'] and 'is won' in R['won arch tapped']['toast']),
+        ('three wrong tries seal the arch, and nothing else is lost', R['sealed']['sealed'] and R['sealed']['h2'] == 'The rune lock is sealed' and 'Nothing is lost' in R['sealed']['text'] and R['sealed']['dust'] == 0 and R['sealed']['shards'] == 0 and not R['sealed']['done'] and R['sealed']['j']['tried'] == R['sealed']['before']['tried'] + 1 and R['sealed']['j']['won'] == R['sealed']['before']['won']),
+        ('a sealed arch says so and opens nothing', not R['sealed arch tapped']['sheet'] and 'sealed in this world' in R['sealed arch tapped']['toast']),
+        ('the journal counts trials won and tried', R['journal'] == 'Trials · 1 won of 2 tried'),
+        ('an older save loads with no trials yet', R['old save'] == {'tried': 0, 'won': 0, 'kinds': {}}),
+        ('no script errors', not errs),
+    ])
+
+asyncio.run(main())
