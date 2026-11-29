@@ -3,6 +3,9 @@
    sealed for that world only. Nothing is lost by it. A won trial gives a badge and stardust. Each world type will have
    a trial of its own (TRIALS in src/core.js); the rune lock, in Stonesong, is the first. */
 const TRIAL_DUST = 15;   // stardust for a won trial
+const TRIAL_CAPE = 10;   // trials won for the trial cape
+// the rare seed a won trial gives: a cross of its world type's kind with another, chosen from numbers of the world's own
+function trialSeed(w, id) { const el = (BIOMES.find(b => b.id === TRIALS[id].biome) || BIOMES[0]).el, r = RNG((w.seed ^ 0x5eed5) >>> 0); return flowerId(el, r.pick(ELS.filter(e => e !== el))); }
 const RUNE_ORD = ['first', 'second', 'third'];
 const runeName = k => KINDS[k].label;
 function runeClue(c) {
@@ -40,8 +43,10 @@ function trialTried(k, ok, winBody, sealBody, reopen) {
   T.tries++; q.acted = true;
   if (ok) {
     T.done = true; S.j.trials.won++; S.j.trials.kinds[T.id] = (S.j.trials.kinds[T.id] || 0) + 1; q.loot.dust += TRIAL_DUST;
+    const seed = trialSeed(q.world, T.id); ensureGarden().seeds[seed] = (ensureGarden().seeds[seed] || 0) + 1; S.j.trials.seeds = (S.j.trials.seeds || 0) + 1;
+    const cape = S.j.trials.won >= TRIAL_CAPE && !S.wardrobe.includes('cape'); if (cape) giveThing('wear:cape');
     for (let i = 0; i < 3; i++) burst(mx, my, 12, i * 120 + 40, { kind: 'star', v: 160, size: 6, life: 1 }); sfx('win'); updateQuestHud(); save();
-    openSheet('<h2>' + esc(TRIALS[T.id].name) + ' opens</h2>' + winBody() + '<div class="card"><canvas data-ic="trial:' + T.id + ':won" data-size="56"></canvas><div class="tx"><strong>A trial badge</strong><small>Worked out in ' + T.tries + (T.tries === 1 ? ' try' : ' tries') + '. Your badges are in the journal.</small></div></div><div class="loot"><span><canvas data-ic="shard" data-size="26"></canvas>' + TRIAL_DUST + ' stardust</span></div><div class="btns"><button class="btn main" data-do="x">Carry on</button></div>', { x: closeSheet });
+    openSheet('<h2>' + esc(TRIALS[T.id].name) + ' opens</h2>' + winBody() + '<div class="card"><canvas data-ic="trial:' + T.id + ':won" data-size="56"></canvas><div class="tx"><strong>A trial badge</strong><small>Worked out in ' + T.tries + (T.tries === 1 ? ' try' : ' tries') + '. Your badges are in the journal.</small></div></div><div class="card"><canvas data-ic="flower:' + seed + '" data-size="56"></canvas><div class="tx"><strong>A rare seed: ' + esc(FLOWERS[seed].name) + '</strong><small>A seed that otherwise only comes from crossing flowers. It is waiting in the garden.</small></div></div>' + (cape ? '<div class="card"><canvas data-ic="thing:wear:cape" data-size="56"></canvas><div class="tx"><strong>The trial cape</strong><small>For winning ' + TRIAL_CAPE + ' trials. It is in the wardrobe.</small></div></div>' : '') + '<div class="loot"><span><canvas data-ic="shard" data-size="26"></canvas>' + TRIAL_DUST + ' stardust</span></div><div class="btns"><button class="btn main" data-do="x">Carry on</button></div>', { x: closeSheet });
     return;
   }
   if (T.tries >= TRIAL_TRIES) {
@@ -310,6 +315,7 @@ function drawRuneStone(c, X, Y, s, t, read) {
 }
 // the journal's trial badges
 function trialsJournal(cell) {
-  if (!trialsOpen()) return ''; const j = S.j.trials;
-  return '<h3>Trials · ' + j.won + ' won of ' + j.tried + ' tried</h3><div class="grid">' + TRIAL_IDS.map(id => cell('trial:' + id + ':won', TRIALS[id].name, j.kinds[id], '×' + (j.kinds[id] || 0))).join('') + '</div>';
+  if (!trialsOpen()) return ''; const j = S.j.trials, n = TRIAL_IDS.filter(id => j.kinds[id]).length, has = S.wardrobe && S.wardrobe.includes('cape');
+  return '<h3>Trials · ' + j.won + ' won of ' + j.tried + ' tried · ' + n + ' of ' + TRIAL_IDS.length + ' kinds</h3><p class="dim">Every won trial also brings a rare seed for the garden.</p><div class="grid">' + TRIAL_IDS.map(id => cell('trial:' + id + ':won', TRIALS[id].name, j.kinds[id], '×' + (j.kinds[id] || 0))).join('') + '</div>' +
+    '<div class="card"><canvas data-ic="thing:wear:cape" data-size="48"' + (has ? '' : ' style="opacity:.55"') + '></canvas><div class="tx"><strong>The trial cape</strong><small>' + (has ? 'Earned. It is in the wardrobe.' : 'Win ' + TRIAL_CAPE + ' trials to earn it. ' + j.won + ' so far.') + '</small></div></div>';
 }

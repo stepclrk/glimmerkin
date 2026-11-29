@@ -87,7 +87,7 @@ async def main():
         await ev(PICK, ans)
         await ev("() => ui.sheet.querySelector('[data-do=go]').click()")
         await page.wait_for_function("() => " + TRIAL + ".done")
-        rec('won', await ev("d => ({ h2: ui.sheet.querySelector('h2').textContent, text: ui.sheet.textContent, gained: Q.loot.dust - d.loot, j: S.j.trials })", dust0))
+        rec('won', await ev("d => ({ h2: ui.sheet.querySelector('h2').textContent, text: ui.sheet.textContent, gained: Q.loot.dust - d.loot, j: S.j.trials, seed: trialSeed(Q.world, 'rune'), seeds: ensureGarden().seeds[trialSeed(Q.world, 'rune')] || 0, cape: S.wardrobe.includes('cape') })", dust0))
         await page.screenshot(path=os.path.join(SHOTS, 'trial-won.png'))
         await ev("() => closeSheet()")
         __ = await ev("() => { __toasts.length = 0; }")
@@ -116,6 +116,7 @@ async def main():
         await ev("() => { closeSheet(); Q = null; scene = 'home'; setSceneUI(); openJournal(); }")
         await page.wait_for_function("!ui.sheet.hidden")
         rec('journal', await ev("() => { const h = [...ui.sheet.querySelectorAll('h3')].find(e => e.textContent.startsWith('Trials')); return h ? h.textContent : ''; }"))
+        rec('journal cape', await ev("() => ui.sheet.textContent.includes('Win 10 trials to earn it. 1 so far.')"))
         # an older save, without trials, loads with them at nothing
         rec('old save', await ev("() => { delete S.j.trials; afterLoad(); return S.j.trials; }"))
 
@@ -139,11 +140,14 @@ async def main():
         await page.wait_for_function("() => " + TRIAL + ".tries === 1")
         rec('pot, wrong mix', await ev("p => ({ said: (ui.sheet.querySelector('.prow small') || {}).textContent || '', pantry: JSON.stringify(S.pantry) === JSON.stringify(p), marks: " + TRIAL + ".past[0].marks })", pan0))
         await page.screenshot(path=os.path.join(SHOTS, 'trial-potion-try.png'))
+        await ev("() => { S.j.trials.won = 9; }")   # this win is the tenth: the trial cape
         pd = await ev("() => ({ dust: Q.loot.dust, j: JSON.parse(JSON.stringify(S.j.trials)) })")
         await ev(PICK, pot['ans'])
         await ev("() => ui.sheet.querySelector('[data-do=go]').click()")
         await page.wait_for_function("() => " + TRIAL + ".done")
-        rec('pot, right mix', await ev("([p, d]) => ({ h2: ui.sheet.querySelector('h2').textContent, spent: ELS.map(el => p[el] - (S.pantry[el] || 0)), dust: Q.loot.dust - d.dust, j: S.j.trials })", [pan0, pd]))
+        rec('pot, right mix', await ev("([p, d]) => ({ h2: ui.sheet.querySelector('h2').textContent, spent: ELS.map(el => p[el] - (S.pantry[el] || 0)), dust: Q.loot.dust - d.dust, j: S.j.trials, cape: S.wardrobe.includes('cape'), said: ui.sheet.textContent.includes('The trial cape') })", [pan0, pd]))
+        await page.screenshot(path=os.path.join(SHOTS, 'trial-cape.png'))
+        rec('cape worn', await ev("() => { closeSheet(); S.pet.wear = { neck: 'cape' }; return { where: wearWhere('cape'), drawn: (() => { const c = document.createElement('canvas'); c.width = c.height = 80; drawWearIcon(c.getContext('2d'), 'cape', 40, 40, 70); return [...c.getContext('2d').getImageData(0, 0, 80, 80).data].some((v, i) => i % 4 === 3 && v > 0); })() }; }"))
         # a second pot, three wrong mixes: sealed, and every berry still in the pantry
         await ev("() => { closeSheet(); Q = null; scene = 'home'; S.pet.rest = 100; }")
         rec('potion seed 2', await ev(FIND.replace("'stonesong'", "'emberfall'").replace('s = 1000', 's = %d' % (pseed + 1))))
@@ -270,11 +274,15 @@ async def main():
         ('a try of runes not in the lock is marked so, and kept', R['try 1']['marks'] == ['no'] * 3 and '2 tries left' in R['try 1']['text']),
         ('a try with every rune out of place is marked so', R['try 2']['marks'][3:] == ['near'] * 3 and '1 try left' in R['try 2']['text']),
         ('a rune can be taken back out', len(R['take one out']) == 1),
+        ('a won trial brings a rare seed of a crossed flower of its world type, waiting in the garden', '+' in R['won']['seed'] and 'stone' in R['won']['seed'] and R['won']['seeds'] == 1 and 'A rare seed' in R['won']['text'] and not R['won']['cape']),
+        ('the tenth trial won brings the trial cape, said on the sheet', R['pot, right mix']['cape'] and R['pot, right mix']['said']),
+        ('the trial cape says where it comes from and draws', R['cape worn']['where'] == 'Earned by winning 10 trials.' and R['cape worn']['drawn']),
+        ('the journal shows how far off the cape is', R['journal cape']),
         ('the right order wins a badge and 15 stardust', R['won']['h2'] == 'The rune lock opens' and 'A trial badge' in R['won']['text'] and R['won']['gained'] == 15 and R['won']['j']['won'] == 1 and R['won']['j']['tried'] == 1 and R['won']['j']['kinds'] == {'rune': 1}),
         ('a won arch says so and opens nothing', not R['won arch tapped']['sheet'] and 'is won' in R['won arch tapped']['toast']),
         ('three wrong tries seal the arch, and nothing else is lost', R['sealed']['sealed'] and R['sealed']['h2'] == 'The rune lock is sealed' and 'Nothing is lost' in R['sealed']['text'] and R['sealed']['dust'] == 0 and R['sealed']['shards'] == 0 and not R['sealed']['done'] and R['sealed']['j']['tried'] == R['sealed']['before']['tried'] + 1 and R['sealed']['j']['won'] == R['sealed']['before']['won']),
         ('a sealed arch says so and opens nothing', not R['sealed arch tapped']['sheet'] and 'sealed in this world' in R['sealed arch tapped']['toast']),
-        ('the journal counts trials won and tried', R['journal'] == 'Trials · 1 won of 2 tried'),
+        ('the journal counts trials won and tried', R['journal'] == 'Trials · 1 won of 2 tried · 1 of 6 kinds'),
         ('an older save loads with no trials yet', R['old save'] == {'tried': 0, 'won': 0, 'kinds': {}}),
         ('a potion pot with no berries says so, and nothing is tried', 'you have none' in R['pot, no berries']['text'] and R['pot, no berries']['ans'] is None and R['pot, no berries']['tries'] == 0 and not R['pot, no berries']['pick']),
         ('the pot\'s mix comes from the pantry, with one berry named by its smell', R['pot']['fits'] and R['pot']['hint'] in R['pot']['ans'] and ('It smells of ' + R['pot']['smell']) in R['pot']['text'] and R['pot']['steam'] and R['pot']['btn'] == 'Stir it in' and 'used up only when the mix is right' in R['pot']['text']),

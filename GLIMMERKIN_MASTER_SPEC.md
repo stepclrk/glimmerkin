@@ -1228,6 +1228,7 @@ the same place takes the first off.
 | Ghost sheet | Over everything | Free | Turns up by itself in Halloween week, 24 to 31 October |
 | Flower garland | Neck | 3 favours | The requests board only (4.4.13): six little flowers, one of each kind |
 | Starry bow | Head | 3 favours | The requests board only (4.4.13): a big ribbon bow with stars on it |
+| Trial cape | Neck | Earned | Ten trials won (4.4.17): a short deep violet cape with a gold star at the clasp |
 
 **Seasonal costumes.** Each season (4.4.5) brings its own. On every day the trader comes in that season it carries
 one of the season's costumes not yet owned as an extra item, after the all-year one if there is one; in summer it is
@@ -1688,16 +1689,17 @@ kept only if a search finds every plate pressed in five to fourteen pushes. One 
 again" (once a push has been made), or by itself when a boulder is stuck with no way to finish and the undo is spent;
 then the board is set out afresh. A sealed board says how few pushes it takes.
 
-A right order opens the arch: a trial badge and 15 stardust added to what the quest carries home (`TRIAL_DUST`), with a
-sheet that says so. A third wrong try seals it: the sheet shows the right order and says that nothing is lost and the
+A won trial (a right order, mix, beam, pour, song or push) opens the arch: a trial badge and 15 stardust added to what
+the quest carries home (`TRIAL_DUST`), and a rare seed waiting in the garden: a crossed flower of the trial's world
+type's kind with another kind, chosen from numbers of the world's own (`trialSeed`). Winning ten trials in all brings
+the trial cape, a neck costume for the wardrobe (`cape`, earned only, never sold). The sheet says what was won. A third wrong try seals it: the sheet shows the right order and says that nothing is lost and the
 quest carries on. Tapping a won or sealed arch afterwards only says which it is. The arch glows violet while it can be
 tried, gold when won and dark, crossed, when sealed; the carved stones glow until read.
 
-The journal lists "Trials · N won of M tried", with a badge for each trial and how many times it was won. Saved in the
+The journal lists "Trials · N won of M tried · K of 6 kinds", with a badge for each trial and how many times it was won, and the trial cape with how many trials are still to win. Saved in the
 quest only (the trial's state lives on its cell, `trial`: `id`, `tries`, `past`, `sel`, `found`, `done`, `sealed`, and
 the lock's `ans` and `clues`; a carved stone's cell has `rune`, its clue's number), and at home as `j.trials`
-(`tried`, `won`, `kinds`). What's new (news versions 49, 50 for the potion pot, 51 for mirror light and tide pools, and 52 for the stepping song and boulder push) tells of it, and How it works has a line on it. Rare seeds for each badge and the trial cape come
-later. `test/trials.test.js` checks 20,000 locks, 4,000 worlds, the potion pot's mixes, 5,000 mirror boards, 5,000 tide pools puzzles, 5,000 tunes and 300 boulder boards; `test/trials.py` plays the lock in the browser.
+(`tried`, `won`, `kinds`, `seeds`). What's new (news versions 49, 50 for the potion pot, 51 for mirror light and tide pools, 52 for the stepping song and boulder push, and 53 for the seeds and the cape) tells of it, and How it works has a line on it. `test/trials.test.js` checks 20,000 locks, 4,000 worlds, the potion pot's mixes, 5,000 mirror boards, 5,000 tide pools puzzles, 5,000 tunes and 300 boulder boards; `test/trials.py` plays every trial in the browser, with the seed and the cape.
 
 ### 4.6 The save document
 
@@ -1711,7 +1713,7 @@ there, `built` the nest pieces built, `order` this journey's regions in order, `
 version shown), `today` (today's world: `day`, `done`), `j.days` (days today's world was finished), `advent` (December's gifts:
 `y`, `got`), `j.gifts` (gifts opened), `j.frost` (frostberries eaten), and on an egg `kinds`, `from` and `pair`
 (a friends' egg, with `pair` on the little it hatches and on its `away` entry) with `j.feggs` (friends' eggs laid), `j.rules` (visits made while a world's rule applied, by world type) and `j.bonus`
-(visits to each bonus world), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`).
+(visits to each bonus world), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`, `seeds`).
 
 Loading and storing happens in one place: `loadLocal`, `saveLocal`, `save`, `initCloud` and `pushCloud`. That
 is the only part of the game the hosted version changes. The rule it applies stays the same: the newer of

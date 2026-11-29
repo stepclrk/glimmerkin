@@ -17,7 +17,9 @@ const WEAR = {
   ghost: { name: 'Ghost sheet', slot: 'body', text: 'Boo. Ears, wings and crowns poke out.', price: 0, gift: 'Halloween week, 24 to 31 October' },
   // from the requests board only, for favours
   garland: { name: 'Flower garland', slot: 'neck', text: 'A ring of little flowers, one of every kind.', price: 0, favour: 3 },
-  bow: { name: 'Starry bow', slot: 'head', text: 'A big ribbon bow, scattered with stars.', price: 0, favour: 3 }
+  bow: { name: 'Starry bow', slot: 'head', text: 'A big ribbon bow, scattered with stars.', price: 0, favour: 3 },
+  // earned only
+  cape: { name: 'Trial cape', slot: 'neck', text: 'Deep violet, with a gold star at the clasp.', price: 0, trials: 10 }
 };
 const WEAR_IDS = Object.keys(WEAR);
 const WEAR_SLOTS = ['body', 'neck', 'face', 'head'];   // drawn in this order
@@ -28,7 +30,7 @@ function ensureWardrobe() { S.wardrobe = Array.isArray(S.wardrobe) ? S.wardrobe.
 /* The scarf is the wardrobe's gift: owned as soon as the wardrobe opens. */
 const wearOwned = id => id === 'scarf' ? unlocked('wardrobe') : S.wardrobe.includes(id);
 /* Where a costume not yet owned comes from, for the wardrobe's dimmed cards. */
-const wearWhere = id => { const it = WEAR[id]; return it.favour ? 'From the requests board, for ' + it.favour + ' favours.' : it.gift ? 'Comes in ' + it.gift + '.' : it.season ? 'With the wandering trader in ' + it.season + '.' : 'Sometimes with the wandering trader.'; };
+const wearWhere = id => { const it = WEAR[id]; return it.trials ? 'Earned by winning ' + it.trials + ' trials.' : it.favour ? 'From the requests board, for ' + it.favour + ' favours.' : it.gift ? 'Comes in ' + it.gift + '.' : it.season ? 'With the wandering trader in ' + it.season + '.' : 'Sometimes with the wandering trader.'; };
 /* The season's costumes not yet owned, which the trader carries as an extra item. */
 const wearInSeason = () => WEAR_IDS.filter(k => WEAR[k].season === seasonNow() && !wearOwned(k));
 /* Halloween week: the ghost sheet turns up in the wardrobe by itself. */
@@ -84,6 +86,16 @@ const WEAR_DRAW = {
   }
 };
 Object.assign(WEAR_DRAW, {
+  cape(c, G, L) {   // two panels from the shoulders, flaring out past the body, joined by a star clasp
+    const { cx, cy, w, h, s } = G, y0 = cy + h * 0.3, sw = G.still ? 0 : Math.sin(G.t * 1.8 + G.ph) * s * 0.02;
+    for (const sd of [-1, 1]) {
+      c.beginPath(); c.moveTo(cx + sd * w * 0.12, y0 + h * 0.02); c.quadraticCurveTo(cx + sd * w * 0.9, y0 - h * 0.06, cx + sd * (w * 1.22) + sw * sd, cy + h * 0.98);
+      c.quadraticCurveTo(cx + sd * w * 1.0, cy + h * 1.08, cx + sd * w * 0.8 + sw * sd * 0.5, cy + h * 0.94); c.quadraticCurveTo(cx + sd * w * 0.78, y0 + h * 0.28, cx + sd * w * 0.12, y0 + h * 0.16); c.closePath();
+      c.fillStyle = '#6a3fb5'; c.fill(); wearLine(c, G);
+      c.strokeStyle = '#ffcf6b'; c.lineWidth = s * 0.024; c.beginPath(); c.moveTo(cx + sd * (w * 1.18) + sw * sd, cy + h * 0.96); c.quadraticCurveTo(cx + sd * w * 1.0, cy + h * 1.04, cx + sd * w * 0.82 + sw * sd * 0.5, cy + h * 0.92); c.stroke();
+    }
+    c.fillStyle = '#ffcf6b'; starPath(c, cx, y0 + h * 0.08, s * 0.07, s * 0.03, 5, -Math.PI / 2); c.fill(); wearLine(c, G);
+  },
   bobble(c, G) {
     const { cx, cy, w, h, s } = G, y = cy - h * 0.66, dome = () => { c.beginPath(); c.moveTo(cx - w * 0.72, y); c.bezierCurveTo(cx - w * 0.72, y - s * 0.34, cx + w * 0.72, y - s * 0.34, cx + w * 0.72, y); };
     c.save(); dome(); c.closePath(); c.fillStyle = '#e8434f'; c.fill(); c.clip(); c.fillStyle = '#fff'; for (const k of [0.1, 0.19]) c.fillRect(cx - w, y - s * k - s * 0.025, w * 2, s * 0.045); c.restore();
@@ -183,6 +195,7 @@ function drawWearIcon(c, id, x, y, s) {
   const it = WEAR[id]; if (!it) return; const q = s * 1.05, w = q * 0.5, h = q * 0.46, L = { top: 0.62, eyeS: 1 };
   const G = { cx: x, cy: 0, w, h, s: q, lw: Math.max(1, q * 0.034), t: 0, ph: 0, still: true, night: false };
   if (it.slot === 'body') { G.s = q * 0.62; G.w = w * 0.62; G.h = h * 0.62; G.lw = Math.max(1, G.s * 0.034); G.cy = y; }
+  else if (id === 'cape') { G.s = q * 0.8; G.w = w * 0.8; G.h = h * 0.8; G.lw = Math.max(1, G.s * 0.034); G.cy = y - G.h * 0.69; }   // the cape hangs low: centred on its own
   else G.cy = it.slot === 'head' ? y + s * 0.2 + h * 0.86 : it.slot === 'face' ? y + h * 0.06 : y - h * 0.38;
   c.save(); c.lineJoin = 'round'; c.lineCap = 'round'; WEAR_DRAW[id](c, G, L); c.restore();
 }
