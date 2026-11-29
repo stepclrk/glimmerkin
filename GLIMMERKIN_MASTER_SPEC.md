@@ -1648,6 +1648,18 @@ a mark on each rune (green: right place; gold ring: in the lock, wrong place; gr
 three slots (a rune tapped in a slot comes back out), the six runes to pick from, the clues found, and "Leave it for
 now" and "Try this order". The lock can be tried before every clue is found.
 
+**The potion pot (Emberfall).** Added 29 November 2026. The pot takes three berries from the pantry, repeats allowed,
+that blend like paints (the average of each berry's colour, `POTION_RGB`) into the colour in the steam. The mix is chosen
+when the pot is first opened, from numbers of its own (`seed ^ 0x9071e`), out of the berries the pantry holds then, so it
+can always be made; with fewer than three berries the pot says so and nothing is tried. The sheet names one berry of the
+mix by its smell ("It smells of Glowdrop."), shows the steam's colour, and lists warmth from warm to cool (Emberberry,
+Glowdrop, Mossfig, then Cloudpuff and Pebblenut, then Tideplum, `POTION_WARM`). Each try shows its own colour and says
+how many of its berries are right, counted as a handful so order does not matter, and whether it came out too warm, too
+cool or right for warmth. A berry can be picked only as many times as the pantry holds it. Berries are used up only by
+the right mix (the owner's choice); a wrong try or a sealed pot spends none. Every one of the 56 mixes has a colour of
+its own, and a player told one berry can work out 121 of the 126 cases in three tries from what the tries say alone,
+before the colour helps.
+
 A right order opens the arch: a trial badge and 15 stardust added to what the quest carries home (`TRIAL_DUST`), with a
 sheet that says so. A third wrong try seals it: the sheet shows the right order and says that nothing is lost and the
 quest carries on. Tapping a won or sealed arch afterwards only says which it is. The arch glows violet while it can be
@@ -1656,8 +1668,8 @@ tried, gold when won and dark, crossed, when sealed; the carved stones glow unti
 The journal lists "Trials · N won of M tried", with a badge for each trial and how many times it was won. Saved in the
 quest only (the trial's state lives on its cell, `trial`: `id`, `tries`, `past`, `sel`, `found`, `done`, `sealed`, and
 the lock's `ans` and `clues`; a carved stone's cell has `rune`, its clue's number), and at home as `j.trials`
-(`tried`, `won`, `kinds`). What's new (news version 49) tells of it, and How it works has a line on it. Rare seeds for each badge and the trial cape come
-later. `test/trials.test.js` checks 20,000 locks and 3,000 worlds; `test/trials.py` plays the lock in the browser.
+(`tried`, `won`, `kinds`). What's new (news versions 49, and 50 for the potion pot) tells of it, and How it works has a line on it. Rare seeds for each badge and the trial cape come
+later. `test/trials.test.js` checks 20,000 locks, 4,000 worlds and the potion pot's mixes; `test/trials.py` plays the lock in the browser.
 
 ### 4.6 The save document
 

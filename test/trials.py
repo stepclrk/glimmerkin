@@ -1,7 +1,8 @@
 # Trials (spec section 4.4.17) in a phone-sized headless browser: no arch before eight quests; after them, a Stonesong
 # world can have a stone arch in a wall. Walking onto a carved stone reads its clue; the rune lock takes three runes,
 # marks each try, and keeps the tries. A right order wins a badge and 15 stardust; three wrong ones seal the arch for
-# that world only, the quest carries on, and nothing else is lost. The journal keeps the count.
+# that world only, the quest carries on, and nothing else is lost. The journal keeps the count. The potion pot, in
+# Emberfall: a mix from the pantry, what each try says, berries used up only by the right mix.
 import os, pathlib, tempfile, asyncio
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / 'dist' / 'index.html').as_uri()          # run `sh build.sh` first
@@ -116,6 +117,43 @@ async def main():
         rec('journal', await ev("() => { const h = [...ui.sheet.querySelectorAll('h3')].find(e => e.textContent.startsWith('Trials')); return h ? h.textContent : ''; }"))
         # an older save, without trials, loads with them at nothing
         rec('old save', await ev("() => { delete S.j.trials; afterLoad(); return S.j.trials; }"))
+
+        # the potion pot, in Emberfall: with no berries the pot only says so
+        await ev("() => { closeSheet(); S.pet.rest = 100; S.pantry = {}; }")
+        pseed = rec('potion seed', await ev(FIND.replace("'stonesong'", "'emberfall'")))
+        await ev(TAP_ARCH); await page.wait_for_function("!ui.sheet.hidden")
+        rec('pot, no berries', await ev("() => ({ text: ui.sheet.textContent, ans: " + TRIAL + ".ans || null, tries: " + TRIAL + ".tries, pick: !!ui.sheet.querySelector('.rpick') })"))
+        await ev("() => { closeSheet(); S.pantry = { ember: 3, tide: 2, stone: 1, bloom: 2, gale: 1, glow: 2 }; }")
+        await ev(TAP_ARCH); await page.wait_for_function("!ui.sheet.hidden && ui.sheet.querySelector('.rpick')")
+        pot = rec('pot', await ev("() => { const T = " + TRIAL + "; return { text: ui.sheet.textContent, ans: T.ans.slice(), hint: T.hint, smell: BERRY[T.hint], fits: ELS.every(el => T.ans.filter(b => b === el).length <= S.pantry[el]), steam: !!ui.sheet.querySelector('.psteam .pc'), btn: ui.sheet.querySelector('[data-do=go]').textContent }; }"))
+        await page.screenshot(path=os.path.join(SHOTS, 'trial-potion.png'))
+        # one Pebblenut in the pantry: once it is in a slot, it cannot be picked again
+        await ev(PICK, ['stone'])
+        rec('pot, last of a berry', await ev("() => ({ off: ui.sheet.querySelector('[data-do=pick][data-k=stone]').disabled, ember: ui.sheet.querySelector('[data-do=pick][data-k=ember]').disabled })"))
+        await ev("() => ui.sheet.querySelector('[data-do=un][data-i=\"0\"]').click()")
+        wrongmix = await ev("() => { const T = " + TRIAL + "; return POTION_ALL.find(m => m.join() !== T.ans.join() && ELS.every(el => m.filter(b => b === el).length <= S.pantry[el])); }")
+        pan0 = await ev("() => JSON.parse(JSON.stringify(S.pantry))")
+        await ev(PICK, wrongmix)
+        await ev("() => ui.sheet.querySelector('[data-do=go]').click()")
+        await page.wait_for_function("() => " + TRIAL + ".tries === 1")
+        rec('pot, wrong mix', await ev("p => ({ said: (ui.sheet.querySelector('.prow small') || {}).textContent || '', pantry: JSON.stringify(S.pantry) === JSON.stringify(p), marks: " + TRIAL + ".past[0].marks })", pan0))
+        await page.screenshot(path=os.path.join(SHOTS, 'trial-potion-try.png'))
+        pd = await ev("() => ({ dust: Q.loot.dust, j: JSON.parse(JSON.stringify(S.j.trials)) })")
+        await ev(PICK, pot['ans'])
+        await ev("() => ui.sheet.querySelector('[data-do=go]').click()")
+        await page.wait_for_function("() => " + TRIAL + ".done")
+        rec('pot, right mix', await ev("([p, d]) => ({ h2: ui.sheet.querySelector('h2').textContent, spent: ELS.map(el => p[el] - (S.pantry[el] || 0)), dust: Q.loot.dust - d.dust, j: S.j.trials })", [pan0, pd]))
+        # a second pot, three wrong mixes: sealed, and every berry still in the pantry
+        await ev("() => { closeSheet(); Q = null; scene = 'home'; S.pet.rest = 100; }")
+        rec('potion seed 2', await ev(FIND.replace("'stonesong'", "'emberfall'").replace('s = 1000', 's = %d' % (pseed + 1))))
+        await ev(TAP_ARCH); await page.wait_for_function("!ui.sheet.hidden && ui.sheet.querySelector('.rpick')")
+        pan1 = await ev("() => JSON.parse(JSON.stringify(S.pantry))")
+        wrong3 = await ev("() => { const T = " + TRIAL + "; return POTION_ALL.filter(m => m.join() !== T.ans.join() && ELS.every(el => m.filter(b => b === el).length <= S.pantry[el])).slice(0, 3); }")
+        for i, m in enumerate(wrong3):
+            await ev(PICK, m)
+            await ev("() => ui.sheet.querySelector('[data-do=go]').click()")
+            await page.wait_for_function("n => " + TRIAL + ".tries === n", arg=i + 1)
+        rec('pot, sealed', await ev("p => ({ h2: ui.sheet.querySelector('h2').textContent, text: ui.sheet.textContent, pantry: JSON.stringify(S.pantry) === JSON.stringify(p), sealed: " + TRIAL + ".sealed })", pan1))
         await b.close()
 
     R = RESULTS
@@ -136,6 +174,12 @@ async def main():
         ('a sealed arch says so and opens nothing', not R['sealed arch tapped']['sheet'] and 'sealed in this world' in R['sealed arch tapped']['toast']),
         ('the journal counts trials won and tried', R['journal'] == 'Trials · 1 won of 2 tried'),
         ('an older save loads with no trials yet', R['old save'] == {'tried': 0, 'won': 0, 'kinds': {}}),
+        ('a potion pot with no berries says so, and nothing is tried', 'you have none' in R['pot, no berries']['text'] and R['pot, no berries']['ans'] is None and R['pot, no berries']['tries'] == 0 and not R['pot, no berries']['pick']),
+        ('the pot\'s mix comes from the pantry, with one berry named by its smell', R['pot']['fits'] and R['pot']['hint'] in R['pot']['ans'] and ('It smells of ' + R['pot']['smell']) in R['pot']['text'] and R['pot']['steam'] and R['pot']['btn'] == 'Stir it in' and 'used up only when the mix is right' in R['pot']['text']),
+        ('the last of a berry cannot be picked twice', R['pot, last of a berry'] == {'off': True, 'ember': False}),
+        ('a wrong mix says how many berries are right and how warm it is, and spends nothing', R['pot, wrong mix']['pantry'] and 'of 3 berr' in R['pot, wrong mix']['said'] and ('warm' in R['pot, wrong mix']['said']) and R['pot, wrong mix']['marks']['right'] < 3),
+        ('the right mix wins, uses up its three berries and gives 15 stardust', R['pot, right mix']['h2'] == 'The potion pot opens' and sum(R['pot, right mix']['spent']) == 3 and R['pot, right mix']['dust'] == 15 and R['pot, right mix']['j']['kinds'].get('potion') == 1),
+        ('three wrong mixes seal the pot, and every berry is still in the pantry', R['pot, sealed']['sealed'] and R['pot, sealed']['h2'] == 'The potion pot is sealed' and R['pot, sealed']['pantry'] and 'still in the pantry' in R['pot, sealed']['text']),
         ('no script errors', not errs),
     ])
 

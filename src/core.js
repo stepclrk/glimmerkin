@@ -584,7 +584,7 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
   return world;
 }
 /* ---------- trials (section 4.4.17): small sealed rooms that can be failed, but never the quest ---------- */
-const TRIALS = { rune: { name: 'The rune lock', biome: 'stonesong' } };
+const TRIALS = { rune: { name: 'The rune lock', biome: 'stonesong' }, potion: { name: 'The potion pot', biome: 'emberfall' } };
 const TRIAL_IDS = Object.keys(TRIALS), TRIAL_RATE = 1 / 3, TRIAL_TRIES = 3;
 /* The rune lock: three different littles' kinds in an order, and three clues carved on stones around the world that
    between them leave only that order. A clue is one of: a kind's place, a kind in the lock but not in some place,
@@ -614,6 +614,23 @@ function runeLock(r) {
 }
 // how a try at the rune lock went, place by place: 'ok' right kind in the right place, 'near' in the lock but elsewhere, 'no' not in it
 function runeMarks(ans, try_) { return try_.map((k, i) => ans[i] === k ? 'ok' : ans.includes(k) ? 'near' : 'no'); }
+/* The potion pot: three berries, repeats allowed, that blend like paints into the colour in the steam. The mix is
+   chosen from the berries in the pantry when the pot is first opened, so it can always be made. A try says how many of
+   its berries are right (counted as a handful, so order does not matter) and whether it came out too warm, too cool or
+   right for warmth. Berries are used up only by the right mix. */
+const POTION_RGB = { ember: [236, 92, 52], tide: [58, 148, 232], stone: [146, 84, 222], bloom: [76, 196, 72], gale: [72, 218, 190], glow: [242, 204, 56] };
+const POTION_WARM = { ember: 2, glow: 1, bloom: 0, gale: -1, stone: -1, tide: -2 };
+const POTION_ALL = (() => { const out = []; for (let a = 0; a < 6; a++) for (let b = a; b < 6; b++) for (let c = b; c < 6; c++) out.push([ELS[a], ELS[b], ELS[c]]); return out; })();
+function potionColour(mix) { const t = [0, 0, 0]; mix.forEach(el => POTION_RGB[el].forEach((v, i) => { t[i] += v / mix.length; })); return t.map(Math.round); }
+function potionRight(ans, try_) { const left = ans.slice(); let n = 0; for (const el of try_) { const i = left.indexOf(el); if (i >= 0) { left.splice(i, 1); n++; } } return n; }
+const potionWarmth = mix => mix.reduce((t, el) => t + POTION_WARM[el], 0);
+// how a try went: berries right, and warm: 1 too warm, -1 too cool, 0 right for warmth
+function potionMarks(ans, try_) { const d = potionWarmth(try_) - potionWarmth(ans); return { right: potionRight(ans, try_), warm: Math.sign(d) }; }
+function potionPick(r, have) {
+  const units = []; for (const el of ELS) for (let i = 0; i < Math.min(3, have[el] || 0); i++) units.push(el);
+  if (units.length < 3) return null;
+  return r.shuffle(units).slice(0, 3).sort((a, b) => ELS.indexOf(a) - ELS.indexOf(b));
+}
 /* A little is scared of a gloom (a boss too) that scares its main kind, and will not go near it. */
 function scared(enemy, kind) { return GLOOMS[enemy.g].scares === kind; }
 function fightCost(enemy, kinds, ring) {
@@ -1202,4 +1219,4 @@ function linkLight(g, chain, r) {
 }
 function linkFill(r) { for (;;) { const g = []; for (let i = 0; i < LINK.cols * LINK.rows; i++) g.push(r.int(1, LINK.hues)); if (linkFind(g)) return g; } }
 
-if (typeof module !== 'undefined') module.exports = { LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };
+if (typeof module !== 'undefined') module.exports = { LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, POTION_RGB, POTION_WARM, POTION_ALL, potionColour, potionRight, potionWarmth, potionMarks, potionPick, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };
