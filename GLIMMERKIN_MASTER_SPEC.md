@@ -98,6 +98,7 @@ source parts below into `dist/index.html`.
 | `src/showers.js` | Rain showers in the garden: when they fall, watering every bed waiting, the rainbow over a hidden place |
 | `src/place.js` | Put things where you like: keepsakes, lanterns and wind chimes held and moved in the nest |
 | `src/nestsky.js` | Weather at the nest: the weather of each two hours, rain and leaves, snow-littles, wind, the rainbow |
+| `src/evening.js` | Evenings at the fire: a beat tapped on open ground, the village singing along, a proper song |
 | `src/fair.js` | The Saturday fair: the tent, the contest of the weekend, the villagers' entries, rosettes, and the flower show |
 | `src/vbuilds.js` | Village builds: the well, the bakery, the workshop and the bandstand, bought and used |
 | `src/twoways.js` | Two ways out: the quick portal, asleep or awake, and the far way's doubled bright finish |
@@ -1980,6 +1981,24 @@ local day the spawn was laid); `j.dives` counts dives. What's new (news version 
 a line in the garden's. `test/pond.py` checks the spawn, the family over the days, the dive and its find, once a day,
 and no dive without a Tide little.
 
+### 4.4.27 Evenings at the fire
+
+Added 29 November 2026, in `src/evening.js`. From five in the evening until ten (`EVE`), Glimmer village gathers at the
+fire to sing. Walking in then says so (after the gardener's line and the fair's), and the hint reads "It is evening.
+Tap a beat on open ground and the village sings along."
+
+- **A beat.** A tap on open ground, away from every elder, build, stall, board, tent and the fire, is a beat: a ring
+  spreads from it, a note of the village tune sounds, the elders and the grown-up littles at the fire lift on the beat,
+  and a note floats up from each elder and from the fire. Outside the evening such a tap does nothing, as before.
+- **A song.** When the taps stop for 1.6 seconds, the song ends. Eight taps or more in a steady beat (every gap within
+  35% of the middle one, between 0.12 and 1.5 seconds) make a proper song: the first each local day lifts the
+  Glimmerkin's Joy by 10 ("The whole village sings with you, right in time"); later ones that evening only sing.
+  Three to seven taps, or an unsteady beat, sing along with a line about keeping a steady beat for eight taps.
+
+Saved in `village` as `sang` (the local day of the last proper song); `j.songs` counts songs. What's new (news version
+66) tells of it, and How it works has a line on it. `test/evening.py` checks the afternoon, the evening's toast and
+hint, an unsteady beat, a proper song through real taps, its Joy once an evening, and the rule for a steady beat.
+
 ### 4.6 The save document
 
 The whole game state for one player is a single JSON object, `S` in `src/game.js`, of a few kilobytes. It
@@ -1992,7 +2011,7 @@ there, `built` the nest pieces built, `order` this journey's regions in order, `
 version shown), `today` (today's world: `day`, `done`), `j.days` (days today's world was finished), `advent` (December's gifts:
 `y`, `got`), `j.gifts` (gifts opened), `j.frost` (frostberries eaten), and on an egg `kinds`, `from` and `pair`
 (a friends' egg, with `pair` on the little it hatches and on its `away` entry) with `j.feggs` (friends' eggs laid), `j.rules` (visits made while a world's rule applied, by world type) and `j.bonus`
-(visits to each bonus world), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`, `seeds`). For things that move (4.4.19) `j.moveTold` and `j.lostHome`. For two ways out (4.4.20) `j.twoTold`. For weather (4.4.21) `j.weatherTold`. For the cooking pot (4.3.4) `pot`. For village builds (4.4.22) `village.builds`, `village.used` and `village.made`. For rain showers (4.4.23) `garden.rainFrom` and `garden.rainTold`. For the pond (4.4.26) `garden.dive`, `garden.frogs` and `j.dives`. For things put where you like (4.3.6) `place` and each keepsake's `a`. For the Saturday fair (4.4.24) `fair` and `j.fairs`, and for the flower show (4.4.25) `j.shown`.
+(visits to each bonus world), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`, `seeds`). For things that move (4.4.19) `j.moveTold` and `j.lostHome`. For two ways out (4.4.20) `j.twoTold`. For weather (4.4.21) `j.weatherTold`. For the cooking pot (4.3.4) `pot`. For village builds (4.4.22) `village.builds`, `village.used` and `village.made`. For evenings at the fire (4.4.27) `village.sang` and `j.songs`. For rain showers (4.4.23) `garden.rainFrom` and `garden.rainTold`. For the pond (4.4.26) `garden.dive`, `garden.frogs` and `j.dives`. For things put where you like (4.3.6) `place` and each keepsake's `a`. For the Saturday fair (4.4.24) `fair` and `j.fairs`, and for the flower show (4.4.25) `j.shown`.
 
 Loading and storing happens in one place: `loadLocal`, `saveLocal`, `save`, `initCloud` and `pushCloud`. That
 is the only part of the game the hosted version changes. The rule it applies stays the same: the newer of

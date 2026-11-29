@@ -81,6 +81,7 @@ python3 test/show.py        # browser: the flower show: every third fair, the th
 python3 test/nestsky.py     # browser: weather at the nest: the odds by season, rain and leaves, snow-littles, wind, the rainbow
 python3 test/place.py       # browser: put things where you like: keepsakes, lanterns and chimes held and moved, the limits, kept after a reload
 python3 test/pond.py        # browser: the pond: frog spawn, tadpoles and frogs over the days, a Tide little diving once a day
+python3 test/evening.py     # browser: evenings at the fire: a beat on open ground, the village singing along, a proper song lifting Joy once an evening
 ( cd server && npm ci && npm run lint && npm test )    # server: type-check and tests (DATABASE_URL: see README)
 sh setup.sh && docker compose up -d --build && python3 test/hosted.py  # browser: the running stack on port 7777
 ```
