@@ -94,6 +94,7 @@ source parts below into `dist/index.html`.
 | `src/wild.js` | Wild worlds: the view that follows the Glimmerkin, the corner map, the edge chevrons and the rest spot |
 | `src/movers.js` | Things that move: the wandering gloom's steps, the rolling boulder, the lost little found, and drawing them |
 | `src/pot.js` | The cooking pot: recipes, cooking, mush, eating treats and their good on the next quest |
+| `src/pond.js` | The pond: a Tide little diving once a day, the frog family over the days |
 | `src/showers.js` | Rain showers in the garden: when they fall, watering every bed waiting, the rainbow over a hidden place |
 | `src/place.js` | Put things where you like: keepsakes, lanterns and wind chimes held and moved in the nest |
 | `src/nestsky.js` | Weather at the nest: the weather of each two hours, rain and leaves, snow-littles, wind, the rainbow |
@@ -1960,6 +1961,25 @@ bloom the sheet says to grow a flower first. `j.shown` counts shows entered. Wha
 `test/show.py` checks the rotation into the show, the themes, choosing and unchoosing, the score, entering, and a
 garden with nothing in bloom.
 
+### 4.4.26 The pond
+
+Added 29 November 2026, in `src/pond.js`. Two things happen at the garden's pond:
+
+- **Diving.** When a Tide little jumps in (walking up to the pond, 4.4.7), once a local day it dives instead ("…dives
+  to the bottom of the pond"), with the label "Diving for treasure" over the water, and a couple of seconds later comes
+  up with something that sank: two berries of one kind, 8 or, more rarely, 15 stardust, or a seed. What it finds is
+  rolled from the local day and the nest's garden seed, the same for everyone with that nest that day. After that the
+  pond "has given up its treasure for today". Without a Tide little the Glimmerkin dips a toe in, as before.
+- **The frog family.** The first time the Glimmerkin walks within three tiles of a pond, frog spawn is laid there and
+  a toast says to come back over the next few days. Spawn lasts two days and tadpoles wriggle for two more; then there
+  is one frog, and one more every three days, up to five (`POND`). The frogs take turns hopping from the pond to sit by
+  the beds and back. Near the pond a label says "Frog spawn", "Tadpoles" or "The frog family: 3".
+
+Saved in `garden`: `dive` (the local day of the last dive) and `frogs` (`q`, the quarter of its pond, and `from`, the
+local day the spawn was laid); `j.dives` counts dives. What's new (news version 65) tells of it, and How it works has
+a line in the garden's. `test/pond.py` checks the spawn, the family over the days, the dive and its find, once a day,
+and no dive without a Tide little.
+
 ### 4.6 The save document
 
 The whole game state for one player is a single JSON object, `S` in `src/game.js`, of a few kilobytes. It
@@ -1972,7 +1992,7 @@ there, `built` the nest pieces built, `order` this journey's regions in order, `
 version shown), `today` (today's world: `day`, `done`), `j.days` (days today's world was finished), `advent` (December's gifts:
 `y`, `got`), `j.gifts` (gifts opened), `j.frost` (frostberries eaten), and on an egg `kinds`, `from` and `pair`
 (a friends' egg, with `pair` on the little it hatches and on its `away` entry) with `j.feggs` (friends' eggs laid), `j.rules` (visits made while a world's rule applied, by world type) and `j.bonus`
-(visits to each bonus world), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`, `seeds`). For things that move (4.4.19) `j.moveTold` and `j.lostHome`. For two ways out (4.4.20) `j.twoTold`. For weather (4.4.21) `j.weatherTold`. For the cooking pot (4.3.4) `pot`. For village builds (4.4.22) `village.builds`, `village.used` and `village.made`. For rain showers (4.4.23) `garden.rainFrom` and `garden.rainTold`. For things put where you like (4.3.6) `place` and each keepsake's `a`. For the Saturday fair (4.4.24) `fair` and `j.fairs`, and for the flower show (4.4.25) `j.shown`.
+(visits to each bonus world), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`, `seeds`). For things that move (4.4.19) `j.moveTold` and `j.lostHome`. For two ways out (4.4.20) `j.twoTold`. For weather (4.4.21) `j.weatherTold`. For the cooking pot (4.3.4) `pot`. For village builds (4.4.22) `village.builds`, `village.used` and `village.made`. For rain showers (4.4.23) `garden.rainFrom` and `garden.rainTold`. For the pond (4.4.26) `garden.dive`, `garden.frogs` and `j.dives`. For things put where you like (4.3.6) `place` and each keepsake's `a`. For the Saturday fair (4.4.24) `fair` and `j.fairs`, and for the flower show (4.4.25) `j.shown`.
 
 Loading and storing happens in one place: `loadLocal`, `saveLocal`, `save`, `initCloud` and `pushCloud`. That
 is the only part of the game the hosted version changes. The rule it applies stays the same: the newer of
