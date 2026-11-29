@@ -75,7 +75,10 @@ async def main():
 
         # playing: the bonus frame with the game's name, the little, swaps left, and Back to the nest
         await page.screenshot(path=os.path.join(SHOTS, 'games-1-ask.png'))
-        bb = await ev("home.gbubble"); await page.mouse.click(bb['x'], bb['y']); await page.wait_for_timeout(250)
+        for _ in range(5):   # the bubble bobs beside its little: tap where it is now, until its sheet is open
+            bb = await ev("home.gbubble"); await page.mouse.click(bb['x'], bb['y'])
+            try: await page.wait_for_function("!ui.sheet.hidden && !!ui.sheet.querySelector('[data-do=\"go\"]')", timeout=1500); break
+            except Exception: await ev("() => closeSheet()")
         await page.click('#sheet [data-do="go"]'); await page.wait_for_function("scene === 'bonus' && BW && BW.lg", timeout=5000)
         frame = rec('frame', await ev("() => ({ name: document.querySelector('#q-name').textContent, sub: document.querySelector('#q-biome').textContent, count: document.querySelector('#q-shards').textContent, rule: document.querySelector('#q-rule').textContent, bar: ui.barBonus.innerText.trim(), paid: BW.paid })"))
         await page.screenshot(path=os.path.join(SHOTS, 'games-2-swap.png'))
