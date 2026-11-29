@@ -35,7 +35,7 @@ function enterVillage() {
   if (!villageOpen()) return; closeSheet(); ui.tray.hidden = true; ensureVillage();
   VL = { t: 0, spots: [] }; scene = 'village'; setSceneUI(); villageHud(); sfx('gate');
   const line = gardenerRound(); save();
-  toast(line || (fairOn() && !ensureFair().place ? 'It is the Saturday fair! Tap the tent to enter this weekend\'s contest.' : (eveningLine() || (elderWith('storyteller') >= 0 ? S.elders[elderWith('storyteller')].name + ' is by the fire. Tap the fire for a story.' : 'Tap an elder to see what it does, or give it a role.'))), 4200);
+  toast(line || gcotLine() || (fairOn() && !ensureFair().place ? 'It is the Saturday fair! Tap the tent to enter this weekend\'s contest.' : (eveningLine() || (elderWith('storyteller') >= 0 ? S.elders[elderWith('storyteller')].name + ' is by the fire. Tap the fire for a story.' : 'Tap an elder to see what it does, or give it a role.'))), 4200);
 }
 function leaveVillage() { if (!VL) return; VL = null; scene = 'home'; closeSheet(); setSceneUI(); updateHud(); save(); }
 function villageHud() {
@@ -143,7 +143,7 @@ function drawVillage(dt) {
     const es = s * 0.5; VL.spots.push({ kind: 'elder', i, x: at.x, y: at.y - es * 0.5, r: es * 0.6 });
     ents.push({ y: at.y, draw: () => { drawCreature(c, petLook(e), at.x, at.y, es, T, { mood: 'happy', glow: 0.3, lift: eveLift() }); villageLabel(c, at.x, at.y + 14, e.name + (role ? ' · ' + ROLES[role].name.toLowerCase() : '')); } });
   });
-  villageBuildEnts(c, ents, s); drawFair(c, G, ents, s);
+  villageBuildEnts(c, ents, s); drawFair(c, G, ents, s); gcotEnts(c, G, ents, s);
   if (lamps) { const a = villageSpot(0), b = villageSpot(Math.min(1, els.length - 1)); if (els.length > 1) { c.strokeStyle = 'rgba(60,40,30,.7)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(a.x, a.y - s * 0.5); c.quadraticCurveTo((a.x + b.x) / 2, a.y - s * 0.1, b.x, b.y - s * 0.5); c.stroke(); for (let j = 1; j < 8; j++) { const u = j / 8, x = (1 - u) * (1 - u) * a.x + 2 * u * (1 - u) * (a.x + b.x) / 2 + u * u * b.x, y = (1 - u) * (1 - u) * (a.y - s * 0.5) + 2 * u * (1 - u) * (a.y - s * 0.1) + u * u * (b.y - s * 0.5); glow(c, x, y + 5, 12, 45, 100, 65, 0.6); c.fillStyle = hsl([45, 330, 190][j % 3], 90, 72); c.beginPath(); c.arc(x, y + 5, 3.5, 0, TAU); c.fill(); } } }
   ents.push({ y: fire.y, draw: () => {
     for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; c.fillStyle = '#8c8aa0'; c.beginPath(); c.ellipse(fire.x + Math.cos(a) * 22, fire.y + Math.sin(a) * 9, 6, 4, 0, 0, TAU); c.fill(); }
@@ -161,7 +161,7 @@ function villageTap(pt) {
   for (const s of VL.spots) { const d = Math.hypot(pt.x - s.x, pt.y - s.y); if (d < s.r + 10 && d < bd) { bd = d; best = s; } }
   if (!best) { eveningTap(pt); return; }   // in the evening, a tap on open ground is a beat (4.4.27)
   sfx('chirp');
-  if (best.kind === 'elder') openElder(best.i); else if (best.kind === 'fire') openFire(); else if (best.kind === 'stall') openStall(); else if (best.kind === 'board') openBoard(); else if (best.kind === 'build') useBuild(best.id); else if (best.kind === 'fair') openFair();
+  if (best.kind === 'elder') openElder(best.i); else if (best.kind === 'fire') openFire(); else if (best.kind === 'stall') openStall(); else if (best.kind === 'board') openBoard(); else if (best.kind === 'build') useBuild(best.id); else if (best.kind === 'fair') openFair(); else if (best.kind === 'gcot') openGlooms(); else if (best.kind === 'gloom') gcotGloom(best.g);
 }
 ui.barVillage.addEventListener('click', e => {
   const b = e.target.closest('[data-v]'); if (!b || !VL) return; unlockAudio();

@@ -31,6 +31,7 @@ function openUnlocks(due, then) {
 /* What's new: for players who were here before a change, shown once. Each entry has the news version it came in,
    and is left out while the thing it tells of is still locked: the unlock sheet tells of it later. */
 const NEWS = [
+  { v: 67, need: 'village', icon: 'calm:0', title: 'The glooms\' cottage', text: 'Once the last chapter of the story of the glooms is told, the glooms you calmed move into a cottage of their own in Glimmer village. Tap one and it tells you where you met it.' },
   { v: 66, need: 'village', icon: 'kin', title: 'Evenings at the fire', text: 'From five until ten in the evening, Glimmer village gathers at the fire to sing. Tap a beat on open ground and everyone sings along. Keep a steady beat for eight taps or more for a proper song, which lifts your Glimmerkin\'s Joy once an evening.' },
   { v: 65, need: 'garden', icon: 'flower:bloom', title: 'The pond', text: 'Walk up to the garden pond with a Tide little: once a day it dives and comes up with berries, stardust or a seed. A frog family has come to live there too: spawn, then tadpoles, then frogs that hop between the pond and the beds.' },
   { v: 64, icon: 'paw', title: 'Put things where you like', text: 'Press and hold a keepsake, a lantern or a wind chime in the nest and move it: a keepsake along the back of the nest, a lantern round the edge of the isle, a chime along the front. Let go and it stays there.' },
