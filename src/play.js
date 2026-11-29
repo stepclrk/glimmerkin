@@ -253,7 +253,8 @@ function drawKeep(c, k, x, y, s, t) {
 }
 const KEEP_ANG = [1.25, 1.75, 1.18, 1.82, 1.11, 1.89, 1.04, 1.96];   // along the back rim, out from behind the Glimmerkin first
 function drawKeeps(c, H, cx, ny, nrx, nry, bs) {
-  H.keepPos = S.keeps.map((k, i) => { const a = KEEP_ANG[i] * Math.PI, x = cx + Math.cos(a) * nrx, y = ny + Math.sin(a) * nry - bs * 0.03; drawKeep(c, k, x, y, bs * 0.085, T); return { x, y: y - bs * 0.04 }; });
+  H.nestGeo = { ny, nrx, nry };
+  H.keepPos = S.keeps.map((k, i) => { const a = keepAng(k, i) * Math.PI, x = cx + Math.cos(a) * nrx, y = ny + Math.sin(a) * nry - bs * 0.03; drawKeep(c, k, x, y, bs * 0.085, T); return { x, y: y - bs * 0.04 }; });
 }
 function keepStory(i) {
   const k = S.keeps[i]; if (!k) return; const d = new Date(k.at * 86400000), B = BIOMES.find(b => b.id === k.b);
