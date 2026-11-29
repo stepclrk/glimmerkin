@@ -58,6 +58,7 @@ function wildMap(c, q) {
   const dot = (x, y, col) => { c.fillStyle = col; c.beginPath(); c.arc(m.x + 4 + (x + 0.5) * u, m.y + 4 + (y + 0.5) * u, u * 0.48, 0, TAU); c.fill(); };
   dot(w.exit.x, w.exit.y, q.loot.shards >= w.need ? '#c7a8ff' : '#8c7cb0');
   if (w.rest && !q.rested) dot(w.rest.x, w.rest.y, '#ffb347');
+  if (w.quick) dot(w.quick.x, w.quick.y, q.loot.shards >= w.need ? '#8ff0d8' : '#5f8f88');
   dot(q.fx, q.fy, '#ff8fb3');
   c.strokeStyle = '#ffcf6b'; c.lineWidth = 1.5; c.strokeRect(m.x + 3.5 + (s.left - q.ox) / ts * u, m.y + 3.5 + (s.top - q.oy) / ts * u, Math.min(w.W, s.vw / ts) * u + 1, Math.min(w.H, s.ah / ts) * u);
   c.restore();
