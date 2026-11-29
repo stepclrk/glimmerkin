@@ -36,7 +36,7 @@ node test/bonus.test.js     # secret doors and every bonus world's generator are
 node test/grounds.test.js   # 4,000 gardens, every one walkable all over, every bed and hidden place in reach
 node test/notes.test.js     # notes from the nest, the service worker's half: one a day, 8 to 20, only kinds switched on
 node test/littlegames.test.js  # little games: 1,500 of each played, every board fair and none stuck
-node test/trials.test.js    # trials: 20,000 rune locks each with one answer, 4,000 worlds unchanged by their trial, every potion mix, mirror board and tide pools puzzle fair
+node test/trials.test.js    # trials: 20,000 rune locks each with one answer, 4,000 worlds unchanged by their trial, every potion mix, mirror board, tide pools puzzle, tune and boulder board fair
 python3 test/smoke.py       # browser: full quests in every world type
 python3 test/features.py    # browser: tools, charms, toys, trader, journal, boss worlds
 python3 test/items.py       # browser: using what you carry: tools that would help glow, treasure vaults, locked worlds, two-step puzzles
@@ -65,7 +65,7 @@ python3 test/builds.py      # browser: big builds: the mooring post, the observa
 python3 test/picnic.py      # browser: the picnic basket: packing, setting out, berries for sparks, what is left coming home
 python3 test/requests.py    # browser: the requests board: three a day, giving what is asked, favours, the favour-only costumes
 python3 test/sound.py       # browser: the sound button: on top in every screen and over sheets, off at once, kept in the save
-python3 test/trials.py      # browser: trials: the arch after eight quests, carved stones, the rune lock's tries and marks, winning, sealing, the journal, the potion pot, mirror light, tide pools
+python3 test/trials.py      # browser: trials: the arch after eight quests, carved stones, the rune lock's tries and marks, winning, sealing, the journal, the potion pot, mirror light, tide pools, stepping song, boulder push
 ( cd server && npm ci && npm run lint && npm test )    # server: type-check and tests (DATABASE_URL: see README)
 sh setup.sh && docker compose up -d --build && python3 test/hosted.py  # browser: the running stack on port 7777
 ```
