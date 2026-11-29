@@ -48,15 +48,16 @@ function ruleTick(q, dt) {
     const left = Math.ceil((q.tide ? TIDE_IN : TIDE_OUT) - q.tideT); if (left !== q.ruleSec) { q.ruleSec = left; updateRuleChip(); }
   }
 }
-function ruleChip(q) {
+function ruleChip(q) { const r = ruleChip0(q), wx = weatherName(q); return [r, wx].filter(Boolean).join(' · '); }
+function ruleChip0(q) {
   if (q.world.song) return q.songOpen ? '♪ The song door is open' : '♪ Song stones: ' + q.songAt + ' of ' + q.world.song.length;
   if (q.rule === 'tidehollow') return (q.tide ? '≈ Tide in, turns in ' : '≈ Tide out, turns in ') + Math.max(1, Math.ceil(q.ruleSec / ruleSpeed())) + ' s';
   return q.rule ? RULES[q.rule].name : '';
 }
 function updateRuleChip() { const el = $('#q-rule'); if (!el || !Q) return; const t = ruleChip(Q); el.hidden = !t; el.textContent = t; }
 function openRule() {
-  if (!Q || !Q.rule) return; const R = RULES[Q.rule];
-  openSheet('<h2>' + esc(Q.B.name) + ': ' + esc(R.name.toLowerCase()) + '</h2><p>' + esc(R.text) + '</p><p class="dim">Every ' + esc(Q.B.name) + ' world has this rule. Every world can still be finished with the littles you brought.</p><div class="btns"><button class="btn main" data-do="ok">Got it</button></div>', { ok: closeSheet });
+  if (Q && !Q.rule && Q.world.weather) return openWeather(); if (!Q || !Q.rule) return; const R = RULES[Q.rule];
+  openSheet('<h2>' + esc(Q.B.name) + ': ' + esc(R.name.toLowerCase()) + '</h2><p>' + esc(R.text) + '</p><p class="dim">Every ' + esc(Q.B.name) + ' world has this rule. Every world can still be finished with the littles you brought.</p>' + (Q.world.weather ? '<h3>Weather: ' + WEATHER[Q.world.weather].name.toLowerCase() + '</h3><p>' + esc(WEATHER[Q.world.weather].text) + '</p>' : '') + '<div class="btns"><button class="btn main" data-do="ok">Got it</button></div>', { ok: closeSheet });
 }
 /* Song stones: the next stone in order rings; a wrong one starts the song again. */
 const songIdx = (w, k) => w.song ? w.song.findIndex(p => p.y * w.W + p.x === k) : -1;

@@ -594,7 +594,31 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
   }
   if (opts.movers && !opts.plain && !opts.rare) moversFor(world, region, pe, RNG((seed ^ 0x3a7d2e) >>> 0), !!E);
   if (opts.twoWays && !opts.plain && !opts.rare && sizeKey !== 'nook') quickWay(world, region, RNG((seed ^ 0x2a7e5) >>> 0), opts.twoWays === true ? TWO_WAYS_RATE : opts.twoWays);
+  if (opts.weather && !opts.plain && !opts.rare) weatherFor(world, region, RNG((seed ^ 0x3e47e5) >>> 0));
   return world;
+}
+/* ---------- weather (section 4.4.21) ----------
+   Some worlds have weather for the visit, rolled from numbers of their own after the world is proven finishable: rain,
+   fog or wind. In rain, a dry hollow in a wall between two tiles the plan already reaches fills into a path a little
+   while after arriving, so the route never needs it. Fog shortens how far you see; wind now and then pushes the
+   Glimmerkin a step. Wind keeps out of Mossroot and Cloudspire, and fog out of Gloamglass, which have enough of both. */
+const WEATHER_RATE = 0.45, WEATHERS = ['rain', 'fog', 'wind'];
+function weatherFor(world, region, r) {
+  if (!r.chance(WEATHER_RATE)) return;
+  const ok = WEATHERS.filter(id => !(id === 'wind' && (world.rule === 'mossroot' || world.rule === 'cloudspire')) && !(id === 'fog' && world.rule === 'gloamglass'));
+  const id = r.pick(ok); world.weather = id; if (id === 'wind') world.windDir = r.int(0, 3);
+  if (id !== 'rain') return;
+  const { W, H, cells } = world, cut = world.cut ? world.cut.y * W + world.cut.x : -1;
+  const calm = (x, y) => DIRS.every(([dx, dy]) => { const a = x + dx, b = y + dy; return a < 0 || b < 0 || a >= W || b >= H || !cells[b * W + a].slick; });
+  const ok2 = [];
+  for (let k = 0; k < cells.length; k++) {
+    const c = cells[k], x = k % W, y = (k - x) / W; if ((x + y) % 2 !== 1 || k === cut || !calm(x, y)) continue;
+    if (Object.keys(c).some(f => f !== 't' && c[f]) || c.t !== 'wall') continue;
+    const [dx, dy] = x % 2 ? [1, 0] : [0, 1], a = (y - dy) * W + x - dx, b = (y + dy) * W + x + dx;
+    if (x - dx < 0 || y - dy < 0 || x + dx >= W || y + dy >= H) continue;
+    if (region.has(a) && region.has(b) && cells[a].t === 'floor' && cells[b].t === 'floor') ok2.push(k);
+  }
+  if (ok2.length) { const k = r.pick(ok2); cells[k].hollow = true; world.hollow = { x: k % W, y: (k - k % W) / W }; }
 }
 /* ---------- two ways out (section 4.4.20) ----------
    Some worlds have a second, quick portal near the start as well as the far one. Both wake with the star shards; the
@@ -1401,4 +1425,4 @@ function linkLight(g, chain, r) {
 }
 function linkFill(r) { for (;;) { const g = []; for (let i = 0; i < LINK.cols * LINK.rows; i++) g.push(r.int(1, LINK.hues)); if (linkFind(g)) return g; } }
 
-if (typeof module !== 'undefined') module.exports = { TWO_WAYS_RATE, TWO_WAYS_FAR, quickWay, MOVER_RATE, MOVER_WILD, moverBare, moversFor, LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, POTION_RGB, POTION_WARM, POTION_ALL, potionColour, potionRight, potionWarmth, potionMarks, potionPick, MIRROR_W, MIRROR_H, mirrorBeam, mirrorBoard, POOL_SIZES, poolsPour, poolsLeast, poolsPuzzle, SONG_PADS, SONG_ROUNDS, stepTune, BOULDER_W, BOULDER_H, boulderPush, boulderReach, boulderDone, boulderSolve, boulderBoard, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };
+if (typeof module !== 'undefined') module.exports = { WEATHER_RATE, WEATHERS, weatherFor, TWO_WAYS_RATE, TWO_WAYS_FAR, quickWay, MOVER_RATE, MOVER_WILD, moverBare, moversFor, LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, POTION_RGB, POTION_WARM, POTION_ALL, potionColour, potionRight, potionWarmth, potionMarks, potionPick, MIRROR_W, MIRROR_H, mirrorBeam, mirrorBoard, POOL_SIZES, poolsPour, poolsLeast, poolsPuzzle, SONG_PADS, SONG_ROUNDS, stepTune, BOULDER_W, BOULDER_H, boulderPush, boulderReach, boulderDone, boulderSolve, boulderBoard, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };

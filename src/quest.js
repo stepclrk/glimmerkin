@@ -8,7 +8,7 @@ const ITEM_ICON = it => it.look ? 'errand:' + it.look + ':' + (it.el || 'bloom')
 function questWorld(portal, party) {
   const B = BIOMES.find(b => b.id === portal.biome) || BIOMES[0], can = new Set(); party.forEach(l => kindsOf(l).forEach(k => can.add(k)));
   const flier = l => kindsOf(l).includes('gale') || l.charm === 'feather';
-  return genWorld(portal.seed, party.map(l => ({ kind: l.kind, kind2: l.kind2, max: maxSparks(l) })), S.quests, portal.rare ? 'realm' : portal.size, B.id, { eggOk: eggRoom() > 0 || (!!portal.rare && !portal.region), rare: !!portal.rare, gifts: rollGifts(portal, B), can: [...can], fly: party.some(flier), held: S.tools, twin: S.quests >= 3 ? 0.15 : 0, noRule: !unlocked('rules'), noPair: !unlocked('together'), deep: worldDepth(), secret: unlocked('bonus') && !portal.region && (portal.secret || true), errand: journeyErrand(portal), vault: portal.locked ? 1 : S.quests >= VAULT_FROM && !portal.region, vaultTools: Object.keys(TOOLS).filter(k => (S.tools[k] || 0) - (portal.locked && portal.needs.includes(k) ? 1 : 0) > 0), locks: portal.locked ? portal.needs : undefined, puzzle: S.quests >= PUZZLE_FROM && !portal.region, puzzles: puzzlesFor(portal, party.some(flier)), relic: S.quests >= RELIC_FROM && !portal.region, relics: relicsFor(), trial: trialsOpen() && !portal.region, movers: movesOpen(), twoWays: twoWaysOpen() });
+  return genWorld(portal.seed, party.map(l => ({ kind: l.kind, kind2: l.kind2, max: maxSparks(l) })), S.quests, portal.rare ? 'realm' : portal.size, B.id, { eggOk: eggRoom() > 0 || (!!portal.rare && !portal.region), rare: !!portal.rare, gifts: rollGifts(portal, B), can: [...can], fly: party.some(flier), held: S.tools, twin: S.quests >= 3 ? 0.15 : 0, noRule: !unlocked('rules'), noPair: !unlocked('together'), deep: worldDepth(), secret: unlocked('bonus') && !portal.region && (portal.secret || true), errand: journeyErrand(portal), vault: portal.locked ? 1 : S.quests >= VAULT_FROM && !portal.region, vaultTools: Object.keys(TOOLS).filter(k => (S.tools[k] || 0) - (portal.locked && portal.needs.includes(k) ? 1 : 0) > 0), locks: portal.locked ? portal.needs : undefined, puzzle: S.quests >= PUZZLE_FROM && !portal.region, puzzles: puzzlesFor(portal, party.some(flier)), relic: S.quests >= RELIC_FROM && !portal.region, relics: relicsFor(), trial: trialsOpen() && !portal.region, movers: movesOpen(), twoWays: twoWaysOpen(), weather: weatherOpen() });
 }
 function startQuest(portal) {
   const p = S.pet, party = partyLittles();
@@ -28,7 +28,7 @@ function startQuest(portal) {
     errand: world.errand || null, carry: false, lost: null, locked: !!portal.locked, kept: Object.fromEntries((world.locks || []).map(t => [t, 1])),
     basket: basketSetOut(), seer: can.has('glow'), dbl: can.has('bloom'), dew2: can.has('tide'), clover: party.some(l => l.charm === 'clover'), fetchN: 0, petHop: 0, petMoodT: 0, stat: null, ts: 40, ox: 0, oy: 0, look: petLook(p), motes: [], bag: null
   };
-  ruleStart(Q); moversStart(Q); twoWaysStart(Q); Q.eye = world.cells.some(c => c.enemy && c.enemy.boss) ? bossEye(Q, null) : null;
+  ruleStart(Q); moversStart(Q); twoWaysStart(Q); weatherStart(Q); Q.eye = world.cells.some(c => c.enemy && c.enemy.boss) ? bossEye(Q, null) : null;
   for (let i = 0; i < (REDUCED ? 4 : 12); i++) Q.motes.push({ ax: Math.random() * TAU, ay: Math.random() * TAU, sx: rnd(0.1, 0.4), sy: rnd(0.1, 0.4) });
   scene = 'quest'; buildQuestBar(); updateQuestHud(); setSceneUI(); save();
   if (portal.region) { toast('The heart of ' + B.name + '. Something large is waiting near the way out.', 4200); sfx('roar'); }
@@ -61,7 +61,7 @@ const cellMid = (x, y) => [Q.ox + (x + 0.5) * Q.ts, Q.oy + (y + 0.5) * Q.ts];
 
 function drawQuest(dt) {
   const c = ctx, q = Q, w = q.world, ts = q.ts, B = q.B;
-  if (q.scroll) wildFrame(c, q, dt); else c.drawImage(q.stat, 0, 0, VW, VH); if (q.rule) ruleTick(q, dt); if (q.wand || q.rolls) moversTick(q, dt);
+  if (q.scroll) wildFrame(c, q, dt); else c.drawImage(q.stat, 0, 0, VW, VH); if (q.rule) ruleTick(q, dt); if (q.wand || q.rolls) moversTick(q, dt); if (q.wx) weatherTick(q, dt);
   const awake = q.loot.shards >= w.need, ents = [], badges = [];
   q.hintT = (q.hintT === undefined ? 3 : q.hintT) - dt; if (q.hintT <= 0 && !q.done) { q.hintT = 0.4; refreshHints(q); }   // which tools would help, every moment or so, once the start's toasts have passed
   for (let k = 0; k < w.cells.length; k++) {
@@ -75,6 +75,7 @@ function drawQuest(dt) {
     if (cell.rune) { const R = trialOf(q); drawRuneStone(c, X, Y, ts, T, R && R.found && R.found.includes(cell.rune)); }
     if (cell.rest) drawRestSpot(c, X, Y, ts, T, q.rested);
     if (cell.hole) drawHole(c, X, Y, ts, T);
+    if (cell.puddle) drawPuddle(c, X, Y, ts, T, B, w.seed + k); else if (cell.hollow && q.wx && q.wx.id === 'rain') drawHollow(c, X, Y, ts, T);
     if (cell.enemy && cell.enemy.walk) drawBeat(c, q, k, ts, T);
     if (cell.vault) { drawVault(c, X, Y, ts, T, cell.vault.open); if (!cell.vault.open) badges.push([X + ts * 0.84, Y + ts * 0.1, 'tool:' + cell.vault.tool]); }
     if (q.rule) drawRuleCell(c, q, cell, k, X, Y, ts);
@@ -120,6 +121,7 @@ function drawQuest(dt) {
   ents.sort((a, b) => a.y - b.y); for (const e of ents) e.draw();
   for (const [bx, by, id] of badges) drawBadge(c, bx, by, ts * 0.4, T, id);   // what a vault asks for, over everything that stands in front of it
   if (q.seen) { drawDark(c, q); if (q.seer) for (let k = 0; k < w.cells.length; k++) { const cell = w.cells[k]; if (cell.crit && ((cell.t === 'ob' && !cell.cleared) || cell.enemy)) { const x = k % w.W, y = (k - x) / w.W, a = 0.55 + 0.45 * Math.sin(T * 4 + k); c.fillStyle = 'rgba(255,233,160,' + a + ')'; starPath(c, q.ox + x * ts + ts * 0.84, q.oy + y * ts + ts * 0.16, ts * 0.13, ts * 0.05, 4, T); c.fill(); } } }
+  if (q.wx) drawQuestWeather(c, q, dt);
   if (q.scroll) wildMap(c, q);
   for (const m of q.motes) glow(c, VW * (0.5 + 0.55 * Math.sin(T * m.sx + m.ax)), topIn + (VH - topIn - botIn) * (0.5 + 0.5 * Math.sin(T * m.sy + m.ay)), 7, B.accent[0], B.accent[1], B.accent[2], 0.35);
 }

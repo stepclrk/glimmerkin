@@ -39,6 +39,7 @@ node test/littlegames.test.js  # little games: 1,500 of each played, every board
 node test/trials.test.js    # trials: 20,000 rune locks each with one answer, 4,000 worlds unchanged by their trial, every potion mix, mirror board, tide pools puzzle, tune and boulder board fair
 node test/movers.test.js    # things that move: 6,000 worlds the same with and without them, every gloom's beat, boulder track and lost little fair
 node test/twoways.test.js   # two ways out: 5,000 worlds the same with and without a quick portal, always near the start and the far one far
+node test/weather.test.js   # weather: 5,000 worlds the same with and without it, every rain world's hollow only a shortcut
 python3 test/smoke.py       # browser: full quests in every world type
 python3 test/features.py    # browser: tools, charms, toys, trader, journal, boss worlds
 python3 test/items.py       # browser: using what you carry: tools that would help glow, treasure vaults, locked worlds, two-step puzzles
@@ -71,6 +72,7 @@ python3 test/trials.py      # browser: trials: the arch after eight quests, carv
 python3 test/wild.py        # browser: wild worlds: offered from the journey's third region, nine by thirteen, the view following, the corner map, the rest spot, finishing one
 python3 test/movers.py      # browser: things that move: the unlock at ten, the wandering gloom's beat and manners, the rolling boulder waiting, a lost little brought home
 python3 test/twoways.py     # browser: two ways out: the unlock at twelve, the quick portal asleep and awake, the far way's doubled bright finish
+python3 test/weather.py     # browser: weather: the unlock at fourteen, named beside the rule, rain's new path, fog, a gust of wind
 ( cd server && npm ci && npm run lint && npm test )    # server: type-check and tests (DATABASE_URL: see README)
 sh setup.sh && docker compose up -d --build && python3 test/hosted.py  # browser: the running stack on port 7777
 ```
