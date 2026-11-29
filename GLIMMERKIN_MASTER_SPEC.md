@@ -92,6 +92,7 @@ source parts below into `dist/index.html`.
 | `src/quest.js` | Quests: walking, sending littles, tools, bosses, results |
 | `src/trials.js` | Trials: the arch's sheet, the rune lock's tries and marks, winning and sealing, drawing the arch and the carved stones |
 | `src/wild.js` | Wild worlds: the view that follows the Glimmerkin, the corner map, the edge chevrons and the rest spot |
+| `src/movers.js` | Things that move: the wandering gloom's steps, the rolling boulder, the lost little found, and drawing them |
 | `src/rules.js` | Each world type's own rule, at play: clocks, drawing, taps |
 | `src/bonus.js` | Bonus worlds: the secret door, going in and coming back, what every bonus world shares |
 | `src/starfall.js` | The bonus world Starfall |
@@ -1726,6 +1727,36 @@ following, the map, the rest spot and finishing a wild world in the browser.
 
 The mockup's "more of the world this way" chip is drawn as the edge chevrons instead.
 
+### 4.4.19 Things that move
+
+Added 29 November 2026, in `src/movers.js`, with the generator's part in `src/core.js` (`moversFor`). They open after the
+tenth finished quest (an unlock sheet, "Things that move"), in every world but a rare one and the plain fallback. Each is
+placed after the world is proven finishable, from numbers of its own (`seed ^ 0x3a7d2e`), so a world with them is the
+same world as without them, cell for cell, apart from the moving things themselves. A wild world has them more often
+(`MOVER_RATE`, `MOVER_WILD`).
+
+**A wandering gloom.** One of the world's own glooms off the way (never one the route needs, a boss or a giant) whose
+corridor runs straight for three to five quiet tiles walks that beat back and forth, a step about every second
+(`walk` on the gloom: `beat`, `i`, `dir`). It may pass over a loose find for a moment, never a kept one. It never steps
+onto the Glimmerkin or the tile it is stepping onto; it turns instead. It stands still while a sheet is open, a little is
+busy or the quest is over, so a gloom that was tapped is still there. Faint footprints show its beat. A walk that meets
+it stops and says so; it is chased off by a little as any gloom is.
+
+**A rolling boulder.** One quiet step of the way to the portal (two in a wild world), with plain walls either side, gets
+a hole in each wall (`hole`, and `rollers` on the world: `a`, `k`, `b`). A boulder rolls out of one hole, across the
+step and into the other, rests, and rolls back. It never rolls while the Glimmerkin stands on the step or is stepping
+onto it, so it can never trap anyone; a walk that reaches the step while it is rolling waits a moment for it to pass.
+
+**A lost little.** On a quiet tile the plan reaches, in a dead end where there is one, but never in a journey errand's
+world (which has its own lost little), a lost little waits (an item, `lost`, with its kind and look). Walking onto it
+(it cannot be fetched) makes it follow the Glimmerkin like an errand's lost little; through the portal it goes home and
+brings 10 stardust (`LOST_DUST`), said on the quest's last sheet.
+
+The first of each is explained once by a toast (`j.moveTold`); `j.lostHome` counts lost littles brought home. The
+mockup's "Walks 3 steps and back" label is drawn as footprints instead. What's new (news version 55) tells of it, and
+How it works has a line on it. `test/movers.test.js` checks 6,000 worlds with and without them; `test/movers.py` checks
+the unlock, the gloom's beat and its manners, the boulder waiting and letting walks pass, and a lost little brought home.
+
 ### 4.6 The save document
 
 The whole game state for one player is a single JSON object, `S` in `src/game.js`, of a few kilobytes. It
@@ -1738,7 +1769,7 @@ there, `built` the nest pieces built, `order` this journey's regions in order, `
 version shown), `today` (today's world: `day`, `done`), `j.days` (days today's world was finished), `advent` (December's gifts:
 `y`, `got`), `j.gifts` (gifts opened), `j.frost` (frostberries eaten), and on an egg `kinds`, `from` and `pair`
 (a friends' egg, with `pair` on the little it hatches and on its `away` entry) with `j.feggs` (friends' eggs laid), `j.rules` (visits made while a world's rule applied, by world type) and `j.bonus`
-(visits to each bonus world), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`, `seeds`).
+(visits to each bonus world), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`, `seeds`). For things that move (4.4.19) `j.moveTold` and `j.lostHome`.
 
 Loading and storing happens in one place: `loadLocal`, `saveLocal`, `save`, `initCloud` and `pushCloud`. That
 is the only part of the game the hosted version changes. The rule it applies stays the same: the newer of

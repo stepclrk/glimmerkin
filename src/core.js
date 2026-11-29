@@ -592,7 +592,49 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
       if (T && T.id) { const k = rt.pick(ok); world.trial = { x: k % W, y: (k - k % W) / W, id }; cells[k].trial = T; }
     }
   }
+  if (opts.movers && !opts.plain && !opts.rare) moversFor(world, region, pe, RNG((seed ^ 0x3a7d2e) >>> 0), !!E);
   return world;
+}
+/* ---------- things that move (section 4.4.19) ----------
+   Placed after the world is proven finishable, from numbers of their own, so a world with them is the same world as
+   without: a wandering gloom is one of the world's own glooms off the way that walks a short beat; a rolling boulder
+   crosses one step of the way to the portal, in and out of two holes in the walls either side, and never rolls onto
+   the Glimmerkin; a lost little waits on a quiet tile the plan reaches and follows once found. */
+const MOVER_RATE = { wander: 0.5, roll: 0.4, lost: 0.25 }, MOVER_WILD = { wander: 0.85, roll: 0.75, lost: 0.5 };
+function moverBare(world, k, items) {   // items: a tile with a loose find on it will do (a gloom can stand on it for a moment)
+  const c = world.cells[k], W = world.W, busy = [world.start, world.exit, world.plate, world.secret, ...(world.song || [])].some(p => p && p.y * W + p.x === k);
+  const loose = items && c && c.item && !c.item.keep && c.item.k !== 'lost' && c.item.k !== 'gift';
+  return !!c && c.t === 'floor' && !busy && Object.keys(c).every(f => f === 't' || (loose && f === 'item') || (!c[f] && f !== 'pad'));
+}
+function moversFor(world, region, pe, r, errand) {
+  const { W, H, cells } = world, rate = world.size === 'wild' ? MOVER_WILD : MOVER_RATE, out = {};
+  // a wandering gloom: a gloom off the way (not one the route needs) whose corridor runs straight for three or more bare tiles
+  if (r.chance(rate.wander)) {
+    const beats = [];
+    cells.forEach((c, k) => {
+      if (!c.enemy || c.crit || c.lock || c.enemy.boss || c.enemy.giant || !region.has(k) && !DIRS.some(([dx, dy]) => region.has(k + dx + dy * W))) return;
+      const x = k % W, y = (k - x) / W, [dx, dy] = x % 2 ? [1, 0] : [0, 1], line = [k];
+      for (const s of [-1, 1]) for (let n = 1; n <= 2; n++) { const a = x + dx * s * n, b = y + dy * s * n; if (a < 0 || b < 0 || a >= W || b >= H || !moverBare(world, b * W + a, true)) break; line[s < 0 ? 'unshift' : 'push'](b * W + a); }
+      if (line.length >= 3) beats.push({ k, line });
+    });
+    if (beats.length) { const B = r.pick(beats); cells[B.k].enemy.walk = { beat: B.line, i: B.line.indexOf(B.k), dir: r.chance(0.5) ? 1 : -1 }; out.wander = 1; }
+  }
+  // a rolling boulder: one bare step of the way to the portal, with plain walls either side to roll in and out of
+  if (r.chance(rate.roll)) {
+    const wall = (x, y) => x >= 0 && y >= 0 && x < W && y < H && (() => { const c = cells[y * W + x]; return c.t === 'wall' && !c.vault && !c.puzzle && !c.relic && !c.trial && !c.hole; })();
+    const beat = new Set(cells.flatMap(c => c.enemy && c.enemy.walk ? c.enemy.walk.beat : []));
+    const ok = pe.filter(e => { const k = e.y * W + e.x; if (!moverBare(world, k) || !region.has(k) || beat.has(k)) return false; const [dx, dy] = e.x % 2 ? [0, 1] : [1, 0]; return wall(e.x - dx, e.y - dy) && wall(e.x + dx, e.y + dy); });
+    const n = Math.min(ok.length, world.size === 'wild' ? 2 : 1), picks = r.shuffle(ok.slice()).slice(0, n);
+    if (picks.length) world.rollers = picks.map(e => { const [dx, dy] = e.x % 2 ? [0, 1] : [1, 0], a = (e.y - dy) * W + e.x - dx, b = (e.y + dy) * W + e.x + dx; cells[a].hole = cells[b].hole = true; return { a, k: e.y * W + e.x, b }; });
+  }
+  // a lost little: on a quiet tile the plan reaches, in a dead end where there is one; not in a journey errand's world
+  if (!errand && r.chance(rate.lost)) {
+    const ok = [...region.keys()].filter(k => moverBare(world, k) && (k % W) % 2 === 0 && ((k - k % W) / W) % 2 === 0 && !(world.rollers || []).some(o => o.k === k) && !cells.some(c => c.enemy && c.enemy.walk && c.enemy.walk.beat.includes(k)));
+    const dead = k => DIRS.filter(([dx, dy]) => { const x = k % W + dx, y = (k - k % W) / W + dy; return x >= 0 && y >= 0 && x < W && y < H && cells[y * W + x].t !== 'wall'; }).length <= 1;
+    const pool = ok.filter(dead).length ? ok.filter(dead) : ok;
+    if (pool.length) { const k = r.pick(pool); cells[k].item = { k: 'lost', el: r.pick(ELS), seed: r.int(1, 99999) }; world.lost = { x: k % W, y: (k - k % W) / W }; }
+  }
+  return out;
 }
 /* ---------- trials (section 4.4.17): small sealed rooms that can be failed, but never the quest ---------- */
 const TRIALS = { rune: { name: 'The rune lock', biome: 'stonesong' }, potion: { name: 'The potion pot', biome: 'emberfall' }, mirror: { name: 'Mirror light', biome: 'gloamglass' }, pools: { name: 'Tide pools', biome: 'tidehollow' }, song: { name: 'Stepping song', biome: 'cloudspire' }, boulder: { name: 'Boulder push', biome: 'mossroot' } };
@@ -1345,4 +1387,4 @@ function linkLight(g, chain, r) {
 }
 function linkFill(r) { for (;;) { const g = []; for (let i = 0; i < LINK.cols * LINK.rows; i++) g.push(r.int(1, LINK.hues)); if (linkFind(g)) return g; } }
 
-if (typeof module !== 'undefined') module.exports = { LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, POTION_RGB, POTION_WARM, POTION_ALL, potionColour, potionRight, potionWarmth, potionMarks, potionPick, MIRROR_W, MIRROR_H, mirrorBeam, mirrorBoard, POOL_SIZES, poolsPour, poolsLeast, poolsPuzzle, SONG_PADS, SONG_ROUNDS, stepTune, BOULDER_W, BOULDER_H, boulderPush, boulderReach, boulderDone, boulderSolve, boulderBoard, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };
+if (typeof module !== 'undefined') module.exports = { MOVER_RATE, MOVER_WILD, moverBare, moversFor, LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, POTION_RGB, POTION_WARM, POTION_ALL, potionColour, potionRight, potionWarmth, potionMarks, potionPick, MIRROR_W, MIRROR_H, mirrorBeam, mirrorBoard, POOL_SIZES, poolsPour, poolsLeast, poolsPuzzle, SONG_PADS, SONG_ROUNDS, stepTune, BOULDER_W, BOULDER_H, boulderPush, boulderReach, boulderDone, boulderSolve, boulderBoard, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };
