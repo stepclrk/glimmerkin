@@ -75,6 +75,7 @@ python3 test/twoways.py     # browser: two ways out: the unlock at twelve, the q
 python3 test/weather.py     # browser: weather: the unlock at fourteen, named beside the rule, rain's new path, fog, a gust of wind
 python3 test/pot.py         # browser: the cooking pot: the unlock at fifteen, cooking, mush, learning by cooking, eating treats, the next quest, recipes found
 python3 test/vbuilds.py     # browser: village builds: the Builds sheet, buying and refusing, the well, bakery, workshop and bandstand and their days
+python3 test/showers.py     # browser: rain showers: the first hour, one every three hours, watering beds, rain and dancing, the rainbow over a hidden place
 ( cd server && npm ci && npm run lint && npm test )    # server: type-check and tests (DATABASE_URL: see README)
 sh setup.sh && docker compose up -d --build && python3 test/hosted.py  # browser: the running stack on port 7777
 ```
