@@ -27,8 +27,32 @@ function openTrial(k, prev) {
   const q = Q, w = q.world, [x, y] = qXY(k), T = w.cells[k].trial, reach = nearIn(w, prev || flood(w, q.px, q.py, q), x, y) >= 0;
   if (T.done) { toast(TRIALS[T.id].name + ' is won. Its arch stands open.'); return; }
   if (T.sealed) { toast(TRIALS[T.id].name + ' is sealed in this world. The next world may have a trial of its own.', 3600); return; }
-  const left = TRIAL_TRIES - T.tries, found = (T.found || []).slice().sort();
-  let h = '<h2>' + esc(TRIALS[T.id].name) + '</h2><p>Set three runes, each a little\'s kind, in the right order. The carved stones around this world tell you how.</p>' + triesDots(T) + '<p class="dim" style="text-align:center;margin:0 0 6px">' + left + (left === 1 ? ' try left' : ' tries left') + '</p>';
+  (T.id === 'potion' ? openPotion : openRune)(k, prev, reach);
+}
+const trialLeft = T => { const n = TRIAL_TRIES - T.tries; return triesDots(T) + '<p class="dim" style="text-align:center;margin:0 0 6px">' + n + (n === 1 ? ' try left' : ' tries left') + '</p>'; };
+// a try made: counted, and the trial won, sealed or still open (in which case its sheet opens again)
+function trialTried(k, ok, winBody, sealBody, reopen) {
+  const q = Q, T = q.world.cells[k].trial, [x, y] = qXY(k), [mx, my] = cellMid(x, y);
+  if (!T.tries) S.j.trials.tried++;
+  T.tries++; q.acted = true;
+  if (ok) {
+    T.done = true; S.j.trials.won++; S.j.trials.kinds[T.id] = (S.j.trials.kinds[T.id] || 0) + 1; q.loot.dust += TRIAL_DUST;
+    for (let i = 0; i < 3; i++) burst(mx, my, 12, i * 120 + 40, { kind: 'star', v: 160, size: 6, life: 1 }); sfx('win'); updateQuestHud(); save();
+    openSheet('<h2>' + esc(TRIALS[T.id].name) + ' opens</h2>' + winBody() + '<div class="card"><canvas data-ic="trial:' + T.id + ':won" data-size="56"></canvas><div class="tx"><strong>A trial badge</strong><small>Worked out in ' + T.tries + (T.tries === 1 ? ' try' : ' tries') + '. Your badges are in the journal.</small></div></div><div class="loot"><span><canvas data-ic="shard" data-size="26"></canvas>' + TRIAL_DUST + ' stardust</span></div><div class="btns"><button class="btn main" data-do="x">Carry on</button></div>', { x: closeSheet });
+    return;
+  }
+  if (T.tries >= TRIAL_TRIES) {
+    T.sealed = true; sfx('no'); updateQuestHud(); save();
+    openSheet('<h2>' + esc(TRIALS[T.id].name) + ' is sealed</h2>' + sealBody() + '<p>Nothing is lost. Your quest carries on, and the next world may have a trial of its own.</p><p class="dim">Trials tried: ' + S.j.trials.tried + ' · badges won: ' + S.j.trials.won + '</p><div class="btns"><button class="btn main" data-do="x">Carry on</button></div>', { x: closeSheet });
+    return;
+  }
+  sfx('no'); save(); reopen();
+}
+
+/* The rune lock (Stonesong) */
+function openRune(k, prev, reach) {
+  const q = Q, T = q.world.cells[k].trial, found = (T.found || []).slice().sort();
+  let h = '<h2>' + esc(TRIALS[T.id].name) + '</h2><p>Set three runes, each a little\'s kind, in the right order. The carved stones around this world tell you how.</p>' + trialLeft(T);
   T.past.forEach((p, i) => { h += '<div class="rrow"><span class="n">Try ' + (i + 1) + '</span>' + p.try.map((r, j) => runeSlot(r, p.marks[j])).join('') + '</div>'; });
   if (T.past.length) h += '<div class="rlegend"><span><i class="rmk ok"></i>Right place</span><span><i class="rmk near"></i>In the lock, wrong place</span><span><i class="rmk no"></i>Not in it</span></div>';
   h += '<div class="rrow"><span class="n">Try ' + (T.tries + 1) + '</span>' + [0, 1, 2].map(i => runeSlot(T.sel[i], '', T.sel[i] ? ' data-do="un" data-i="' + i + '" role="button" aria-label="Take out ' + runeName(T.sel[i]) + '"' : '')).join('') + '</div>';
@@ -43,22 +67,51 @@ function openTrial(k, prev) {
   });
 }
 function tryRune(k) {
-  const q = Q, w = q.world, T = w.cells[k].trial; if (!T || T.done || T.sealed || T.sel.length !== 3) return;
-  const marks = runeMarks(T.ans, T.sel), [x, y] = qXY(k), [mx, my] = cellMid(x, y);
-  if (!T.tries) S.j.trials.tried++;
-  T.tries++; T.past.push({ try: T.sel.slice(), marks }); T.sel = []; q.acted = true;
-  if (marks.every(m => m === 'ok')) {
-    T.done = true; S.j.trials.won++; S.j.trials.kinds[T.id] = (S.j.trials.kinds[T.id] || 0) + 1; q.loot.dust += TRIAL_DUST;
-    for (let i = 0; i < 3; i++) burst(mx, my, 12, i * 120 + 40, { kind: 'star', v: 160, size: 6, life: 1 }); sfx('win'); updateQuestHud(); save();
-    openSheet('<h2>' + esc(TRIALS[T.id].name) + ' opens</h2><div class="rrow" style="justify-content:center">' + T.past[T.past.length - 1].try.map(r => runeSlot(r, 'ok')).join('') + '</div><div class="card"><canvas data-ic="trial:' + T.id + ':won" data-size="56"></canvas><div class="tx"><strong>A trial badge</strong><small>Worked out in ' + T.tries + (T.tries === 1 ? ' try' : ' tries') + '. Your badges are in the journal.</small></div></div><div class="loot"><span><canvas data-ic="shard" data-size="26"></canvas>' + TRIAL_DUST + ' stardust</span></div><div class="btns"><button class="btn main" data-do="x">Carry on</button></div>', { x: closeSheet });
-    return;
+  const T = Q.world.cells[k].trial; if (!T || T.done || T.sealed || T.sel.length !== 3) return;
+  const marks = runeMarks(T.ans, T.sel), tried = T.sel.slice(); T.past.push({ try: tried, marks }); T.sel = [];
+  trialTried(k, marks.every(m => m === 'ok'),
+    () => '<div class="rrow" style="justify-content:center">' + tried.map(r => runeSlot(r, 'ok')).join('') + '</div>',
+    () => '<p>Three tries, and the runes did not fall into place. The right order was:</p><div class="rrow" style="justify-content:center">' + T.ans.map(r => runeSlot(r, 'ok')).join('') + '</div>',
+    () => openTrial(k));
+}
+
+/* The potion pot (Emberfall). The mix is chosen from the pantry when the pot is first opened, from numbers of its own,
+   with one of its berries named by the smell. Berries are used up only by the right mix. */
+const potionRgb = mix => 'rgb(' + potionColour(mix).join(',') + ')';
+const berrySlot = (el, attrs, n) => '<span class="rslot' + (el ? ' f' : '') + '"' + (attrs || '') + '>' + (el ? '<canvas data-ic="berry:' + el + '" data-size="38"></canvas>' : '') + (n !== undefined ? '<em class="rn">×' + n + '</em>' : '') + '</span>';
+function potionSaid(m) { return (m.right === 1 ? '1 of 3 berries is right. ' : m.right + ' of 3 berries are right. ') + (m.warm > 0 ? 'Too warm: it needs something cooler.' : m.warm < 0 ? 'Too cool: it needs something warmer.' : 'The warmth is right.'); }
+const POTION_ORDER = 'Warm to cool: ' + BERRY.ember + ', ' + BERRY.glow + ', ' + BERRY.bloom + ', then ' + BERRY.gale + ' and ' + BERRY.stone + ', then ' + BERRY.tide + '.';
+function openPotion(k, prev, reach) {
+  const q = Q, w = q.world, T = w.cells[k].trial;
+  if (!T.ans) {
+    const r = RNG((w.seed ^ 0x9071e) >>> 0), ans = potionPick(r, S.pantry);
+    if (!ans) { const n = ELS.reduce((t, el) => t + (S.pantry[el] || 0), 0); openSheet('<h2>' + esc(TRIALS[T.id].name) + '</h2><p>The pot takes three berries from your pantry, and you have ' + (n ? 'only ' + n : 'none') + '. Gather berries on your quests and try a pot in another world.</p><div class="btns"><button class="btn main" data-do="x">Leave it</button></div>', { x: closeSheet }); return; }
+    T.ans = ans; T.hint = r.pick(ans);
   }
-  if (T.tries >= TRIAL_TRIES) {
-    T.sealed = true; sfx('no'); updateQuestHud(); save();
-    openSheet('<h2>' + esc(TRIALS[T.id].name) + ' is sealed</h2><p>Three tries, and the runes did not fall into place. The right order was:</p><div class="rrow" style="justify-content:center">' + T.ans.map(r => runeSlot(r, 'ok')).join('') + '</div><p>Nothing is lost. Your quest carries on, and the next world may have a trial of its own.</p><p class="dim">Trials tried: ' + S.j.trials.tried + ' · badges won: ' + S.j.trials.won + '</p><div class="btns"><button class="btn main" data-do="x">Carry on</button></div>', { x: closeSheet });
-    return;
-  }
-  sfx('no'); save(); openTrial(k);
+  const used = el => T.sel.filter(b => b === el).length, left = el => (S.pantry[el] || 0) - used(el);
+  let h = '<h2>' + esc(TRIALS[T.id].name) + '</h2><p>Three berries from your pantry blend like paints. Match the colour in the steam. It smells of ' + esc(BERRY[T.hint]) + '.</p>';
+  h += '<div class="psteam"><span class="pc" style="background:' + potionRgb(T.ans) + '"></span><span>The steam</span></div>' + trialLeft(T);
+  T.past.forEach((p, i) => { h += '<div class="rrow prow"><span class="n">Try ' + (i + 1) + '</span>' + p.try.map(el => berrySlot(el)).join('') + '<span class="pc s" style="background:' + potionRgb(p.try) + '"></span><small>' + potionSaid(p.marks) + '</small></div>'; });
+  h += '<div class="rrow"><span class="n">Try ' + (T.tries + 1) + '</span>' + [0, 1, 2].map(i => berrySlot(T.sel[i], T.sel[i] ? ' data-do="un" data-i="' + i + '" role="button" aria-label="Take out ' + BERRY[T.sel[i]] + '"' : '')).join('') + (T.sel.length ? '<span class="pc s" style="background:' + potionRgb(T.sel) + '"></span>' : '') + '</div>';
+  h += '<div class="rpick">' + ELS.map(el => '<button class="rslot f" data-do="pick" data-k="' + el + '"' + (left(el) <= 0 || T.sel.length >= 3 ? ' disabled' : '') + ' aria-label="' + BERRY[el] + ', ' + left(el) + ' left"><canvas data-ic="berry:' + el + '" data-size="38"></canvas><em class="rn">×' + Math.max(0, left(el)) + '</em></button>').join('') + '</div>';
+  h += '<p class="dim">' + POTION_ORDER + '</p><p class="dim">' + (reach ? 'The berries are used up only when the mix is right. If the pot seals, nothing is lost.' : 'No way to the arch yet. Clear a way first.') + '</p><div class="btns"><button class="btn" data-do="x">Leave it</button><button class="btn main" data-do="go"' + (T.sel.length === 3 && reach ? '' : ' disabled') + '>Stir it in</button></div>';
+  openSheet(h, {
+    x: closeSheet,
+    pick: d => { if (T.sel.length < 3 && left(d.k) > 0) { T.sel.push(d.k); sfx('pick'); } openTrial(k, prev); },
+    un: d => { T.sel.splice(+d.i, 1); openTrial(k, prev); },
+    go: () => { if (Q === q) tryPotion(k); }
+  });
+}
+function tryPotion(k) {
+  const T = Q.world.cells[k].trial; if (!T || T.done || T.sealed || T.sel.length !== 3 || !T.ans) return;
+  const tried = T.sel.slice().sort((a, b) => ELS.indexOf(a) - ELS.indexOf(b)); T.sel = [];
+  if (tried.some(el => (S.pantry[el] || 0) < tried.filter(b => b === el).length)) { toast('Those berries are no longer in the pantry. Pick again.'); openTrial(k); return; }
+  const marks = potionMarks(T.ans, tried), ok = marks.right === 3; T.past.push({ try: tried, marks });
+  if (ok) tried.forEach(el => { S.pantry[el]--; });
+  trialTried(k, ok,
+    () => '<div class="psteam"><span class="pc" style="background:' + potionRgb(T.ans) + '"></span><span>' + tried.map(el => esc(BERRY[el])).join(', ') + '</span></div><p class="dim">The three berries went into the pot.</p>',
+    () => '<p>Three tries, and the colour would not come right. The mix was ' + T.ans.map(el => esc(BERRY[el])).join(', ') + '.</p><div class="psteam"><span class="pc" style="background:' + potionRgb(T.ans) + '"></span><span>The steam</span></div><p>Your berries are all still in the pantry.</p>',
+    () => openTrial(k));
 }
 /* Drawing: the arch in its wall, and the carved stones on the floor. */
 function drawTrialArch(c, X, Y, s, t, T, icon) {
@@ -71,7 +124,11 @@ function drawTrialArch(c, X, Y, s, t, T, icon) {
   const g = c.createLinearGradient(0, Y + s * 0.3, 0, by); g.addColorStop(0, won ? '#ffe7a0' : '#1d1638'); g.addColorStop(1, won ? '#f2b84b' : '#2c2350'); c.fillStyle = g;
   c.beginPath(); c.moveTo(cx - s * 0.25, by); c.lineTo(cx - s * 0.25, Y + s * 0.52); c.arc(cx, Y + s * 0.52, s * 0.25, Math.PI, 0); c.lineTo(cx + s * 0.25, by); c.closePath(); c.fill();
   if (shut) { c.strokeStyle = '#8b6fb0'; c.lineWidth = Math.max(1.5, s * 0.05); c.beginPath(); c.moveTo(cx - s * 0.18, Y + s * 0.48); c.lineTo(cx + s * 0.18, by - s * 0.06); c.moveTo(cx + s * 0.18, Y + s * 0.48); c.lineTo(cx - s * 0.18, by - s * 0.06); c.stroke(); }
-  else { c.fillStyle = won ? '#fff' : '#c7a8ff'; starPath(c, cx, Y + s * 0.68, s * 0.09, s * 0.04, 4, 0); c.fill(); }
+  else if (T && T.id === 'potion') {   // a little pot in the doorway, steaming
+    c.fillStyle = won ? '#3a2a1a' : '#15101f'; c.beginPath(); c.ellipse(cx, Y + s * 0.78, s * 0.13, s * 0.1, 0, 0, TAU); c.fill();
+    c.fillStyle = won ? '#fff6d0' : '#ff9a6b'; c.beginPath(); c.ellipse(cx, Y + s * 0.72, s * 0.11, s * 0.035, 0, 0, TAU); c.fill();
+    c.strokeStyle = won ? '#fff' : '#c7a8ff'; c.lineWidth = Math.max(1, s * 0.025); c.beginPath(); c.moveTo(cx - s * 0.03, Y + s * 0.66); c.quadraticCurveTo(cx - s * 0.07, Y + s * 0.6, cx - s * 0.02, Y + s * 0.54); c.moveTo(cx + s * 0.04, Y + s * 0.66); c.quadraticCurveTo(cx, Y + s * 0.6, cx + s * 0.05, Y + s * 0.54); c.stroke();
+  } else { c.fillStyle = won ? '#fff' : '#c7a8ff'; starPath(c, cx, Y + s * 0.68, s * 0.09, s * 0.04, 4, 0); c.fill(); }
   c.restore();
 }
 function drawRuneStone(c, X, Y, s, t, read) {
