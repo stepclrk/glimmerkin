@@ -78,6 +78,7 @@ python3 test/vbuilds.py     # browser: village builds: the Builds sheet, buying 
 python3 test/showers.py     # browser: rain showers: the first hour, one every three hours, watering beds, rain and dancing, the rainbow over a hidden place
 python3 test/fair.py        # browser: the Saturday fair: weekdays and weekends, the tent, the best-dressed Glimmerkin, the little-games contest, rosettes
 python3 test/show.py        # browser: the flower show: every third fair, the themes, choosing three blooms, the score, entering
+python3 test/nestsky.py     # browser: weather at the nest: the odds by season, rain and leaves, snow-littles, wind, the rainbow
 ( cd server && npm ci && npm run lint && npm test )    # server: type-check and tests (DATABASE_URL: see README)
 sh setup.sh && docker compose up -d --build && python3 test/hosted.py  # browser: the running stack on port 7777
 ```
