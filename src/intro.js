@@ -31,6 +31,7 @@ function openUnlocks(due, then) {
 /* What's new: for players who were here before a change, shown once. Each entry has the news version it came in,
    and is left out while the thing it tells of is still locked: the unlock sheet tells of it later. */
 const NEWS = [
+  { v: 59, need: 'village', icon: 'vbuild:well', title: 'Village builds', text: 'Glimmer village has a Builds button. Buy the well, the bakery, the workshop and the bandstand with stardust. The well gives a drink for Rest each day, the bandstand a tune for Joy, the workshop a tool each week, and the bakery sells the cooking pot\'s treats.' },
   { v: 58, need: 'pot', icon: 'treat:jelly', title: 'The cooking pot', text: 'Open Feed and press Cooking pot to cook three berries into a treat. Six recipes, one from each world type: some fill Joy, Belly or Rest at once, and some help on the next quest. A wrong mix makes mush, which is eaten all the same.' },
   { v: 57, need: 'weather', icon: 'ob:fog', title: 'Weather', text: 'Worlds can now have weather for the visit, shown beside the world\'s rule. Rain fills a dry hollow into a new path, fog hides all but a few steps around you, and wind now and then pushes your Glimmerkin a step. None of it is ever needed to finish.' },
   { v: 56, need: 'twoways', icon: 'biome:cloudspire', title: 'Two ways out', text: 'Some worlds now have a quick portal near the start as well as the far one. Both wake with the star shards. Go the far way and the bright finish pays double.' },

@@ -74,6 +74,7 @@ python3 test/movers.py      # browser: things that move: the unlock at ten, the 
 python3 test/twoways.py     # browser: two ways out: the unlock at twelve, the quick portal asleep and awake, the far way's doubled bright finish
 python3 test/weather.py     # browser: weather: the unlock at fourteen, named beside the rule, rain's new path, fog, a gust of wind
 python3 test/pot.py         # browser: the cooking pot: the unlock at fifteen, cooking, mush, learning by cooking, eating treats, the next quest, recipes found
+python3 test/vbuilds.py     # browser: village builds: the Builds sheet, buying and refusing, the well, bakery, workshop and bandstand and their days
 ( cd server && npm ci && npm run lint && npm test )    # server: type-check and tests (DATABASE_URL: see README)
 sh setup.sh && docker compose up -d --build && python3 test/hosted.py  # browser: the running stack on port 7777
 ```

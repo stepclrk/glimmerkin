@@ -143,6 +143,7 @@ function drawVillage(dt) {
     const es = s * 0.5; VL.spots.push({ kind: 'elder', i, x: at.x, y: at.y - es * 0.5, r: es * 0.6 });
     ents.push({ y: at.y, draw: () => { drawCreature(c, petLook(e), at.x, at.y, es, T, { mood: 'happy', glow: 0.3 }); villageLabel(c, at.x, at.y + 14, e.name + (role ? ' · ' + ROLES[role].name.toLowerCase() : '')); } });
   });
+  villageBuildEnts(c, ents, s);
   if (lamps) { const a = villageSpot(0), b = villageSpot(Math.min(1, els.length - 1)); if (els.length > 1) { c.strokeStyle = 'rgba(60,40,30,.7)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(a.x, a.y - s * 0.5); c.quadraticCurveTo((a.x + b.x) / 2, a.y - s * 0.1, b.x, b.y - s * 0.5); c.stroke(); for (let j = 1; j < 8; j++) { const u = j / 8, x = (1 - u) * (1 - u) * a.x + 2 * u * (1 - u) * (a.x + b.x) / 2 + u * u * b.x, y = (1 - u) * (1 - u) * (a.y - s * 0.5) + 2 * u * (1 - u) * (a.y - s * 0.1) + u * u * (b.y - s * 0.5); glow(c, x, y + 5, 12, 45, 100, 65, 0.6); c.fillStyle = hsl([45, 330, 190][j % 3], 90, 72); c.beginPath(); c.arc(x, y + 5, 3.5, 0, TAU); c.fill(); } } }
   ents.push({ y: fire.y, draw: () => {
     for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; c.fillStyle = '#8c8aa0'; c.beginPath(); c.ellipse(fire.x + Math.cos(a) * 22, fire.y + Math.sin(a) * 9, 6, 4, 0, 0, TAU); c.fill(); }
@@ -158,11 +159,11 @@ function villageTap(pt) {
   if (!VL) return; let best = null, bd = 1e9;
   for (const s of VL.spots) { const d = Math.hypot(pt.x - s.x, pt.y - s.y); if (d < s.r + 10 && d < bd) { bd = d; best = s; } }
   if (!best) return; sfx('chirp');
-  if (best.kind === 'elder') openElder(best.i); else if (best.kind === 'fire') openFire(); else if (best.kind === 'stall') openStall(); else if (best.kind === 'board') openBoard();
+  if (best.kind === 'elder') openElder(best.i); else if (best.kind === 'fire') openFire(); else if (best.kind === 'stall') openStall(); else if (best.kind === 'board') openBoard(); else if (best.kind === 'build') useBuild(best.id);
 }
 ui.barVillage.addEventListener('click', e => {
   const b = e.target.closest('[data-v]'); if (!b || !VL) return; unlockAudio();
-  if (b.dataset.v === 'leave') leaveVillage(); else if (b.dataset.v === 'fire') openFire(); else if (b.dataset.v === 'elders') openElders();
+  if (b.dataset.v === 'leave') leaveVillage(); else if (b.dataset.v === 'fire') openFire(); else if (b.dataset.v === 'elders') openElders(); else if (b.dataset.v === 'builds') openVillageBuilds();
 });
 function openElders() {
   openSheet('<h2>The elders</h2><p class="dim">Each can take one role in the village. Tap one to choose.</p><div class="list">' + S.elders.map((e, i) => '<button class="card" data-do="elder" data-i="' + i + '"><canvas data-ic="elder:' + i + '" data-size="52"></canvas><span class="tx"><strong>' + esc(e.name) + '</strong><small>' + esc(genName(i + 1)) + (roleOf(i) ? ' · ' + ROLES[roleOf(i)].name : ' · no role yet') + '</small></span></button>').join('') + '</div><div class="btns"><button class="btn main" data-do="ok">Close</button></div>', { ok: closeSheet, elder: d => openElder(+d.i) });
