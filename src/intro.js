@@ -31,6 +31,7 @@ function openUnlocks(due, then) {
 /* What's new: for players who were here before a change, shown once. Each entry has the news version it came in,
    and is left out while the thing it tells of is still locked: the unlock sheet tells of it later. */
 const NEWS = [
+  { v: 64, icon: 'paw', title: 'Put things where you like', text: 'Press and hold a keepsake, a lantern or a wind chime in the nest and move it: a keepsake along the back of the nest, a lantern round the edge of the isle, a chime along the front. Let go and it stays there.' },
   { v: 63, icon: 'ob:fog', title: 'Weather at the nest', text: 'The nest has weather now, a couple of hours at a time: rain, snow in winter, wind, and a rainbow after rain. The littles shelter under leaves, splash in puddles, hold on in the wind and build snow-littles.' },
   { v: 62, need: 'village', icon: 'flower:bloom', title: 'The flower show', text: 'Every third weekend the Saturday fair holds a flower show. Choose three blooms from the garden for the theme, like something warm or a cross of two kinds. They stay where they grow, and every entry gets a rosette.' },
   { v: 61, need: 'village', icon: 'rosette:1', title: 'The Saturday fair', text: 'On Saturdays and Sundays there is a fair in Glimmer village, with one contest each weekend: the best-dressed Glimmerkin, then a little-games contest. Tap the tent to enter. Every entry gets a rosette and stardust.' },
