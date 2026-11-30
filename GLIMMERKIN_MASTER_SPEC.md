@@ -95,6 +95,7 @@ source parts below into `dist/index.html`.
 | `src/movers.js` | Things that move: the wandering gloom's steps, the rolling boulder, the lost little found, and drawing them |
 | `src/pot.js` | The cooking pot: recipes, cooking, mush, eating treats and their good on the next quest |
 | `src/showers.js` | Rain showers in the garden: when they fall, watering every bed waiting, the rainbow over a hidden place |
+| `src/nestsky.js` | Weather at the nest: the weather of each two hours, rain and leaves, snow-littles, wind, the rainbow |
 | `src/fair.js` | The Saturday fair: the tent, the contest of the weekend, the villagers' entries, rosettes, and the flower show |
 | `src/vbuilds.js` | Village builds: the well, the bakery, the workshop and the bandstand, bought and used |
 | `src/twoways.js` | Two ways out: the quick portal, asleep or awake, and the far way's doubled bright finish |
@@ -544,6 +545,33 @@ found after a quest and an older save.
 
 The mockup's half recipes (part found in one world type, the rest in another) are whole recipes found in one world
 type instead, and treats are eaten by the Glimmerkin rather than given to a little.
+
+### 4.3.5 Weather at the nest
+
+Added 29 November 2026, in `src/nestsky.js`. Over the season's falling flakes, petals, seeds and leaves (4.4.5), the
+nest has weather of its own, two hours at a time (`NEST_SKY_HOURS`), rolled from the local day and the hour alone, so
+the same for every player that day. Each season has its odds (`NEST_SKY_ODDS`), and what is left over is clear:
+
+| Season | Weather |
+| --- | --- |
+| Winter | Snow 40%, wind 20% |
+| Spring | Rain 35%, wind 15% |
+| Summer | Rain 15%, wind 15% |
+| Autumn | Rain 30%, wind 30% |
+
+A clear spell in the daytime (7 to 19) straight after rain is a rainbow instead. The littles answer it:
+
+- **Rain.** Rain streaks over a slightly darker nest, puddles ripple on the isle, each little holds a leaf over its
+  head, and now and then one splashes, by the clock.
+- **Snow.** Heavier snow falls, and a little on the isle builds a snow-little beside it, wearing a scarf of the little's
+  colour, with the label "A snow-little" for a few seconds.
+- **Wind.** Gusts streak across the sky with leaves tumbling past, and the littles hold on with a hop now and then.
+- **Rainbow.** A rainbow arcs behind the isle, fainter at night.
+
+The weather draws on no chance of its own (no `Math.random`), so the nest's other chances go on as before. It
+changes nothing in care, quests or the balance of the game, and nothing is saved. What's new (news version 63) tells of
+it, and How it works has a line on it. `test/nestsky.py` checks the odds by season, each weather and the littles'
+answers, and that care is unchanged.
 
 ### 4.4 Quests and worlds
 
