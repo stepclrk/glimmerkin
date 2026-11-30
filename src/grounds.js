@@ -51,17 +51,17 @@ const aOrAn = w => (/^[AEIOU]/.test(w) ? 'an ' : 'a ') + w;
    by a little of the kind it needs, if the player has one. Two blooms side by side make a seed between them, at most
    one a look. Gives back who helped, what came into bloom and the seeds made. */
 function growBeds(now) {
-  const g = ensureGarden(), helped = [], bloomed = [], crossed = [];
+  const g = ensureGarden(), helped = [], bloomed = [], crossed = [], rained = [];
   for (const b of allBeds()) {
     for (let i = 0; i < 8 && b.st < 3; i++) {
       if (b.t) { const due = bedDue(b); if (now < due) break; b.st++; b.w = due; b.t = 0; if (b.st >= 3) { g.grown[b.el] = (g.grown[b.el] || 0) + 1; if (b.gl) g.glim[b.el] = true; S.j.flowers = (S.j.flowers || 0) + 1; bloomed.push(b); } }
-      else { const l = gardenHelper(needOf(b)); if (!l || now < b.w + GROUNDS.HELP) break; b.t = b.w + GROUNDS.HELP; if (!helped.some(h => h.l === l && h.el === b.el)) helped.push({ l, el: b.el }); }
+      else { const l = gardenHelper(needOf(b)), hT = l ? b.w + GROUNDS.HELP : Infinity, rT = nextShower(b.w), at = Math.min(hT, rT); if (now < at) break; b.t = at; if (rT <= hT) { if (!rained.includes(b)) rained.push(b); } else if (!helped.some(h => h.l === l && h.el === b.el)) helped.push({ l, el: b.el }); }   // a shower (4.4.23) waters it as a little would
     }
   }
   const kept = new Map(quarterStores().map(o => [o.Z, {}]));
   for (const x of crossing()) { if (now >= x.at) { g.seeds[x.id] = (g.seeds[x.id] || 0) + 1; kept.get(x.Z)[x.k] = now; S.j.crossed = (S.j.crossed || 0) + 1; crossed.push({ id: x.id, a: x.Z.beds[x.i].el, b: x.Z.beds[x.j].el }); } else if (x.Z.pairs[x.k]) kept.get(x.Z)[x.k] = x.Z.pairs[x.k]; }
   for (const [Z, k] of kept) Z.pairs = k;
-  return { helped, bloomed, crossed };
+  return { helped, bloomed, crossed, rained };
 }
 function gardenCard() {
   const n = inBloom(), w = toTend(), g = ensureGarden(), planted = allBeds().length;
@@ -89,7 +89,7 @@ function enterGarden() {
   const was = growBeds(Date.now()); walkQuarter(0, false); scene = 'garden'; setSceneUI(); gardenHud(); sfx('gate'); save();
   const names = was.helped.map(h => h.l.name).filter((n, i, a) => a.indexOf(n) === i), gl = gardenerRound();   // the village's gardener (4.4.12)
   if (gl) { save(); setTimeout(() => toast(gl, 3600), 4800); }
-  toast(first ? 'A gift of six seeds, one of each kind. Tap a patch of soil to plant one.' : was.crossed.length ? crossLine(was.crossed) : was.bloomed.length ? (was.bloomed.length === 1 ? 'The ' + FLOWERS[was.bloomed[0].el].name + ' has' : was.bloomed.length + ' flowers have') + ' come into bloom while you were away.' : names.length ? names.join(' and ') + ' tended the garden while you were away.' : 'Tap to walk.', 4600);
+  toast(first ? 'A gift of six seeds, one of each kind. Tap a patch of soil to plant one.' : was.crossed.length ? crossLine(was.crossed) : was.bloomed.length ? (was.bloomed.length === 1 ? 'The ' + FLOWERS[was.bloomed[0].el].name + ' has' : was.bloomed.length + ' flowers have') + ' come into bloom while you were away.' : was.rained.length ? 'A rain shower watered ' + (was.rained.length === 1 ? 'a flower' : was.rained.length + ' flowers') + ' while you were away.' : names.length ? names.join(' and ') + ' tended the garden while you were away.' : 'Tap to walk.', 4600);
 }
 /* What to say of the seeds two blooms have made between them. */
 function crossLine(list) {
@@ -210,7 +210,7 @@ function takeThing(i) {
 }
 function openGardenMap() {
   if (!GA) return; const g = ensureGarden(), M = GA.M, n = hidesFound();
-  openSheet('<h2>Garden map</h2><p class="dim">' + (GA.q ? 'The ' + quarterBiome(GA.q).name + ' quarter. ' : S.reg && Math.max(S.reg.i, S.reg.most || 0) > 1 ? 'The first quarter. ' : '') + 'Hidden places: ' + n + ' of ' + M.hides.length + ' found. ' + (n < M.hides.length ? 'Cloud lies over those not found yet. Look for something odd in the hedge near one.' : 'Every one is found.') + '</p><canvas data-ic="gmap" data-size="' + M.H * 10 + '" data-w="' + M.W * 10 + '" style="display:block;margin:10px auto;max-width:100%"></canvas>'
+  openSheet('<h2>Garden map</h2><p class="dim">' + (GA.q ? 'The ' + quarterBiome(GA.q).name + ' quarter. ' : S.reg && Math.max(S.reg.i, S.reg.most || 0) > 1 ? 'The first quarter. ' : '') + 'Hidden places: ' + n + ' of ' + M.hides.length + ' found. ' + (n < M.hides.length ? 'Cloud lies over those not found yet. Look for something odd in the hedge near one.' + (showerNow() && showerNow().st === 'bow' && rainbowHide(showerNow().n) >= 0 ? ' The star shows where the rainbow ends.' : '') : 'Every one is found.') + '</p><canvas data-ic="gmap" data-size="' + M.H * 10 + '" data-w="' + M.W * 10 + '" style="display:block;margin:10px auto;max-width:100%"></canvas>'
     + (n ? '<ul class="plain">' + M.hides.map((h, i) => here().open[i] ? '<li><b>' + hideName(h) + '.</b> ' + hideHolds(h) + '</li>' : '').join('') + '</ul>' : '') + '<div class="btns"><button class="btn main" data-do="ok">Close</button></div>', { ok: closeSheet });
 }
 /* The garden from above, a few pixels a tile, with cloud over what has not been found. */
@@ -224,6 +224,7 @@ function drawGardenMap(c, w, h) {
     c.fillStyle = 'rgba(236,232,255,.92)'; for (const [dx, dy, r] of [[-0.9, 0.2, 1], [0, -0.3, 1.25], [0.9, 0.2, 1], [0, 0.5, 1.1]]) { c.beginPath(); c.arc(((h.x0 + h.x1) / 2 + 0.5 + dx) * s, ((h.y0 + h.y1) / 2 + 0.5 + dy) * s, r * s, 0, TAU); c.fill(); }
     c.fillStyle = '#4b3f86'; c.font = '800 ' + Math.round(s * 1.5) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', ((h.x0 + h.x1) / 2 + 0.5) * s, ((h.y0 + h.y1) / 2 + 0.6) * s);
   });
+  rainbowOnMap(c, s);
   c.fillStyle = '#fff'; c.strokeStyle = '#241b4c'; c.lineWidth = 1.5; c.beginPath(); c.arc((A.at.x + 0.5) * s, (A.at.y + 0.5) * s, s * 0.45, 0, TAU); c.fill(); c.stroke();
 }
 
@@ -534,7 +535,7 @@ function gdFarGate(c, x, y, s, t, B, open) {
 }
 function drawGarden(dt) {
   const A = GA, M = A.M, c = ctx, g = ensureGarden(), now = Date.now();
-  A.acc += dt; if (A.acc >= 1) { A.acc = 0; const was = growBeds(now); if (was.crossed.length) { sfx('grow'); toast(crossLine(was.crossed), 5200); save(); } else if (was.bloomed.length) { sfx('grow'); toast('The ' + FLOWERS[was.bloomed[0].el].name + ' is in bloom!', 3600); save(); } if (was.bloomed.length || was.helped.length || was.crossed.length) gardenHud(); }
+  A.acc += dt; if (A.acc >= 1) { A.acc = 0; const was = growBeds(now); if (was.crossed.length) { sfx('grow'); toast(crossLine(was.crossed), 5200); save(); } else if (was.bloomed.length) { sfx('grow'); toast('The ' + FLOWERS[was.bloomed[0].el].name + ' is in bloom!', 3600); save(); } else if (was.rained.length) save(); if (was.bloomed.length || was.helped.length || was.crossed.length || was.rained.length) gardenHud(); }
   // walking
   let left = dt * 4.6, moved = false;
   while (A.path.length && left > 0) { const n = A.path[0], dx = n.x - A.px, dy = n.y - A.py, d = Math.hypot(dx, dy); if (dx) A.face = Math.sign(dx); if (d <= left) { A.px = n.x; A.py = n.y; A.at = n; A.path.shift(); left -= d; } else { A.px += dx / d * left; A.py += dy / d * left; left = 0; } moved = true; }
@@ -579,7 +580,7 @@ function drawGarden(dt) {
   // pollen drifts between two blooms that are making a seed, and a flower being moved rides above the Glimmerkin
   for (const q of crossingHere()) { if (A.carry && (A.carry.from === q.i || A.carry.from === q.j)) continue; const a = M.soils[q.i], b = M.soils[q.j], ya = Y(a.y + 0.62) - ts * 0.82; for (let i = 0; i < 4; i++) { const u = REDUCED ? (i + 0.5) / 4 : (T * 0.35 + i / 4) % 1, v = i % 2 ? 1 - u : u, px = lerp(X(a.x + 0.5), X(b.x + 0.5), v), py = ya - Math.sin(v * Math.PI) * ts * 0.3; glow(c, px, py, ts * 0.09, 50, 100, 78, 0.9 * Math.sin(u * Math.PI)); } }
   if (A.carry && here().beds[A.carry.from]) { const b = here().beds[A.carry.from]; drawFlower(c, b.el, X(A.px + 0.5), Y(A.py + 0.85) - ts * 0.62 + (REDUCED ? 0 : Math.sin(T * 5) * ts * 0.02), ts * 0.9, T, 3, { shine: b.gl, still: REDUCED }); }
-  drawWeather(c, A, dt);
+  drawWeather(c, A, dt); drawShower(c, A, X, Y, ts, dt);
   if (A.night > 0.02) {
     c.fillStyle = 'rgba(12,8,48,' + 0.4 * A.night + ')'; c.fillRect(0, 0, VW, VH); glow(c, X(A.px + 0.5), Y(A.py + 0.4), ts * 2.2, 50, 100, 75, 0.28 * A.night);
     for (const k in Z.things) if (Z.things[k] === 'lamp') { const lx = k % M.W, ly = (k - lx) / M.W; glow(c, X(lx + 0.5), Y(ly + 0.12), ts * 1.7, 44, 100, 72, 0.5 * A.night); }
