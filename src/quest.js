@@ -28,7 +28,7 @@ function startQuest(portal) {
     errand: world.errand || null, carry: false, lost: null, locked: !!portal.locked, kept: Object.fromEntries((world.locks || []).map(t => [t, 1])),
     basket: basketSetOut(), seer: can.has('glow'), dbl: can.has('bloom'), dew2: can.has('tide'), clover: party.some(l => l.charm === 'clover'), fetchN: 0, petHop: 0, petMoodT: 0, stat: null, ts: 40, ox: 0, oy: 0, look: petLook(p), motes: [], bag: null
   };
-  ruleStart(Q); moversStart(Q); twoWaysStart(Q); weatherStart(Q); Q.eye = world.cells.some(c => c.enemy && c.enemy.boss) ? bossEye(Q, null) : null;
+  ruleStart(Q); moversStart(Q); twoWaysStart(Q); weatherStart(Q); potQuestStart(Q); Q.eye = world.cells.some(c => c.enemy && c.enemy.boss) ? bossEye(Q, null) : null;
   for (let i = 0; i < (REDUCED ? 4 : 12); i++) Q.motes.push({ ax: Math.random() * TAU, ay: Math.random() * TAU, sx: rnd(0.1, 0.4), sy: rnd(0.1, 0.4) });
   scene = 'quest'; buildQuestBar(); updateQuestHud(); setSceneUI(); save();
   if (portal.region) { toast('The heart of ' + B.name + '. Something large is waiting near the way out.', 4200); sfx('roar'); }
@@ -579,6 +579,7 @@ function openPlate(prev) {
 /* ---------- going home ---------- */
 function finishQuest(success) {
   const q = Q, p = S.pet, lines = []; let dust = q.loot.dust + q.loot.shards * 3 + (success ? (q.rare ? 30 : 15) : 0); if (!success) dust = Math.floor(dust / 2);
+  if (q.potDust) dust += q.potDust;
   if (success && q.lostKid) { dust += LOST_DUST; S.j.lostHome = (S.j.lostHome || 0) + 1; lines.push('The lost ' + KINDS[q.lostKid].species + ' found its way home: ' + LOST_DUST + ' stardust.'); }
   if (success && q.errand) { dust += ERRAND_DUST; lines.push('Errand done: ' + errandDone(q.errand) + ' ' + ERRAND_DUST + ' stardust for it.'); }
   const bright = success ? q.lits.reduce((n, f) => n + f.sp, 0) : 0, bx = success && farWay(q) ? 2 : 1; if (bright) { dust += bright * BRIGHT * bx; lines.push('Bright finish: ' + bright + (bright > 1 ? ' sparks' : ' spark') + ' left over, worth ' + bright * BRIGHT * bx + ' stardust' + (bx > 1 ? ', doubled for taking the far way.' : '.')); }
@@ -589,7 +590,7 @@ function finishQuest(success) {
   if (down) lines.push('The nest is full, so ' + (down > 1 ? down + ' eggs went' : 'the egg went') + ' to the burrow in the garden.');
   for (const f of q.lits) { const b = littleLevel(f.l.xp || 0), m0 = maxSparks(f.l); f.l.xp = (f.l.xp || 0) + (success ? 3 : 1) + f.acts; const a = littleLevel(f.l.xp); if (a > b) lines.push(f.l.name + ' reached level ' + a + (maxSparks(f.l) > m0 ? ' and now carries one more spark.' : '.') + grownLine(f.l, b, a)); }
   if (success) { S.quests++; p.joy = clamp(p.joy + 12, 0, 100); } p.belly = clamp(p.belly - 10, 0, 100);
-  lines.push(...journeyAfter(q, success), ...muckAfter(q), ...dreamAfter(q), ...welcomeAfter(q)); const td = todayAfter(q, success); lines.push(...td.lines); dust += td.dust; rollPortals(true); const name = q.world.name; Q = null; scene = 'home'; closeSheet(); setSceneUI(); rebuildHome();
+  lines.push(...potAfter(q, success), ...journeyAfter(q, success), ...muckAfter(q), ...dreamAfter(q), ...welcomeAfter(q)); const td = todayAfter(q, success); lines.push(...td.lines); dust += td.dust; rollPortals(true); const name = q.world.name; Q = null; scene = 'home'; closeSheet(); setSceneUI(); rebuildHome();
   if (pendingRemote) { adopt(pendingRemote); return; }
   if (success) { const ids = q.lits.map(f => f.l.id); for (const m of [wishEvent('visit', q.B.id), wishEvent('take', ids), littleWishEvent('visit', ids, q.B.id)]) if (m) lines.push(m); lines.push(...friendsAfter(ids), ...keepAfter(q)); if (lines.length) layoutHome(); }
   S.dust += dust; const up = gainXp(dust); if (up) lines.unshift(up); if (success && S.quests === 1) lines.push('A trader\'s balloon has drifted in. Tap it to spend stardust.');
