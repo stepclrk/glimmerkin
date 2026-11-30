@@ -35,13 +35,13 @@ function enterVillage() {
   if (!villageOpen()) return; closeSheet(); ui.tray.hidden = true; ensureVillage();
   VL = { t: 0, spots: [] }; scene = 'village'; setSceneUI(); villageHud(); sfx('gate');
   const line = gardenerRound(); save();
-  toast(line || (fairOn() && !ensureFair().place ? 'It is the Saturday fair! Tap the tent to enter this weekend\'s contest.' : elderWith('storyteller') >= 0 ? S.elders[elderWith('storyteller')].name + ' is by the fire. Tap the fire for a story.' : 'Tap an elder to see what it does, or give it a role.'), 4200);
+  toast(line || (fairOn() && !ensureFair().place ? 'It is the Saturday fair! Tap the tent to enter this weekend\'s contest.' : (eveningLine() || (elderWith('storyteller') >= 0 ? S.elders[elderWith('storyteller')].name + ' is by the fire. Tap the fire for a story.' : 'Tap an elder to see what it does, or give it a role.'))), 4200);
 }
 function leaveVillage() { if (!VL) return; VL = null; scene = 'home'; closeSheet(); setSceneUI(); updateHud(); save(); }
 function villageHud() {
   const n = S.elders.length, v = ensureVillage();
   $('#q-name').textContent = 'Glimmer village'; $('#q-biome').textContent = n + (n === 1 ? ' elder' : ' elders') + ' · ' + genName(S.gen); $('#q-shards').textContent = ''; $('#q-rule').hidden = true; $('#q-bag').hidden = true; const fb = ui.barVillage.querySelector('[data-v=fair]'); if (fb) fb.hidden = !fairOn();
-  $('#q-hint').textContent = Object.keys(v.roles).length ? 'Tap an elder to see what it does. Tap the fire for a story.' : 'Tap an elder to give it a role. Elders have no needs: a role is something they do for you.';
+  $('#q-hint').textContent = eveningNow() ? 'It is evening. Tap a beat on open ground and the village sings along.' : Object.keys(v.roles).length ? 'Tap an elder to see what it does. Tap the fire for a story.' : 'Tap an elder to give it a role. Elders have no needs: a role is something they do for you.';
 }
 
 /* ---------- what the roles do ---------- */
@@ -141,7 +141,7 @@ function drawVillage(dt) {
     if (role === 'lamplighter') { const bx = p.x - side * cs * 0.66, by = p.y + 6; VL.spots.push({ kind: 'board', x: bx, y: by - 22, r: 26 }); ents.push({ y: by, draw: () => { c.fillStyle = '#6d4a3a'; c.fillRect(bx - 2, by - 20, 4, 20); c.fillStyle = '#b98a5a'; c.fillRect(bx - 20, by - 46, 40, 28); c.strokeStyle = '#5a3a2c'; c.lineWidth = 2; c.strokeRect(bx - 20, by - 46, 40, 28); const n = boardPics().length; for (let j = 0; j < Math.max(1, n); j++) { c.fillStyle = n ? '#fff6e2' : 'rgba(255,246,226,.35)'; c.fillRect(bx - 16 + j * 11, by - 42 + (j % 2) * 3, 10, 12); } } }); }
     const at = role === 'storyteller' ? { x: fire.x - G.w * 0.16, y: fire.y + 6 } : { x: p.x + side * cs * 0.62, y: p.y + 12 };
     const es = s * 0.5; VL.spots.push({ kind: 'elder', i, x: at.x, y: at.y - es * 0.5, r: es * 0.6 });
-    ents.push({ y: at.y, draw: () => { drawCreature(c, petLook(e), at.x, at.y, es, T, { mood: 'happy', glow: 0.3 }); villageLabel(c, at.x, at.y + 14, e.name + (role ? ' · ' + ROLES[role].name.toLowerCase() : '')); } });
+    ents.push({ y: at.y, draw: () => { drawCreature(c, petLook(e), at.x, at.y, es, T, { mood: 'happy', glow: 0.3, lift: eveLift() }); villageLabel(c, at.x, at.y + 14, e.name + (role ? ' · ' + ROLES[role].name.toLowerCase() : '')); } });
   });
   villageBuildEnts(c, ents, s); drawFair(c, G, ents, s);
   if (lamps) { const a = villageSpot(0), b = villageSpot(Math.min(1, els.length - 1)); if (els.length > 1) { c.strokeStyle = 'rgba(60,40,30,.7)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(a.x, a.y - s * 0.5); c.quadraticCurveTo((a.x + b.x) / 2, a.y - s * 0.1, b.x, b.y - s * 0.5); c.stroke(); for (let j = 1; j < 8; j++) { const u = j / 8, x = (1 - u) * (1 - u) * a.x + 2 * u * (1 - u) * (a.x + b.x) / 2 + u * u * b.x, y = (1 - u) * (1 - u) * (a.y - s * 0.5) + 2 * u * (1 - u) * (a.y - s * 0.1) + u * u * (b.y - s * 0.5); glow(c, x, y + 5, 12, 45, 100, 65, 0.6); c.fillStyle = hsl([45, 330, 190][j % 3], 90, 72); c.beginPath(); c.arc(x, y + 5, 3.5, 0, TAU); c.fill(); } } }
@@ -152,13 +152,15 @@ function drawVillage(dt) {
   } });
   VL.spots.push({ kind: 'fire', x: fire.x, y: fire.y - 12, r: 34 });
   const kids = S.littles.filter(l => littleLevel(l.xp || 0) >= GROWN_AT).slice(0, 4);   // grown-up littles at play by the fire
-  kids.forEach((l, j) => { const a = T * 0.4 + j * TAU / Math.max(1, kids.length), x = fire.x + Math.cos(a) * G.w * 0.2, y = fire.y + 22 + Math.sin(a) * 14; ents.push({ y, draw: () => drawCreature(c, lookOf(l), x, y, s * 0.26, T, { mood: 'happy', lift: Math.abs(Math.sin(T * 6 + j)) * 4 }) }); });
+  kids.forEach((l, j) => { const a = T * 0.4 + j * TAU / Math.max(1, kids.length), x = fire.x + Math.cos(a) * G.w * 0.2, y = fire.y + 22 + Math.sin(a) * 14; ents.push({ y, draw: () => drawCreature(c, lookOf(l), x, y, s * 0.26, T, { mood: 'happy', lift: Math.abs(Math.sin(T * 6 + j)) * 4 + eveLift() }) }); });
   ents.sort((a, b) => a.y - b.y); for (const e of ents) e.draw();
+  eveningTick(c, dt);
 }
 function villageTap(pt) {
   if (!VL) return; let best = null, bd = 1e9;
   for (const s of VL.spots) { const d = Math.hypot(pt.x - s.x, pt.y - s.y); if (d < s.r + 10 && d < bd) { bd = d; best = s; } }
-  if (!best) return; sfx('chirp');
+  if (!best) { eveningTap(pt); return; }   // in the evening, a tap on open ground is a beat (4.4.27)
+  sfx('chirp');
   if (best.kind === 'elder') openElder(best.i); else if (best.kind === 'fire') openFire(); else if (best.kind === 'stall') openStall(); else if (best.kind === 'board') openBoard(); else if (best.kind === 'build') useBuild(best.id); else if (best.kind === 'fair') openFair();
 }
 ui.barVillage.addEventListener('click', e => {
