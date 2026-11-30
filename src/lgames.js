@@ -50,7 +50,7 @@ function gameOver(b, early) {
     if (S.gask) S.gask.done = true; S.pet.joy = clamp(S.pet.joy + GAME_JOY, 0, 100);
     if (l) { const a0 = littleLevel(l.xp || 0); l.xp = (l.xp || 0) + GAME_XP; const a1 = littleLevel(l.xp); lines.push(l.name + ' gains ' + GAME_XP + ' experience' + (a1 > a0 ? ' and reached level ' + a1 + '.' : '.') + grownLine(l, a0, a1) + ' ' + S.pet.name + ', who watched every move, is happier for it.'); }
     if (res.score >= res.goal && l) { const k = l.kind; S.pantry[k] = (S.pantry[k] || 0) + 1; loot.push('<span><canvas data-ic="berry:' + k + '" data-size="26"></canvas>1</span>'); lines.push('For reaching the goal, ' + l.name + ' gives you ' + (/^[AEIOU]/.test(BERRY[k]) ? 'an ' : 'a ') + BERRY[k] + '.'); }
-  } else lines.push('Just for fun: stardust comes only when a little asks, but your best is kept.');
+  } else { const fl = fairGameEnd(b, res); lines.push(fl || 'Just for fun: stardust comes only when a little asks, but your best is kept.'); }
   if (up) lines.unshift(up);
   save(); sfx('win');
   openSheet('<h2>' + (res.score >= res.goal ? 'Well played!' : 'Good game!') + '</h2><div class="card"><canvas data-ic="little:' + b.l.id + '" data-size="64"></canvas><div class="tx"><strong>' + esc(D.name) + ': ' + esc(res.label) + '</strong><small>' + esc(res.line) + ' ' + (best ? 'Your best yet.' : 'Your best is ' + esc(D.best(J.best)) + '.') + '</small></div></div>' +
