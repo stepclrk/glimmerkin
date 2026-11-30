@@ -575,7 +575,7 @@ function drawGarden(dt) {
     }
     who.filter(o => Math.round(o.y) === y).sort((a, b) => a.y - b.y).forEach(o => o.f());
   }
-  drawPlayFx(c, A, X, Y, ts, dt); drawVisitors(c, A, X, Y, ts, dt); drawSeekFx(c, A, X, Y, ts);
+  drawPlayFx(c, A, X, Y, ts, dt); drawVisitors(c, A, X, Y, ts, dt); drawPond(c, A, X, Y, ts, dt); drawSeekFx(c, A, X, Y, ts);
   for (const [x, y, el] of needs) drawNeed(c, x, y, ts * 0.16, el, T);
   // pollen drifts between two blooms that are making a seed, and a flower being moved rides above the Glimmerkin
   for (const q of crossingHere()) { if (A.carry && (A.carry.from === q.i || A.carry.from === q.j)) continue; const a = M.soils[q.i], b = M.soils[q.j], ya = Y(a.y + 0.62) - ts * 0.82; for (let i = 0; i < 4; i++) { const u = REDUCED ? (i + 0.5) / 4 : (T * 0.35 + i / 4) % 1, v = i % 2 ? 1 - u : u, px = lerp(X(a.x + 0.5), X(b.x + 0.5), v), py = ya - Math.sin(v * Math.PI) * ts * 0.3; glow(c, px, py, ts * 0.09, 50, 100, 78, 0.9 * Math.sin(u * Math.PI)); } }

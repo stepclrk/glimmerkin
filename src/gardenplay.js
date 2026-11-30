@@ -140,7 +140,8 @@ function dipPond(x, y) {
   const A = GA; if (x !== A.at.x) A.face = Math.sign(x - A.at.x); A.rip = A.rip || []; A.rip.push({ x, y, t: 0 }); A.happy = 1; sfx('wave'); playJoy(); save();
   const f = A.lits.find(o => kindsOf(o.l).includes('tide') && !(o.play && o.play.kind === 'swim'));
   if (f) { const p = playNear(tileOf(f).x, tileOf(f).y, (a, b) => a === A.at.x && b === A.at.y) || [tileOf(f)]; playNow(f, { kind: 'swim', path: p.concat([{ x, y }]) }); }
-  toast(f ? f.l.name + ' jumps in with a splash!' : S.pet.name + ' dips a toe in. Ripples spread across the pond.', 3400);
+  const dove = f && pondDive(f);   // the pond (4.4.26): once a day a Tide little dives for something that sank
+  toast(dove ? f.l.name + ' jumps in with a splash, and dives to the bottom of the pond…' : f ? f.l.name + ' jumps in with a splash!' + (ensureGarden().dive === localDay() ? ' The pond has given up its treasure for today.' : '') : S.pet.name + ' dips a toe in. Ripples spread across the pond.', 3400);
 }
 /* A tap on a little: it hops and says how it is getting on. */
 function tapLittle(f) {
