@@ -32,7 +32,7 @@ async def main():
         ev = page.evaluate
         rec('old save', await ev("() => { delete S.fair; afterLoad(); return S.fair; }"))
         await ev("(E) => { const mk = eval(E); closeSheet(); S.quests = 30; S.seen = UNLOCKS.map(u => u.id); S.news = NEWS_V; S.gen = 2; S.elders = [mk('Ember', 111, 'ember')]; afterLoad(); S.dust = 0; window.__toasts = []; const t0 = toast; window.toast = (m, ms) => { __toasts.push(m); t0(m, ms); }; }", ELDER)
-        rec('news', await ev("() => NEWS.some(n => n.v === NEWS_V && n.title === 'The Saturday fair')"))
+        rec('news', await ev("() => NEWS.some(n => n.v === 61 && n.title === 'The Saturday fair')"))
 
         # a Wednesday: no fair
         await ev(WEEK, [3, 'dressed'])
