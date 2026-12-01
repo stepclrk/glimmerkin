@@ -50,7 +50,10 @@ async def main():
         rec('chime stones', {'one': one, 'tap': tap, 'two': two})
         await ev("S.chimes = 6")
         # trader
-        await page.mouse.click(pos['bal']['x'], pos['bal']['y'] + 10); await page.wait_for_timeout(300)
+        # the littles wander, and a wish or game bubble over one can sit on the balloon: wait for a clear moment, then tap it
+        await page.wait_for_function("p => { const h = homeHit({x: p.x, y: p.y + 10}); return h && h.k === 'trader'; }", arg=pos['bal'], timeout=20000)
+        await page.mouse.click(pos['bal']['x'], pos['bal']['y'] + 10)
+        await page.wait_for_selector('[data-do="buy"]', timeout=10000)
         await page.screenshot(path=SHOTS + '/f2_shop.png')
         await page.click('[data-do="buy"]:not([disabled])'); await page.wait_for_timeout(200)
         rec('shop', await ev("({dust: S.dust, sold: S.trader.stock.filter(o => o.sold).length, sheet: document.querySelector('#sheet h2').textContent})"))
