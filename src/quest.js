@@ -386,7 +386,6 @@ function useTool(tool, k) {
 /* ---------- tapping the world ---------- */
 function questTap(pt) {
   const q = Q; if (!q || q.busy || q.done) return;
-  if (q.scroll && wildMapHit(q, pt)) return;
   const w = q.world, x = Math.floor((pt.x - q.ox) / q.ts), y = Math.floor((pt.y - q.oy) / q.ts); if (x < 0 || y < 0 || x >= w.W || y >= w.H) return;
   const k = qKey(x, y), c = w.cells[k], prev = flood(w, q.px, q.py, q); q.sel = { x, y, t: T };
   if (w.plate && w.plate.x === x && w.plate.y === y) return openPlate(prev);

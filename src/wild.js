@@ -1,14 +1,14 @@
 /* ===== Wild worlds (section 4.4.18): a world bigger than the screen, nine across and thirteen down =====
-   The tiles keep their size and the view follows the Glimmerkin up and down. A small map in the corner shows the whole
+   The tiles keep their size and the view follows the Glimmerkin up and down. A small map in the top panel shows the whole
    world: where the Glimmerkin is, where the portal waits, and the part on screen. Once in a wild world the party can
    rest by a fire and every little gets a spark back. */
-const WILD_MAP_CELL = 7;   // px per tile on the corner map
+const WILD_MAP_CELL = 6;   // px per tile on the map in the top panel
 const WILD_REGION = 2;     // wild worlds are offered from the journey's third region
 const wildOpen = () => unlocked('journey') && !!S.reg && S.reg.i >= WILD_REGION;
 // Lays a world out for scrolling: tiles the size a realm's would be (seven by nine on screen), with the view moving
 // across and down the world. False for a world that is not wild.
 function wildLayout(q, ah) {
-  const w = q.world; if (w.W * w.H <= 63) return false;
+  const w = q.world; if (!isWild(w)) return false;
   const vw = VW - 16, ts = Math.max(30, Math.floor(Math.min(vw / 7, ah / 9, 76)));
   const top = topIn + 10, left = 8, spanX = Math.max(0, w.W * ts - vw), spanY = Math.max(0, w.H * ts - ah), prev = q.scroll;
   const fit = (v, span) => Math.max(0, Math.min(span, v));
@@ -43,26 +43,44 @@ function wildFrame(c, q, dt) {
   c.save(); c.beginPath(); c.rect(0, s.top - 6, VW, s.ah + 16); c.clip();   // the world stays in the play area: restored before the map
   c.drawImage(q.stat, q.ox - 2 * ts, q.oy - 2 * ts, q.stat.width / DPR, q.stat.height / DPR);
 }
-// the corner map's box, top right of the play area
-function wildMapBox(q) { const w = q.world, mw = w.W * WILD_MAP_CELL + 8, mh = w.H * WILD_MAP_CELL + 8; return { x: VW - mw - 10, y: q.scroll.top + 6, w: mw, h: mh }; }
-function wildMapHit(q, pt) { const m = wildMapBox(q); return pt.x >= m.x && pt.x <= m.x + m.w && pt.y >= m.y && pt.y <= m.y + m.h; }
+// The map sits in the top panel, under the sound button, beside the hints: never over the tiles, so it can never catch a
+// tap meant for one. The panel grows to hold it, and the play area starts below the panel as always.
+function isWild(w) { return !!w && w.W * w.H > 63; }
+function wildHud() {
+  const on = scene === 'quest' && !!Q && isWild(Q.world), el = $('#q-map');
+  ui.hudQuest.classList.toggle('wild', on); el.hidden = !on;
+  if (!on) { ui.hudQuest.style.minHeight = ''; return; }
+  const w = Q.world, mw = w.W * WILD_MAP_CELL + 8, mh = w.H * WILD_MAP_CELL + 8;
+  el.style.width = mw + 'px'; el.style.height = mh + 'px'; el.width = Math.ceil(mw * DPR); el.height = Math.ceil(mh * DPR);
+  ui.hudQuest.style.minHeight = (el.offsetTop + mh - 8) + 'px';
+}
 function wildMap(c, q) {
   c.restore();   // the clip set in wildFrame
-  const w = q.world, m = wildMapBox(q), u = WILD_MAP_CELL, s = q.scroll, ts = q.ts;
-  c.save(); rrect(c, m.x, m.y, m.w, m.h, 8); c.fillStyle = 'rgba(18,13,34,.82)'; c.fill(); c.strokeStyle = 'rgba(196,178,255,.35)'; c.lineWidth = 1; c.stroke();
+  if (ui.hud.offsetTop + ui.hud.offsetHeight !== topIn) measure();   // the panel changed height: the play area follows it
+  const w = q.world, el = $('#q-map'), mw = w.W * WILD_MAP_CELL + 8, mh = w.H * WILD_MAP_CELL + 8;
+  if (!el.hidden) wildMapDraw(el.getContext('2d'), q, mw, mh, el);
+  wildChevrons(c, q);
+}
+function wildMapDraw(c, q, mw, mh, el) {
+  const w = q.world, u = WILD_MAP_CELL, s = q.scroll, ts = q.ts;
+  c.setTransform(el.width / mw, 0, 0, el.height / mh, 0, 0); c.clearRect(0, 0, mw, mh);
+  c.save(); rrect(c, 0.5, 0.5, mw - 1, mh - 1, 8); c.fillStyle = 'rgba(18,13,34,.82)'; c.fill(); c.strokeStyle = 'rgba(196,178,255,.35)'; c.lineWidth = 1; c.stroke();
   for (let k = 0; k < w.cells.length; k++) {
     const x = k % w.W, y = (k - x) / w.W, cell = w.cells[k]; if (q.seen && !q.seen[k]) continue;   // in the dark, only what has been seen
     c.fillStyle = cell.t === 'wall' ? '#3b2f5c' : cell.t === 'ob' && !cell.cleared ? '#8a6a4a' : cell.enemy ? '#7a3f7a' : '#5a8f6a';
-    c.fillRect(m.x + 4 + x * u, m.y + 4 + y * u, u - 1, u - 1);
+    c.fillRect(4 + x * u, 4 + y * u, u - 1, u - 1);
   }
-  const dot = (x, y, col) => { c.fillStyle = col; c.beginPath(); c.arc(m.x + 4 + (x + 0.5) * u, m.y + 4 + (y + 0.5) * u, u * 0.48, 0, TAU); c.fill(); };
+  const dot = (x, y, col) => { c.fillStyle = col; c.beginPath(); c.arc(4 + (x + 0.5) * u, 4 + (y + 0.5) * u, u * 0.48, 0, TAU); c.fill(); };
   dot(w.exit.x, w.exit.y, q.loot.shards >= w.need ? '#c7a8ff' : '#8c7cb0');
   if (w.rest && !q.rested) dot(w.rest.x, w.rest.y, '#ffb347');
   if (w.quick) dot(w.quick.x, w.quick.y, q.loot.shards >= w.need ? '#8ff0d8' : '#5f8f88');
   dot(q.fx, q.fy, '#ff8fb3');
-  c.strokeStyle = '#ffcf6b'; c.lineWidth = 1.5; c.strokeRect(m.x + 3.5 + (s.left - q.ox) / ts * u, m.y + 3.5 + (s.top - q.oy) / ts * u, Math.min(w.W, s.vw / ts) * u + 1, Math.min(w.H, s.ah / ts) * u);
+  c.strokeStyle = '#ffcf6b'; c.lineWidth = 1.5; c.strokeRect(3.5 + (s.left - q.ox) / ts * u, 3.5 + (s.top - q.oy) / ts * u, Math.min(w.W, s.vw / ts) * u + 1, Math.min(w.H, s.ah / ts) * u);
   c.restore();
-  // more of the world this way: a soft chevron at an edge with more beyond it
+}
+// more of the world this way: a soft chevron at an edge with more beyond it
+function wildChevrons(c, q) {
+  const s = q.scroll, ts = q.ts;
   const a = 0.45 + 0.25 * Math.sin(T * 3); c.save(); c.strokeStyle = 'rgba(255,233,160,' + a + ')'; c.lineWidth = 3; c.lineCap = 'round'; c.lineJoin = 'round';
   const chev = (x, y, dx, dy) => { c.beginPath(); c.moveTo(x - 10 * dy - 8 * dx, y - 10 * dx - 8 * dy); c.lineTo(x, y); c.lineTo(x + 10 * dy - 8 * dx, y + 10 * dx - 8 * dy); c.stroke(); };
   if (s.cy > ts * 0.5) chev(VW / 2, s.top + 10, 0, -1);
