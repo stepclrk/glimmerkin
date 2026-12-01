@@ -32,7 +32,7 @@ async def main():
         rec('setup', await ev("""() => { window.__fast = true; const r = RNG(5); for (const k of Object.keys(KINDS)) if (!S.littles.some(l => l.kind === k)) S.littles.push(newLittle(k, r)); S.littles = S.littles.slice(0, 6); S.quests = 5; S.dust = 200; S.pet.xp = 300; S.pet.rest = 100; S.pet.joy = 90; S.pet.belly = 60;
           allDecor().forEach(giveThing); giveThing('toy:ball'); giveThing('toy:musicbox'); for (let i = 0; i < 6; i++) giveThing('chime'); giveThing('star'); giveThing('star'); for (let i = 0; i < 3; i++) giveThing('map');
           for (const k of Object.keys(CHARMS)) giveThing('charm:' + k); for (const k of Object.keys(TOOLS)) { giveThing('tool:' + k); giveThing('tool:' + k); }
-          S.trader = null; S.j.trader = false; S.eggs.push({hue: 200, seed: 77, warm: 0, twin: true}); afterLoad(); return {decor: S.decor.length, chimes: S.chimes, trader: !!traderToday(), stock: S.trader.stock.map(o => o.id)}; }"""))
+          S.trader = null; S.j.trader = false; S.advent = { y: new Date().getFullYear(), got: Array.from({length: 31}, (_, i) => i + 1) };   /* no December gift cloud in the way of these taps */ S.eggs.push({hue: 200, seed: 77, warm: 0, twin: true}); afterLoad(); return {decor: S.decor.length, chimes: S.chimes, trader: !!traderToday(), stock: S.trader.stock.map(o => o.id)}; }"""))
         await page.wait_for_timeout(700); await page.screenshot(path=SHOTS + '/f1_home.png')
         # toys, stones, chimes
         pos = await ev("({ball: {x: home.ball.px, y: home.ball.py - 10}, box: {x: home.box.x, y: home.box.y - 10}, bal: home.balloon, stone: home.stonePos.find(Boolean), chime: home.chimePos.find(Boolean)})")
