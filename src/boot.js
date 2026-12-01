@@ -2,6 +2,7 @@
 function measure() {
   const r = app.getBoundingClientRect(); VW = Math.max(280, r.width); VH = Math.max(360, r.height); DPR = Math.min(2.5, window.devicePixelRatio || 1);
   cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  wildHud();   // a wild world's map in the top panel, before the panel is measured
   topIn = ui.hud.offsetTop + ui.hud.offsetHeight; botIn = VH - ui.bar.offsetTop;
   ui.toast.style.top = (topIn + 10) + 'px';
   if (scene === 'bonus') layoutBonus(); else if (scene === 'quest') layoutQuest(); else if (scene !== 'garden' && scene !== 'village') layoutHome();

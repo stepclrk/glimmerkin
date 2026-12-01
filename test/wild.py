@@ -1,6 +1,6 @@
 # Wild worlds (spec section 4.4.18) in a phone-sized headless browser: offered as one of the three portals from the
 # journey's third region, never before; nine by thirteen, with the view following the Glimmerkin across and down; a map
-# in the corner that taps do not pass through; taps landing on the right tile wherever the view is; the rest spot giving
+# in the top panel, never over the tiles; taps landing on the right tile wherever the view is; the rest spot giving
 # each little that is low a spark back, once; and a wild world finished through its portal. Smaller worlds do not scroll.
 import os, pathlib, tempfile, asyncio
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -48,8 +48,19 @@ async def main():
         await page.wait_for_timeout(400)
         w0 = rec('wild', await ev("() => { const s = Q.scroll, w = Q.world, [px, py] = [Q.ox + (Q.px + 0.5) * Q.ts, Q.oy + (Q.py + 0.5) * Q.ts]; return { W: w.W, H: w.H, scroll: !!s, spanX: s.spanX, spanY: s.spanY, onScreen: px > s.left && px < s.left + s.vw && py > s.top && py < s.top + s.ah, rest: !!w.rest, label: document.querySelector('#q-biome').textContent }; }"))
         await page.screenshot(path=os.path.join(SHOTS, 'wild-1.png'))
-        # a tap on the map does nothing; a tap on a tile walks there
-        rec('map tap', await ev("() => { const m = wildMapBox(Q), before = [Q.px, Q.py]; questTap({ x: m.x + m.w / 2, y: m.y + m.h / 2 }); return { sel: !!Q.sel, busy: Q.busy, moved: Q.px !== before[0] || Q.py !== before[1] }; }"))
+        # the map sits in the top panel, under the sound button: clear of every tile and of the button, so no tap on the
+        # world can land on it, at every phone size
+        rec('map place', await ev("""() => { const m = $('#q-map').getBoundingClientRect(), snd = $('#btn-sound').getBoundingClientRect(), hud = ui.hud.getBoundingClientRect(), s = Q.scroll;
+          return { shown: !$('#q-map').hidden && m.width > 40 && m.height > 60, inPanel: m.top >= hud.top && m.bottom <= hud.bottom && m.right <= hud.right, aboveTiles: m.bottom <= s.top - 6, clearOfSound: m.top >= snd.bottom + 2, top: topIn, hudBottom: hud.bottom }; }"""))
+        sizes = {}
+        for vw, vh in ((360, 640), (414, 896), (320, 568)):
+            await page.set_viewport_size({'width': vw, 'height': vh}); await page.wait_for_timeout(250)
+            sizes[f'{vw}x{vh}'] = await ev("() => { const m = $('#q-map').getBoundingClientRect(), snd = $('#btn-sound').getBoundingClientRect(); return m.bottom <= Q.scroll.top - 6 && m.top >= snd.bottom + 2 && Q.scroll.ah > 4 * Q.ts; }")
+        rec('map sizes', sizes)
+        await page.set_viewport_size({'width': 390, 'height': 760}); await page.wait_for_timeout(250)
+        # the top-right tile on screen, where the map used to sit, takes a tap like any other
+        rec('corner tap', await ev("""() => { const w = Q.world, s = Q.scroll, x = Math.floor((s.left + s.vw - 20 - Q.ox) / Q.ts), y = Math.floor((s.top + 20 - Q.oy) / Q.ts);
+          Q.sel = null; questTap({ x: Q.ox + (x + 0.5) * Q.ts, y: Q.oy + (y + 0.5) * Q.ts }); const r = !!Q.sel && Q.sel.x === x && Q.sel.y === y; Q.sel = null; return r; }"""))
         await ev(OPEN_UP)
         # walk to the far corner of the world, a step at a time on screen, so the view has to follow
         far = await ev("() => { const w = Q.world, r = flood(w, Q.px, Q.py, Q); let best = null, bd = -1; for (const k of r.keys()) { const x = k % w.W, y = (k - x) / w.W, d = Math.abs(x - Q.px) + Math.abs(y - Q.py); if (d > bd && w.cells[k].t === 'floor' && !w.cells[k].item && !w.cells[k].rest) { bd = d; best = [x, y]; } } return best; }")
@@ -57,7 +68,7 @@ async def main():
         for _ in range(12):
             here = await ev("() => [Q.px, Q.py]")
             if here == far: break
-            nxt = await ev("""f => { const w = Q.world, s = Q.scroll, r = flood(w, Q.px, Q.py, Q), vis = k => { const x = k % w.W, y = (k - x) / w.W, X = Q.ox + (x + 0.5) * Q.ts, Y = Q.oy + (y + 0.5) * Q.ts; return X > s.left && X < s.left + s.vw && Y > s.top && Y < s.top + s.ah && !wildMapHit(Q, {x: X, y: Y}); };
+            nxt = await ev("""f => { const w = Q.world, s = Q.scroll, r = flood(w, Q.px, Q.py, Q), vis = k => { const x = k % w.W, y = (k - x) / w.W, X = Q.ox + (x + 0.5) * Q.ts, Y = Q.oy + (y + 0.5) * Q.ts; return X > s.left && X < s.left + s.vw && Y > s.top && Y < s.top + s.ah ; };
               let best = null, bd = 1e9; for (const k of r.keys()) { if (!vis(k) || w.cells[k].t !== 'floor' || w.cells[k].item || w.cells[k].rest) continue; const x = k % w.W, y = (k - x) / w.W, d = Math.abs(x - f[0]) + Math.abs(y - f[1]); if (d < bd) { bd = d; best = [x, y]; } } return best; }""", far)
             await ev(TAP, nxt)
             await page.wait_for_function("t => Q.px === t[0] && Q.py === t[1] && !Q.busy", arg=nxt, timeout=15000)
@@ -100,7 +111,9 @@ async def main():
         ('the portal card says Wild world', R['card']),
         ('a realm still fits the screen', R['realm'] == {'scroll': False, 'W': 7}),
         ('a wild world is nine by thirteen and scrolls both ways, with the Glimmerkin on screen and a rest spot', R['wild']['W'] == 9 and R['wild']['H'] == 13 and R['wild']['scroll'] and R['wild']['spanX'] > 0 and R['wild']['spanY'] > 0 and R['wild']['onScreen'] and R['wild']['rest'] and 'Wild world' in R['wild']['label']),
-        ('a tap on the corner map passes nothing to the world', not R['map tap']['sel'] and not R['map tap']['moved']),
+        ('the map sits in the top panel, above the tiles and clear of the sound button', R['map place']['shown'] and R['map place']['inPanel'] and R['map place']['aboveTiles'] and R['map place']['clearOfSound']),
+        ('the map stays clear at other phone sizes, with room left to play', all(R['map sizes'].values())),
+        ('the top-right tile, where the map once sat, takes a tap', R['corner tap']),
         ('taps walk the Glimmerkin across the world as the view follows', R['walked']['at'] == R['walked']['far'] and R['cam moved']['from'] != R['cam moved']['to']),
         ('the rest spot gives a spark back to the little that was low, and none past full', R['rested']['rested'] and R['rested']['sp'][0] == 2 and R['rested']['sp'][1] == R['rested']['max'][1] and len(R['rested']['toast']) == 1),
         ('the rest spot works once', R['rest once'] == 0),

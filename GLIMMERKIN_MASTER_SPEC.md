@@ -91,7 +91,7 @@ source parts below into `dist/index.html`.
 | `src/village.js` | Glimmer village: the elders' cottages, their roles, and drawing and tapping the village |
 | `src/quest.js` | Quests: walking, sending littles, tools, bosses, results |
 | `src/trials.js` | Trials: the arch's sheet, the rune lock's tries and marks, winning and sealing, drawing the arch and the carved stones |
-| `src/wild.js` | Wild worlds: the view that follows the Glimmerkin, the corner map, the edge chevrons and the rest spot |
+| `src/wild.js` | Wild worlds: the view that follows the Glimmerkin, the map in the top panel, the edge chevrons and the rest spot |
 | `src/movers.js` | Things that move: the wandering gloom's steps, the rolling boulder, the lost little found, and drawing them |
 | `src/pot.js` | The cooking pot: recipes, cooking, mush, eating treats and their good on the next quest |
 | `src/pond.js` | The pond: a Tide little diving once a day, the frog family over the days |
@@ -1798,10 +1798,13 @@ proven finishable the same way; `test/gen.test.js` makes 1,500 of them.
 
 The tiles keep the size a realm's would have (about seven across and nine down on screen) and the view follows the
 Glimmerkin, easing across and down as it walks (`wildLayout`, `wildFrame`). Taps land on the tile under the finger
-wherever the view is. A small map in the top right corner of the play area shows the whole world: walls, floor, what
-still blocks the way, the portal (brighter once it is awake), the rest spot, the Glimmerkin and a gold box for the part
-on screen; in a world where only what has been seen shows (Gloamglass dark), the map shows only that. Taps on the map do
-nothing to the world. A soft chevron pulses at each edge of the view with more world beyond it.
+wherever the view is. A small map shows the whole world: walls, floor, what still blocks the way, the portal (brighter
+once it is awake), the rest spot, the Glimmerkin and a gold box for the part on screen; in a world where only what has
+been seen shows (Gloamglass dark), the map shows only that. The map sits in the top panel, at its right under the sound
+button and beside the hints, six pixels a tile (`#q-map`, `wildHud`, `wildMapDraw`); the panel's lines leave room for
+it and the panel grows to hold it, so the play area, which starts below the panel, never has the map over a tile and a
+tap on any tile reaches it. If the panel changes height during the quest, the play area follows (1 December 2026, at
+the owner's request: on a phone the map used to sit over the top right tiles and catch taps meant for them). A soft chevron pulses at each edge of the view with more world beyond it.
 
 Each wild world has a rest spot: a small fire on bare floor the route reaches, at least four steps from the start,
 placed after the world is proven finishable and from numbers of its own (`seed ^ 0x4e570`). Walking onto it once gives
