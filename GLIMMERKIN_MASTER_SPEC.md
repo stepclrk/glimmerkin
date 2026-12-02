@@ -264,7 +264,10 @@ Littles still works as before.
 **Treats.** A berry dragged from the pantry onto a little is a treat. Its own kind's berry (either kind, for a
 twin) is its favourite and gives it 3 experience; any other berry gives 1. A little takes up to three treats a
 local day (`treats` on the little: `day` and `n`). A treat does not feed the Glimmerkin; a berry dragged onto
-the Glimmerkin feeds it as a tap does.
+the Glimmerkin feeds it as a tap does. While the Feed tray is open, the nest is laid out in the space above the tray
+(`home.lift`, set by `trayFit` in `src/home.js`), smaller where it must be, so that every little, on the nest and on
+the perches, stays in sight to take a treat. The nest moves with the tray as it opens and closes, and returns to its
+place when the tray closes.
 
 **Toys and littles.** When the bouncy ball is tapped, the party chases it for 3 seconds and bumps it on when
 they reach it, up to 8 bumps, each keeping the chase going a little longer. While the music box plays, every

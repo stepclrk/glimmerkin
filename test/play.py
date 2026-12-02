@@ -1,6 +1,6 @@
 # Drives nest play in a phone-sized headless browser: the Glimmerkin's favourite spot, catching berries, tricks it
 # learns, littles coming home messy, keepsakes, little towers, the bedtime pile, nest life, copy me, pictures and
-# the welcome home.
+# the welcome home, and the nest fitting above the open berry tray.
 import os, pathlib, tempfile, asyncio
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / 'dist' / 'index.html').as_uri()          # run `sh build.sh` first
@@ -255,6 +255,27 @@ async def welcome(page, ev):
     await page.wait_for_timeout(4500)
     rec('welcome', {'waiting': waiting, 'near': near, 'over': await ev("!home.welcome"), 'back': await ev("home.lits.filter(f => f.perch >= 0).every(f => Math.hypot(f.x - f.hx, f.y - f.hy) < 40)")})
 
+async def tray_room(page, ev):
+    # with the berry tray open, the nest fits above it: eight littles, the cooking pot's button showing, and every
+    # little in sight and reachable for a treat, then the nest goes back to its place when the tray closes
+    await ev("""closeSheet(); ui.tray.hidden = true; S.quests = 30; S.seen = UNLOCKS.map(u => u.id); const r = RNG(9); while (S.littles.length < 8) S.littles.push(newLittle(Object.keys(KINDS)[S.littles.length % 6], r));
+      S.party = S.littles.slice(0, 3).map(l => l.id); S.pantry = {bloom: 6, tide: 6}; S.littles.forEach(l => delete l.treats); home.welcome = null; rebuildHome()""")
+    await page.wait_for_timeout(600)
+    before = await ev("({gy: home.gy, low: Math.max(...home.lits.map(f => f.hy))})")
+    await page.click('[data-act="feed"]'); await page.wait_for_timeout(200)
+    seen = await ev("""(() => { const top = ui.tray.offsetTop, H = home; return { top: Math.round(top), pot: !!ui.tray.querySelector('[data-pot]'), lift: H.lift, petTop: Math.round(H.gy - H.petS * 1.2), hudBottom: topIn,
+      hidden: H.lits.filter(f => !f.room && f.hy > top - 2).map(f => f.l.name), unreachable: H.lits.filter(f => !f.room && (f.hy - H.baseS * 0.2 > top - 6 || !litAt({x: f.x, y: f.y - H.baseS * 0.2}))).map(f => f.l.name) }; })()""")
+    await page.screenshot(path=SHOTS + '/p12_tray_room.png')
+    f = await ev("(() => { const f = home.lits.filter(f => !f.room).sort((a, b) => b.hy - a.hy)[0]; return {id: f.l.id, x: f.hx, y: f.hy - home.baseS * 0.2, xp: f.l.xp || 0}; })()")
+    b = await (await page.query_selector('[data-food="tide"]')).bounding_box()
+    await page.mouse.move(b['x'] + b['width'] / 2, b['y'] + b['height'] / 2); await page.mouse.down()
+    await page.mouse.move(f['x'], f['y'], steps=10); await page.mouse.up(); await page.wait_for_timeout(250)
+    seen['treat'] = await ev("({xp: (petById('%s').xp || 0) - %d, tide: S.pantry.tide})" % (f['id'], f['xp']))
+    await page.click('[data-act="feed"]'); await page.wait_for_timeout(200)
+    seen['closed'] = await ev("({lift: home.lift, gy: home.gy, low: Math.max(...home.lits.map(f => f.hy))})")
+    seen['before'] = before
+    rec('tray room', seen)
+
 async def main():
     errs = []
     async with async_playwright() as p:
@@ -278,11 +299,15 @@ async def main():
         await copy_me(page, ev)
         await pictures(page, ev)
         await welcome(page, ev)
+        await tray_room(page, ev)
         await b.close()
     rec('errors', [e for e in errs if 'Failed to load resource' not in e])
 asyncio.run(main())
 R = RESULTS
 finish([('no page errors', not R['errors']),
+        ('with the berry tray open every little stands above it, in reach for a treat, and the Glimmerkin stays in sight', R['tray room']['pot'] and R['tray room']['lift'] > 0 and not R['tray room']['hidden'] and not R['tray room']['unreachable'] and R['tray room']['petTop'] >= R['tray room']['hudBottom']),
+        ('the lowest little takes a berry dragged from the open tray', R['tray room']['treat']['xp'] >= 1 and R['tray room']['treat']['tide'] == 5),
+        ('the nest goes back to its place when the tray closes', R['tray room']['closed']['lift'] == 0 and abs(R['tray room']['closed']['gy'] - R['tray room']['before']['gy']) < 1 and abs(R['tray room']['closed']['low'] - R['tray room']['before']['low']) < 1),
         ('the head, cheeks and tummy are told apart', R['spot zones'] == {'head': 'head', 'left': 'left', 'right': 'right', 'tummy': 'tummy'}),
         ('a cheek leans in or the tummy wiggles, and only the favourite spot is found', (R['spot stroke']['plain']['tilt'] != 0 or R['spot stroke']['plain']['wiggle'] > 0 or R['spot stroke']['other'] == 'head') and not R['spot stroke']['plain']['found']),
         ('the favourite spot is found once a day and counts double for a cuddle', R['spot stroke']['found'] and R['spot stroke']['days'] == 1 and 'the spot' in R['spot stroke']['toast'] and R['spot stroke']['got'] - R['spot stroke']['plain']['got'] > R['spot stroke']['plain']['got']),
