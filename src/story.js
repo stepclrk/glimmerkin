@@ -51,7 +51,7 @@ function openChapter(n, back) {
     { ok: closeSheet, next: () => openChapter(S.story.told, back), back: () => back && back.go() });
 }
 /* After a quest's results, or at start-up: the next chapter, if one is due. Returns whether it opened one. */
-function tellStory() { if (!chapterDue() || scene !== 'home' || !ui.sheet.hidden) return false; openChapter(S.story.told); return true; }
+function tellStory() { if (tellCrest()) return true; if (!chapterDue() || scene !== 'home' || !ui.sheet.hidden) return false; openChapter(S.story.told); return true; }
 
 /* A gloom calmed on a quest: kept by kind and where it was met, for the garden's visitors and the journal. */
 function recordCalm(e, B) {

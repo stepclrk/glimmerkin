@@ -19,7 +19,8 @@ const WEAR = {
   garland: { name: 'Flower garland', slot: 'neck', text: 'A ring of little flowers, one of every kind.', price: 0, favour: 3 },
   bow: { name: 'Starry bow', slot: 'head', text: 'A big ribbon bow, scattered with stars.', price: 0, favour: 3 },
   // earned only
-  cape: { name: 'Trial cape', slot: 'neck', text: 'Deep violet, with a gold star at the clasp.', price: 0, trials: 10 }
+  cape: { name: 'Trial cape', slot: 'neck', text: 'Deep violet, with a gold star at the clasp.', price: 0, trials: 10 },
+  circlet: { name: 'Six-form circlet', slot: 'head', text: 'A gold band with a light of every form.', price: 0, crest: true }
 };
 const WEAR_IDS = Object.keys(WEAR);
 const WEAR_SLOTS = ['body', 'neck', 'face', 'head'];   // drawn in this order
@@ -30,7 +31,7 @@ function ensureWardrobe() { S.wardrobe = Array.isArray(S.wardrobe) ? S.wardrobe.
 /* The scarf is the wardrobe's gift: owned as soon as the wardrobe opens. */
 const wearOwned = id => id === 'scarf' ? unlocked('wardrobe') : S.wardrobe.includes(id);
 /* Where a costume not yet owned comes from, for the wardrobe's dimmed cards. */
-const wearWhere = id => { const it = WEAR[id]; return it.trials ? 'Earned by winning ' + it.trials + ' trials.' : it.favour ? 'From the requests board, for ' + it.favour + ' favours.' : it.gift ? 'Comes in ' + it.gift + '.' : it.season ? 'With the wandering trader in ' + it.season + '.' : 'Sometimes with the wandering trader.'; };
+const wearWhere = id => { const it = WEAR[id]; return it.crest ? 'Given when the family has had all six Mythic forms.' : it.trials ? 'Earned by winning ' + it.trials + ' trials.' : it.favour ? 'From the requests board, for ' + it.favour + ' favours.' : it.gift ? 'Comes in ' + it.gift + '.' : it.season ? 'With the wandering trader in ' + it.season + '.' : 'Sometimes with the wandering trader.'; };
 /* The season's costumes not yet owned, which the trader carries as an extra item. */
 const wearInSeason = () => WEAR_IDS.filter(k => WEAR[k].season === seasonNow() && !wearOwned(k));
 /* Halloween week: the ghost sheet turns up in the wardrobe by itself. */
@@ -165,6 +166,13 @@ Object.assign(WEAR_DRAW, {
     c.fillStyle = '#9d92ff'; c.beginPath(); c.ellipse(cx, y, s * 0.05, s * 0.06, 0, 0, TAU); c.fill(); wearLine(c, G);
     c.fillStyle = '#ffe27a'; for (const [dx, dy, r] of [[-0.45, -0.08, 0.03], [-0.25, -0.12, 0.02], [0.4, -0.09, 0.03], [0.55, -0.02, 0.018]]) { starPath(c, cx + dx * w, y + dy * s, s * r, s * r * 0.45, 5, -Math.PI / 2); c.fill(); }
   },
+  /* A thin gold band round the top of the head, with a light of each form's colour along the front. */
+  circlet(c, G) {
+    const { cx, w, s } = G, y = G.cy - G.h * 0.78, hw = w * 0.7, dip = s * 0.06, th = s * 0.06;
+    c.beginPath(); c.moveTo(cx - hw, y); c.quadraticCurveTo(cx, y + dip * 2, cx + hw, y); c.lineTo(cx + hw, y - th); c.quadraticCurveTo(cx, y + dip * 2 - th, cx - hw, y - th); c.closePath();
+    c.fillStyle = '#ffd766'; c.fill(); wearLine(c, G, 0.8);
+    ELS.forEach((el, i) => { const k = (i + 0.5) / ELS.length, t = k * 2 - 1, gx = cx + t * hw * 0.9, gy = y - th * 0.5 + dip * (1 - t * t); c.fillStyle = hsl(EL_HUE[el], 90, 66); c.beginPath(); c.arc(gx, gy, s * 0.036, 0, TAU); c.fill(); c.strokeStyle = WINK; c.lineWidth = G.lw * 0.5; c.stroke(); });
+  },
   /* A sheet over the whole creature, with holes for its own eyes. Ears, wings and crowns poke out above it. */
   ghost(c, G, L) {
     const { cx, cy, w, h, s } = G, er = s * 0.088 * (L.eyeS || 1), ey = cy - h * 0.06, exo = w * 0.42, top = cy - h * 1.06, bot = L.float ? cy + h * 1.2 : cy + h * 1.02, W = w * 1.12;
@@ -195,6 +203,7 @@ function drawWearIcon(c, id, x, y, s) {
   const it = WEAR[id]; if (!it) return; const q = s * 1.05, w = q * 0.5, h = q * 0.46, L = { top: 0.62, eyeS: 1 };
   const G = { cx: x, cy: 0, w, h, s: q, lw: Math.max(1, q * 0.034), t: 0, ph: 0, still: true, night: false };
   if (it.slot === 'body') { G.s = q * 0.62; G.w = w * 0.62; G.h = h * 0.62; G.lw = Math.max(1, G.s * 0.034); G.cy = y; }
+  else if (id === 'circlet') { G.s = q * 1.5; G.w = w * 1.5; G.h = h * 1.5; G.lw = Math.max(1, G.s * 0.03); G.cy = y + G.h * 0.78; }   // a thin band: drawn larger, centred on its own
   else if (id === 'cape') { G.s = q * 0.8; G.w = w * 0.8; G.h = h * 0.8; G.lw = Math.max(1, G.s * 0.034); G.cy = y - G.h * 0.69; }   // the cape hangs low: centred on its own
   else G.cy = it.slot === 'head' ? y + s * 0.2 + h * 0.86 : it.slot === 'face' ? y + h * 0.06 : y - h * 0.38;
   c.save(); c.lineJoin = 'round'; c.lineCap = 'round'; WEAR_DRAW[id](c, G, L); c.restore();

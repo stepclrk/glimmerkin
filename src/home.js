@@ -290,7 +290,7 @@ function gainXp(n) {
     burst(home.cx, home.gy - home.petS * 0.5, 30, 48, { kind: 'star', v: 170, size: 7, life: 1 });
     const grew = s1 >= 3 ? 'a Mythic ' + FORMS[p.form].name + ', with ' + FORMS[p.form].text : 'a ' + STAGES[s1];
     toast(s1 > s0 ? p.name + ' grew into ' + grew + '!' : p.name + ' reached bond level ' + after + '.', s1 >= 3 && s1 > s0 ? 5200 : 3600);
-    if (s1 >= 3) checkHeir(true);
+    if (s1 >= 3) { checkHeir(true); if (checkCrest()) setTimeout(tellCrest, 1200); }
     return s1 > s0 ? p.name + ' grew into ' + grew + '.' : p.name + ' reached bond level ' + after + '.';
   }
   return null;
@@ -525,6 +525,7 @@ function homeHit(pt) {
   const rb = roomBtnAt(pt); if (rb) return { k: 'room', go: rb.go };   // a room's name at the top (4.3.7)
   for (const eg of H.eggs) if (Math.hypot(pt.x - eg.x, pt.y - eg.y) < Math.max(22, H.baseS * 0.14)) return { k: 'egg', i: eg.i };
   if (S.heir && near({ x: H.heirPos && H.heirPos.x, y: H.heirPos && H.heirPos.y - H.baseS * 0.13 }, Math.max(24, H.baseS * 0.16))) return { k: 'heir' };
+  if (H.crestAt && near(H.crestAt, Math.max(26, H.crestAt.r * 2.2))) return { k: 'crest' };
   if (S.toys.ball && near({ x: H.ball.px, y: H.ball.py - H.baseS * 0.08 }, 26)) return { k: 'ball' };
   if (S.toys.musicbox && near({ x: H.box && H.box.x, y: H.box && H.box.y - H.baseS * 0.08 }, 28)) return { k: 'box' };
   if (near(H.gift, Math.max(24, H.baseS * 0.2))) return { k: 'gift' };
@@ -583,4 +584,5 @@ function homeUp() {
   else if (k === 'game') { sfx('chirp'); openGameAsk(); }
   else if (k === 'adv') { sfx('chirp'); openLetGo(q.hit.id); }
   else if (k === 'gift') openGift();
+  else if (k === 'crest') { sfx('chirp'); openCrest(false); }
 }
