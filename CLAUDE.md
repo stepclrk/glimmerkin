@@ -86,6 +86,7 @@ python3 test/rooms.py       # browser: rooms of the nest: the store and the slee
 python3 test/pond.py        # browser: the pond: frog spawn, tadpoles and frogs over the days, a Tide little diving once a day
 python3 test/evening.py     # browser: evenings at the fire: a beat on open ground, the village singing along, a proper song lifting Joy once an evening
 python3 test/gcottage.py    # browser: the glooms' cottage: after the last chapter, calmed glooms outside, where each was met
+python3 test/persona.py     # browser: personalities: a line when tapped, the sheet, coming home, squabbles and making up
 ( cd server && npm ci && npm run lint && npm test )    # server: type-check and tests (DATABASE_URL: see README)
 sh setup.sh && docker compose up -d --build && python3 test/hosted.py  # browser: the running stack on port 7777
 ```
