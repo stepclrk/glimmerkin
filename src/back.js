@@ -14,7 +14,7 @@ const BACK_SPARE = 4;
 const backNav = { on: HOSTED && !!(window.history && history.pushState), armed: false, trim: false, level: 0, trimT: 0, then: null };
 const backLevel = () => { const s = history.state; return s && typeof s.glim === 'number' ? s.glim : 0; };
 // Anything a back press could close or leave.
-const backBusy = () => scene !== 'home' || !ui.sheet.hidden || !ui.tray.hidden;
+const backBusy = () => scene !== 'home' || !!home.room || !ui.sheet.hidden || !ui.tray.hidden;
 // One step back, as the player would take it with a tap.
 function backStep() {
   if (!ui.sheet.hidden) {
@@ -22,6 +22,7 @@ function backStep() {
     const up = [...ui.sheet.querySelectorAll('.btns button')].find(b => /^Back\b/.test(b.textContent.trim()));
     if (up) up.click(); else closeSheet();                                    // back to the sheet it came from, or closed
   } else if (!ui.tray.hidden) ui.tray.hidden = true;
+  else if (scene === 'home' && home.room) roomGo(0);                          // from a room back to the nest
   else if (scene === 'bonus') { const b = ui.barBonus.querySelector('[data-b="leave"]'); if (b) b.click(); }
   else if (scene === 'garden') { const b = ui.barGarden.querySelector('[data-g="leave"]'); if (b) b.click(); }
   else if (scene === 'village') { const b = ui.barVillage.querySelector('[data-v="leave"]'); if (b) b.click(); }

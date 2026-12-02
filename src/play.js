@@ -234,7 +234,7 @@ const KEEPS = {
 }, KEEP_MAX = 8, KEEP_CHANCE = 0.35;
 const keepOf = k => { const e = (KEEPS[k.b] || KEEPS.mossroot)[k.i] || KEEPS.mossroot[0]; return { name: e[0], shape: e[1], hue: e[2] }; };
 function keepAfter(q) {
-  if (S.offer || S.keeps.length >= KEEP_MAX || !KEEPS[q.B.id] || playR.f() >= KEEP_CHANCE) return [];
+  if (S.offer || S.keeps.length >= keepMax() || !KEEPS[q.B.id] || playR.f() >= KEEP_CHANCE) return [];
   const f = q.lits[Math.floor(playR.f() * q.lits.length)], have = S.keeps.filter(k => k.b === q.B.id).map(k => k.i), opts = [0, 1, 2].filter(i => !have.includes(i));
   const i = opts.length ? opts[Math.floor(playR.f() * opts.length)] : Math.floor(playR.f() * 3);
   S.offer = { id: f.l.id, b: q.B.id, i };
@@ -254,7 +254,7 @@ function drawKeep(c, k, x, y, s, t) {
 const KEEP_ANG = [1.25, 1.75, 1.18, 1.82, 1.11, 1.89, 1.04, 1.96];   // along the back rim, out from behind the Glimmerkin first
 function drawKeeps(c, H, cx, ny, nrx, nry, bs) {
   H.nestGeo = { ny, nrx, nry };
-  H.keepPos = S.keeps.map((k, i) => { const a = keepAng(k, i) * Math.PI, x = cx + Math.cos(a) * nrx, y = ny + Math.sin(a) * nry - bs * 0.03; drawKeep(c, k, x, y, bs * 0.085, T); return { x, y: y - bs * 0.04 }; });
+  H.keepPos = S.keeps.slice(0, KEEP_MAX).map((k, i) => { const a = keepAng(k, i) * Math.PI, x = cx + Math.cos(a) * nrx, y = ny + Math.sin(a) * nry - bs * 0.03; drawKeep(c, k, x, y, bs * 0.085, T); return { x, y: y - bs * 0.04 }; });
 }
 function keepStory(i) {
   const k = S.keeps[i]; if (!k) return; const d = new Date(k.at * 86400000), B = BIOMES.find(b => b.id === k.b);
@@ -272,7 +272,7 @@ function drawOffer(c, H, bs) {
 function acceptKeep() {
   const o = S.offer, l = petById(o.id), f = litOf(o.id), H = home; S.offer = null; if (!l) { save(); return; }
   S.keeps.push({ b: o.b, i: o.i, by: l.name, at: localDay() }); H.pa.hopV = 260; setMood('happy', 1.4); if (f) { f.moodT = 1.5; burst(f.x, f.y - H.baseS * 0.6, 14, 48, { kind: 'star', v: 110, size: 4 }); }
-  sfx('tinkle'); toast(S.pet.name + ' loves the ' + keepOf(o).name.toLowerCase() + ' from ' + l.name + '. It goes on the rim of the nest.', 3600); layoutHome(); save();
+  sfx('tinkle'); toast(S.pet.name + ' loves the ' + keepOf(o).name.toLowerCase() + ' from ' + l.name + '. ' + (S.keeps.length > KEEP_MAX ? 'It goes on a shelf in the store.' : 'It goes on the rim of the nest.'), 3600); layoutHome(); save();
 }
 
 /* ---------- little tower ---------- */
@@ -364,7 +364,7 @@ function nestLife(dt) {
 }
 /* Pick who takes part. Friends are picked together when there are any. */
 function startLife(k) {
-  const H = home, off = S.offer && S.offer.id, free = H.lits.filter(f => f.l.id !== off && !f.trick), onNest = free.filter(f => f.perch < 0);
+  const H = home, off = S.offer && S.offer.id, free = H.lits.filter(f => f.l.id !== off && !f.trick && !f.room), onNest = free.filter(f => f.perch < 0);
   const pairOf = pool => { for (const a of pool) for (const b of pool) if (a !== b && areFriends(a.l.id, b.l.id)) return [a, b]; return pool.length > 1 ? playR.f() < 0.5 ? [pool[0], pool[1]] : [pool[1], pool[0]] : null; };
   let ids = null, dur = 5;
   if (k === 'chase') { const p = pairOf(onNest); if (!p) return false; ids = p; dur = 5; }
@@ -522,6 +522,6 @@ function playJournal() {
   if (j.tower) lines.push('Tallest little tower: ' + j.tower + ' high.');
   if (j.catchBest > 1) lines.push('Best run of catches: ' + j.catchBest + ' in a row.');
   if (j.spots) { const best = Object.keys(j.spotKinds || {}).sort((a, b) => j.spotKinds[b] - j.spotKinds[a])[0]; lines.push('Found ' + esc(S.pet.name) + '\'s favourite spot on ' + j.spots + (j.spots === 1 ? ' day' : ' days') + (best ? '. Most often ' + SPOTS[best] + '.' : '.')); }
-  if (S.keeps.length) lines.push('Keepsakes, ' + S.keeps.length + ' of ' + KEEP_MAX + ': ' + S.keeps.map(k => keepOf(k).name.toLowerCase() + ' from ' + k.by).join(', ') + '.');
+  if (S.keeps.length) lines.push('Keepsakes, ' + S.keeps.length + ' of ' + keepMax() + ': ' + S.keeps.map(k => keepOf(k).name.toLowerCase() + ' from ' + k.by).join(', ') + '.');
   return (lines.length ? '<h3>In the nest</h3><ul class="plain">' + lines.map(l => '<li>' + l + '</li>').join('') + '</ul>' : '') + picsJournal();
 }

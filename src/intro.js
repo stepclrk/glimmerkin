@@ -20,6 +20,7 @@ const UNLOCKS = [
   { id: 'twoways', at: 12, icon: 'biome:cloudspire', title: 'Two ways out', text: () => 'Some worlds now have two portals: a quick one near the start and the far one. Both wake with the star shards. Go the far way and the bright finish pays double.' },
   { id: 'weather', at: 14, icon: 'ob:fog', title: 'Weather', text: () => 'Worlds can now have weather for the visit, shown beside the world\'s rule. Rain fills a dry hollow into a new path, fog hides all but a few steps around you, and wind now and then pushes your Glimmerkin a step. None of it is ever needed to finish.' },
   { id: 'pot', at: 15, icon: 'treat:jelly', title: 'The cooking pot', text: () => 'Open Feed and press Cooking pot to cook three berries into a treat for ' + S.pet.name + '. You know one recipe, Glowdrop jelly. Each world type hides another, found after a quest there, or by cooking the right three berries. A wrong mix makes mush, which is eaten all the same.' },
+  { id: 'rooms', at: 16, icon: 'kin', title: 'Rooms of the nest', text: () => 'The nest has a room to each side now. Tap The store at the top left for a jar of every berry you have, the cooking pot\'s treats and a shelf for ten more keepsakes, or The sleeping nook at the top right, where littles nap in hammocks. Swipe sideways in a room to come back. Once you have looked in, resting littles wander between the rooms.' },
 ];
 const unlocked = id => { const u = UNLOCKS.find(x => x.id === id); return !u || (u.when ? u.when() : (S.quests || 0) >= u.at); };
 /* Unlocks reached but not yet shown, marked as shown. */
@@ -31,6 +32,7 @@ function openUnlocks(due, then) {
 /* What's new: for players who were here before a change, shown once. Each entry has the news version it came in,
    and is left out while the thing it tells of is still locked: the unlock sheet tells of it later. */
 const NEWS = [
+  { v: 68, need: 'rooms', icon: 'kin', title: 'Rooms of the nest', text: 'The nest has a room to each side. Tap a room\'s name at the top of the nest: the store keeps a jar of every berry, the cooking pot\'s treats and ten more keepsakes, and littles nap in hammocks in the sleeping nook. Swipe sideways in a room to come back. Resting littles wander between the rooms.' },
   { v: 67, need: 'village', icon: 'calm:0', title: 'The glooms\' cottage', text: 'Once the last chapter of the story of the glooms is told, the glooms you calmed move into a cottage of their own in Glimmer village. Tap one and it tells you where you met it.' },
   { v: 66, need: 'village', icon: 'kin', title: 'Evenings at the fire', text: 'From five until ten in the evening, Glimmer village gathers at the fire to sing. Tap a beat on open ground and everyone sings along. Keep a steady beat for eight taps or more for a proper song, which lifts your Glimmerkin\'s Joy once an evening.' },
   { v: 65, need: 'garden', icon: 'flower:bloom', title: 'The pond', text: 'Walk up to the garden pond with a Tide little: once a day it dives and comes up with berries, stardust or a seed. A frog family has come to live there too: spawn, then tadpoles, then frogs that hop between the pond and the beds.' },
