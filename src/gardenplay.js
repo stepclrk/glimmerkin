@@ -233,7 +233,7 @@ function endSeek(won) {
   A.lits.forEach(f => { if (f.hide) { f.x = f.hide.x; f.y = f.hide.y; f.hide = null; f.hop = 1; } });
   gardenHud(); A.still = 0;
   if (!won) { toast('Out they come. That was fun.', 2600); return; }
-  let line = ''; for (const f of A.lits) { const l = f.l, day = localDay(), n = l.tend && l.tend.day === day ? l.tend.n : 0; if (n >= TENDS_A_DAY) continue; const lv = littleLevel(l.xp || 0), m0 = maxSparks(l); l.tend = { day, n: n + 1 }; l.xp = (l.xp || 0) + 1; const a = littleLevel(l.xp); if (a > lv) { line += ' ' + l.name + ' reached level ' + a + (maxSparks(l) > m0 ? ', and now carries one more spark.' : '.') + grownLine(l, lv, a); f.L = lookOf(l); } }
+  let line = ''; for (const f of A.lits) { const l = f.l, day = localDay(), n = l.tend && l.tend.day === day ? l.tend.n : 0; if (n >= TENDS_A_DAY) continue; const lv = littleLevel(l.xp || 0), m0 = maxSparks(l); l.tend = { day, n: n + 1 }; l.xp = (l.xp || 0) + 1; credit(l, 'h', 1); const a = littleLevel(l.xp); if (a > lv) { line += ' ' + l.name + ' reached level ' + a + (maxSparks(l) > m0 ? ', and now carries one more spark.' : '.') + grownLine(l, lv, a); f.L = lookOf(l); } }
   S.pet.joy = clamp(S.pet.joy + 3, 0, 100); sfx('win'); A.happy = 2; save();
   toast((H.found === 1 ? 'Found you! ' : 'You found everyone! ') + S.pet.name + ' is delighted.' + line, 4200);
 }

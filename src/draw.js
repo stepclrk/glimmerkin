@@ -229,6 +229,7 @@ function drawCreature(c, L, x, y, s, t, o) {
   if (marks.includes('comet')) { const ca = (still ? 0.6 : t * 1.6) + ph; for (let i = 3; i >= 0; i--) { const a2 = ca - i * 0.22; glow(c, cx + Math.cos(a2) * w * 1.4, cy - h * 0.15 + Math.sin(a2) * h * 0.55, s * (0.13 - i * 0.025), 190 + i * 30, 100, 78, 0.9 - i * 0.2); } c.fillStyle = '#fff'; c.beginPath(); c.arc(cx + Math.cos(ca) * w * 1.4, cy - h * 0.15 + Math.sin(ca) * h * 0.55, s * 0.025, 0, TAU); c.fill(); }
   if (L.kind === 'kin' && !L.stage) { c.strokeStyle = C.line; c.lineWidth = lw * 2.2; const tp = () => { c.beginPath(); c.moveTo(cx, cy - h * 0.98); c.bezierCurveTo(cx - s * 0.02, cy - h - s * 0.16, cx + s * 0.14, cy - h - s * 0.14, cx + s * 0.08, cy - h - s * 0.05); }; tp(); c.stroke(); c.strokeStyle = C.light; c.lineWidth = lw * 1.1; tp(); c.stroke(); }
   if (L.deco) drawRare(c, L, { cx, cy, w, h, s, t, lw, still });
+  if (L.path) drawPath(c, L, { cx, cy, w, h, s, lw });
   if (L.grown) { const gy = cy - h * 0.6; glow(c, cx, gy, s * 0.2, 48, 100, 72, 0.7); c.fillStyle = '#ffe58a'; c.strokeStyle = C.line; c.lineWidth = lw * 0.7; starPath(c, cx, gy, s * 0.065, s * 0.028, 5, -Math.PI / 2); c.fill(); c.stroke(); }
   if (L.gem) { const gy = cy - h * 0.52; glow(c, cx, gy, s * 0.2, h0 + 170, 100, 72, 0.7); c.fillStyle = hsl(h0 + 170, 90, 76); c.strokeStyle = C.line; c.lineWidth = lw * 0.8; starPath(c, cx, gy, s * 0.07, s * 0.04, 2, Math.PI / 2); c.fill(); c.stroke(); }
   feats.forEach((f, i) => feat(c, f, 'front', G, fox(i)));

@@ -89,7 +89,7 @@ function makeUp(id) {
   if (f) burst(f.x, f.y - home.baseS * 0.5, 6, 220, { v: 60, size: 3 });
   if (s.ok.length < 2) { toast(l.name + ' feels better. Now the other one.', 2400); save(); return; }
   s.made = true; const a = petById(s.a), b = petById(s.b);
-  for (const x of [a, b]) if (x) x.xp = (x.xp || 0) + SQUAB_XP;
+  for (const x of [a, b]) if (x) { x.xp = (x.xp || 0) + SQUAB_XP; credit(x, 'p', SQUAB_XP); }
   if (a && b) { const k = pairKey(a.id, b.id), was = S.friends[k] || 0; S.friends[k] = was + 1; }
   S.j.madeUp = (S.j.madeUp || 0) + 1;
   for (const x of [s.a, s.b]) { const g = litOf(x); if (g) { g.moodT = 1.4; g.squash = 0.15; burst(g.x, g.y - home.baseS * 0.45, 10, 340, { kind: 'heart', v: 90, size: 4, life: 1 }); } }

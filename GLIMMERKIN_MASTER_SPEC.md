@@ -8,7 +8,7 @@ Docker port 7777, install by README command. 12 November 2026: the home screen (
 13 November 2026: a new generation (4.4.8), designed, then built the same day. 13 November 2026: sign-up opened
 to anyone, with no invite code (sections 2, 3, 5 and 8), and a guest sees a sign at the nest (section 5).
 14 November 2026: journey errands and each journey's own order of regions (4.4.2), so no two journeys ask the
-same things. 19 November 2026: using what you carry (4.4.10): a tool that would help glows, treasure vaults and locked worlds. 20 November 2026: every lock the only way through, the double moon gate, a card the first time each lock is met; two-step puzzles (the sunken chest and the dark cave); keepsakes at work (the chime door, the starfruit shrine, banners); more from what you carry (clover berries, the ember ring's courage, chime rest, decoration sets, starfruit for littles, selling spares). 20 November 2026: the story of the glooms (4.4.11), Glimmer village (4.4.12) and notes from the nest (section 5). 28 November 2026: fewer eggs and tools (4.4.6): about one quest in six finds an egg, down from one in two, and a chest seldom holds a tool the player already has three of. Both are rolled from numbers of their own, so the rest of every world is as it was. The requests board (4.4.13). The picnic basket (4.4.14). The hatchery (4.4.15). Big builds (4.4.16). 2 December 2026: rooms of the nest (4.3.7). Personalities for littles (4.3.8). Hidden littles and the Littles book (4.3.9). The nest's song (4.3.10).
+same things. 19 November 2026: using what you carry (4.4.10): a tool that would help glows, treasure vaults and locked worlds. 20 November 2026: every lock the only way through, the double moon gate, a card the first time each lock is met; two-step puzzles (the sunken chest and the dark cave); keepsakes at work (the chime door, the starfruit shrine, banners); more from what you carry (clover berries, the ember ring's courage, chime rest, decoration sets, starfruit for littles, selling spares). 20 November 2026: the story of the glooms (4.4.11), Glimmer village (4.4.12) and notes from the nest (section 5). 28 November 2026: fewer eggs and tools (4.4.6): about one quest in six finds an egg, down from one in two, and a chest seldom holds a tool the player already has three of. Both are rolled from numbers of their own, so the rest of every world is as it was. The requests board (4.4.13). The picnic basket (4.4.14). The hatchery (4.4.15). Big builds (4.4.16). 2 December 2026: rooms of the nest (4.3.7). Personalities for littles (4.3.8). Hidden littles and the Littles book (4.3.9). The nest's song (4.3.10). Grown-up paths (4.3.11).
 
 ## 1. Overview
 
@@ -85,6 +85,7 @@ source parts below into `dist/index.html`.
 | `src/persona.js` | Personalities of littles: what they say, favourite worlds, squabbles and making up |
 | `src/rare.js` | Hidden littles: rare forms decided at hatching, how they look, and the Littles book |
 | `src/song.js` | The nest's song: each kind's line, who sings, when it plays |
+| `src/path.js` | Grown-up paths: what a little has done, the path it grows into, its gift and what it wears |
 | `src/wishes.js` | The creature's daily wishes |
 | `src/intro.js` | The gentle start: what opens after how many quests, and the news for returning players |
 | `src/days.js` | Things that follow the calendar: today's world, the seasons, December's gifts |
@@ -735,6 +736,30 @@ nest's own numbers, not `Math.random`.
 
 What's new (71) tells of it. `test/song.py` checks who sings which line, twins, echoes, the Mythic's tune, the card,
 Sing, the song starting by itself only when it can be heard, asleep, and nobody home.
+
+### 4.3.11 Grown-up paths
+
+A little grows up (level 6, `GROWN_AT`) into one of three paths, by how it has spent its time (`src/path.js`):
+
+| Path | Grows from | Wears | Its gift |
+| --- | --- | --- | --- |
+| Adventurer | Quests | A satchel across the body | 2 more stardust from every quest it finishes, on the results as "brought home a souvenir" |
+| Player | Little games, little wishes, making up | A pink ribbon bow | 3 more stardust when it asks you to play its game |
+| Homebody | Berry treats, tending the garden | A daisy by one ear | Once a local day at the nest, a berry of its kind from the garden (at most three Homebodies) |
+
+Each little counts the experience it gains from each in `did` (`q`, `p`, `h`). Quest experience counts half, since
+quests give the most. The path is fixed, as `path`, the first time it is asked for once the little is grown up, which is
+the moment it grows up: the grow-up line says "Pip is all grown up, as an Adventurer." A tie goes to the path the
+little's personality leans to (bold and bossy to Adventurer; cheeky, dreamy and soft to Player; shy, tidy and peckish to
+Homebody), and so does a little with nothing counted, such as one that grew up before paths existed. A grown-up little
+keeps the star and tufts of 4.3, and its path goes with it on an adventure.
+
+Before it grows up, a little's sheet has a Growing up section saying what it is leaning to; after, a Grown up section
+names its path and gift. Littles shows "grown up, as a Player". `hbDay` keeps the day Homebodies last brought berries.
+Nothing here changes quests: an Adventurer's souvenir is stardust on coming home.
+
+What's new (72) tells of it. `test/path.py` checks paths decided by what a little did, personality's lean, the sheet
+before and after, what each wears, each gift, once a day, an older save and an adventure.
 
 ### 4.4 Quests and worlds
 
