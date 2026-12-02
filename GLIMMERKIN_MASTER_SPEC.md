@@ -188,6 +188,7 @@ The creature changes in three ways:
 
   The element with the highest pull wins: 1 for every berry of it ever eaten (`pet.ate`), 3 for each point of
   recent diet, and 2 for every visit to its world type. A tie goes to the element the creature's seed favours.
+  A seventh form, the Prismheart, opens once the family has had all six (4.4.8.2).
   Until then the journal says which form it leans towards. A save that was already Mythic before forms
   existed is given its form, from the same pull, when it loads. The HUD shows the form's name in place of
   "Mythic".
@@ -1327,6 +1328,28 @@ Glimmerkin reaches one form and forms can repeat.
 
 Saved as `crest`: `at` (when the set was finished), `by` and `form` (the Glimmerkin that finished it and its form)
 and `told` (whether the moment has been shown). It is none until then.
+
+#### 4.4.8.2 The Prismheart
+
+A seventh Mythic form, so that every generation after the crest still has a form to reach for.
+
+- **Who can.** A Glimmerkin hatched after the family earned the six-form crest (`pet.born` at or after `crest.at`).
+  The one that finished the set never can.
+- **How.** At bond level 10 it becomes a Prismheart instead of its usual form when all of these hold: it has eaten
+  at least 4 of every kind of berry (`pet.ate`), the least-eaten kind at least three quarters as often as the
+  most-eaten, and it has visited every world type (its own visits, `pet.visits`). Otherwise the usual pull decides
+  (4.2). Diet, starfruit and frostberries count as they always do.
+- **Looks.** Its body turns slowly through every colour, six lights of the forms' colours circle it, and a gem split
+  into the six colours sits on its brow.
+- **The journal**, for a Glimmerkin that can become one, adds a seventh cell and says how close it is: the least- and
+  most-eaten kinds and how many world types it has visited. The "Mythic forms" heading reads "6 of 6" once the crest
+  is earned.
+- **The family.** A Prismheart elder is named with its form like any other, and its village cottage takes the
+  village's default colour. It does not count towards the six: the crest, and "Forms in the family: N of 6", count
+  only the six.
+- **Hatching.** Under the crest, the "A new Glimmerkin" sheet says the new one can become a Prismheart and how.
+
+`FORMS.prism`, `prismBalance` and its limits (`PRISM_MIN`, `PRISM_SHARE`) live in `core.js`.
 
 **The save.** `S.pet` stays the Glimmerkin being cared for now, so nothing that reads it changes. New fields, each
 with a default in `afterLoad`:

@@ -18,9 +18,14 @@ const elder = () => S.elders.length ? S.elders[S.elders.length - 1] : null;
    for every one after, so a child is not pulled towards its parent's form. */
 const formVisits = () => S.gen > 1 ? (S.pet.visits || {}) : S.j.biomes;
 const familyForms = () => { const f = new Set(S.elders.map(e => e.form).filter(Boolean)); if (S.pet.form) f.add(S.pet.form); return f; };
+const sixHad = () => ELS.filter(el => familyForms().has(el)).length;   // of the six; the Prismheart is a seventh
+/* The Prismheart is open to a Glimmerkin hatched under the six-form crest, so never to the one that finished the set. */
+const prismOpen = () => !!S.crest && (S.pet.born || 0) >= S.crest.at;
+/* The form the Glimmerkin becomes, or leans towards: the Prismheart when it is open and balanced, else the usual. */
+const formNow = pet => pet === S.pet && prismOpen() && prismBalance(pet, formVisits()).ok ? 'prism' : formFor(pet, formVisits());
 /* A later generation's worlds go deeper (DEEP in core.js): one step for the second, two from the third on. */
 const worldDepth = () => clamp((S.gen || 1) - 1, 0, DEEP.length - 1);
-const hasCrest = () => familyForms().size >= ELS.length;
+const hasCrest = () => sixHad() >= ELS.length;
 const learnAt = k => { const e = elder(); return e && e.tricks && (e.tricks[k] || 0) >= LEARN_AT ? ELDER_LEARN : LEARN_AT; };
 
 /* Lays the starlit egg the moment the Glimmerkin is Mythic and the journey is complete, in either order. */
@@ -81,7 +86,7 @@ function askHatch() {
 }
 function hatchHeir() {
   const h = S.heir; if (!h) return; const old = S.pet, r = RNG(h.seed), was = petLook(old);
-  if (!old.form) old.form = formFor(old, formVisits());
+  if (!old.form) old.form = formNow(old);
   S.elders.push({ name: old.name, seed: old.seed, xp: Math.round(old.xp), diet: Object.assign({}, old.diet), marks: (old.marks || []).slice(), form: old.form, tricks: Object.fromEntries(Object.keys(PET_TRICKS).filter(knows).map(k => [k, LEARN_AT])), born: old.born || S.createdAt || Date.now(), done: Date.now(), quests: S.quests - (old.q0 || 0) });
   if (old.hue0 !== undefined) S.elders[S.elders.length - 1].hue0 = old.hue0;
   if (old.wear) S.elders[S.elders.length - 1].wear = old.wear;   // the elder keeps what it was wearing; the new one hatches with nothing on
@@ -92,7 +97,7 @@ function hatchHeir() {
   ensureWish(); rollPortals(true); rebuildHome(); sfx('grow'); save(); updateHud();
   burst(home.cx, home.gy - home.petS * 0.5, 50, 46, { kind: 'star', v: 200, size: 7, life: 1.2 });
   const p = S.pet;
-  openSheet('<h2>A new Glimmerkin</h2><div class="card"><canvas data-ic="kin" data-size="84"></canvas><div class="tx"><strong>' + esc(p.name) + '</strong><small>' + esc(genName(S.gen)) + ', child of ' + esc(old.name) + '</small></div></div><p>' + esc(old.name) + ' is an elder now, resting by the nest. ' + esc(p.name) + ' has its colouring' + (mark ? ' and its ' + MARKS[mark] : '') + '.</p><p class="dim">The journey starts again at Mossroot, and its worlds go deeper: more in the way of the portal, more glooms and tougher bosses. What ' + esc(p.name) + ' eats and where it travels will decide its own Mythic form.' + (familyForms().size ? ' The family has ' + familyForms().size + ' of the six so far.' : '') + '</p><div class="btns"><button class="btn main" data-do="ok">Welcome, ' + esc(p.name) + '</button></div>', { ok: closeSheet });
+  openSheet('<h2>A new Glimmerkin</h2><div class="card"><canvas data-ic="kin" data-size="84"></canvas><div class="tx"><strong>' + esc(p.name) + '</strong><small>' + esc(genName(S.gen)) + ', child of ' + esc(old.name) + '</small></div></div><p>' + esc(old.name) + ' is an elder now, resting by the nest. ' + esc(p.name) + ' has its colouring' + (mark ? ' and its ' + MARKS[mark] : '') + '.</p><p class="dim">The journey starts again at Mossroot, and its worlds go deeper: more in the way of the portal, more glooms and tougher bosses. What ' + esc(p.name) + ' eats and where it travels will decide its own Mythic form.' + (S.crest ? ' Born under the six-form crest, it can become the seventh form, a Prismheart, if it eats every kind of berry evenly and visits every world type.' : sixHad() ? ' The family has ' + sixHad() + ' of the six so far.' : '') + '</p><div class="btns"><button class="btn main" data-do="ok">Welcome, ' + esc(p.name) + '</button></div>', { ok: closeSheet });
 }
 /* ---------- the six-form crest ---------- */
 /* When the family has had every Mythic form, the crest hangs over the nest. The moment it comes there is a sheet that
@@ -126,7 +131,7 @@ function openCrest(first) {
   openSheet(first
     ? '<h2>The whole family</h2><p>With ' + esc(cr.by) + ' a ' + FORMS[cr.form].name + ', your family has had every one of the six Mythic forms. The six-form crest now hangs over the nest.</p>' + grid +
       '<div class="card"><canvas data-ic="thing:wear:circlet" data-size="52"></canvas><div class="tx"><strong>A gift from the elders</strong><small>' + CREST_DUST + ' stardust, and the six-form circlet for the wardrobe: a gold band with a light of every form.</small></div></div>' +
-      '<p class="dim">Tap the crest at any time to see who brought each form home.</p><div class="btns"><button class="btn main" data-do="ok">Wonderful</button></div>'
+      '<p class="dim">Tap the crest at any time to see who brought each form home. From the next generation on, a Glimmerkin hatched under the crest can become a seventh form: the Prismheart.</p><div class="btns"><button class="btn main" data-do="ok">Wonderful</button></div>'
     : '<h2>The six-form crest</h2><p class="dim">Each form, and the Glimmerkin who first brought it home.' + (cr.at ? ' The family finished the set on ' + longDate(cr.at) + ', when ' + esc(cr.by) + ' became a ' + FORMS[cr.form].name + '.' : '') + '</p>' + grid +
       '<div class="btns"><button class="btn main" data-do="ok">Close</button></div>', { ok: closeSheet });
 }
@@ -148,7 +153,7 @@ function familyJournal() {
   if (S.gen < 2 && !S.heir) return '';
   const forms = familyForms(), row = (ic, name, line, small) => '<div class="card"><canvas data-ic="' + ic + '" data-size="52"></canvas><div class="tx"><strong>' + esc(name) + '</strong><small>' + esc(line) + '</small><small>' + esc(small) + '</small></div></div>';
   const p = S.pet, L = petLevel(p.xp), now = (stageOf(L) >= 3 && p.form ? FORMS[p.form].name : STAGES[stageOf(L)]) + ', bond level ' + L;
-  return '<h3>The family · ' + S.gen + (S.gen === 1 ? ' generation' : ' generations') + '</h3><p class="dim">' + (S.heir ? 'A starlit egg waits in the nest. Rub it warm to hatch a new Glimmerkin. ' : '') + (worldDepth() ? 'Worlds go deeper for this generation: up to ' + DEEP[worldDepth()].gates + ' blockers on the way and bosses with up to ' + DEEP[worldDepth()].hearts + ' hearts. ' : '') + 'Forms in the family: ' + forms.size + ' of 6' + (forms.size ? ' (' + [...forms].map(f => FORMS[f].name).join(', ') + ')' : '') + '.' + (hasCrest() ? ' The six-form crest hangs over the nest' + (S.crest ? ', since ' + longDate(S.crest.at) : '') + '. Tap it to see who brought each form home.' : '') + '</p><div class="list">' +
+  return '<h3>The family · ' + S.gen + (S.gen === 1 ? ' generation' : ' generations') + '</h3><p class="dim">' + (S.heir ? 'A starlit egg waits in the nest. Rub it warm to hatch a new Glimmerkin. ' : '') + (worldDepth() ? 'Worlds go deeper for this generation: up to ' + DEEP[worldDepth()].gates + ' blockers on the way and bosses with up to ' + DEEP[worldDepth()].hearts + ' hearts. ' : '') + 'Forms in the family: ' + sixHad() + ' of 6' + (forms.size ? ' (' + [...forms].map(f => FORMS[f].name).join(', ') + ')' : '') + '.' + (hasCrest() ? ' The six-form crest hangs over the nest' + (S.crest ? ', since ' + longDate(S.crest.at) : '') + '. Tap it to see who brought each form home.' : '') + '</p><div class="list">' +
     S.elders.map((e, i) => row('elder:' + i, e.name, genName(i + 1) + ' · ' + (e.form ? FORMS[e.form].name : 'Mythic'), 'Hatched ' + longDate(e.born) + ', an elder since ' + longDate(e.done) + ', ' + e.quests + (e.quests === 1 ? ' quest' : ' quests'))).join('') +
     row('kin', p.name, genName(S.gen) + ' · ' + now, 'Hatched ' + longDate(p.born || S.createdAt) + ', ' + (S.quests - (p.q0 || 0)) + (S.quests - (p.q0 || 0) === 1 ? ' quest' : ' quests') + ' so far') + '</div>';
 }
