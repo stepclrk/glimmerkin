@@ -98,7 +98,7 @@ async def main():
         await page.wait_for_timeout(300)
         await ev(TAP, lk)
         await page.wait_for_function("k => Q.py * Q.world.W + Q.px === k && !Q.walking", arg=lk, timeout=8000)
-        rec('found', await ev("() => ({ lost: !!Q.lost, kid: Q.lostKid, toast: __toasts.filter(t => t.startsWith('A lost ')).length })"))
+        rec('found', await ev("() => ({ lost: !!Q.lost, kid: Q.lostKid, toast: __toasts.filter(t => t.startsWith('A lost ') && t.includes('It follows you now')).length })"))
         await page.wait_for_timeout(500)
         await page.screenshot(path=os.path.join(SHOTS, 'movers-3-lost.png'))
         dust0 = await ev("() => S.dust")
