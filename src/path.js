@@ -36,7 +36,7 @@ const pathGame = l => pathOf(l) === 'play' ? PLAY_DUST : 0;
 /* Homebodies bring in a berry each, once a local day, at most three. */
 function pathTick() {
   const day = localDay(); if (S.hbDay === day || scene !== 'home' || S.pet.asleep) return;
-  const hs = S.littles.filter(l => pathOf(l) === 'home').slice(0, HOME_MAX); S.hbDay = day; if (!hs.length) { save(); return; }
+  const hs = S.littles.filter(l => pathOf(l) === 'home').slice(0, HOME_MAX); S.hbDay = day; if (!hs.length) return;   // nothing brought in: kept with the next save, so opening the game saves nothing by itself
   hs.forEach(l => { S.pantry[l.kind] = (S.pantry[l.kind] || 0) + 1; });
   save(); updateHud();
   toast(hs.length === 1 ? hs[0].name + ' brought in ' + (/^[AEIOU]/.test(BERRY[hs[0].kind]) ? 'an ' : 'a ') + BERRY[hs[0].kind] + ' from the garden.' : hs.map(l => l.name).join(', ').replace(/, ([^,]*)$/, ' and $1') + ' brought in a berry each from the garden.', 3600);
