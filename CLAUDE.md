@@ -51,6 +51,7 @@ python3 test/play.py        # browser: nest play with the Glimmerkin and the lit
 python3 test/garden.py      # browser: the garden: walking, planting, tending, hidden places, the map, crosses, the vase, things
 python3 test/gardenplay.py  # browser: play in the garden: littles at play, things to tap, hide and seek, visitors, flower crowns
 python3 test/family.py      # browser: a new generation: the starlit egg, hatching, the elder, what carries on
+python3 test/crest.py       # browser: the six-form crest: the moment, its gift, tapping the crest, the circlet, an older save
 python3 test/wardrobe.py    # browser: dressing up: the wardrobe, wearing, the trader's costumes, hats on a busy head, the elder
 python3 test/room.py        # browser: more room: the burrow, moving littles and eggs, swapping eggs, adventures and their pictures
 python3 test/cloud.py       # browser: account-save behaviour against a stand-in for the Claude store

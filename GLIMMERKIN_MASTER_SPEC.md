@@ -885,7 +885,7 @@ from Skyglide. Nothing else about a bonus world is saved except the count of vis
 | Map pieces | Three reveal the rare portal | Worlds (30%), the trader |
 | Frostberries | Belly and Joy, no change of colour | December's gifts, the trader in winter |
 | Eggs | Hatch a little when rubbed warm; 15% are twins after 3 quests | Worlds (the first always; after that only about one ordinary world in three may hold one, `EGG_CHANCE`, so about one quest in six finds an egg), rare portal, the trader |
-| Costumes | Something to wear (4.4.9) | The knitted scarf when the wardrobe opens; the trader, some only in their season; the 25 December gift; Halloween week |
+| Costumes | Something to wear (4.4.9) | The knitted scarf when the wardrobe opens; the trader, some only in their season; the 25 December gift; Halloween week; the six-form crest (4.4.8.1) |
 
 Special finds are only ever placed where the current party can reach.
 
@@ -1307,8 +1307,26 @@ built when the egg hatched can still be built on any later journey, once that re
 when it hatched and became an elder, and how many quests it finished, drawn small in its last look. From the second
 generation on, the journal names the Glimmerkin's generation ("Second generation") and the HUD shows it before the
 stage, short for the narrow top bar ("Gen 2 · Hatchling"). When the family
-has had all six Mythic forms, the nest gains the six-form crest, a decoration that hangs above the nest; the
-journal marks it.
+has had all six Mythic forms, the nest gains the six-form crest (4.4.8.1).
+
+#### 4.4.8.1 The six-form crest
+
+The crest is the family's reward for having had every Mythic form, which takes at least six generations because each
+Glimmerkin reaches one form and forms can repeat.
+
+- **Where.** A gold ring with a light of each form's colour, slowly turning, hanging above the nest.
+- **The moment.** The first time the family has all six, a sheet, "The whole family", says which Glimmerkin
+  finished the set and shows the six forms, each with the Glimmerkin that first brought it home (elders oldest first,
+  then the current Glimmerkin). It comes at the nest when nothing else is open: straight after the Glimmerkin
+  becomes Mythic there, or after the quest that made it Mythic, or at start-up. It is shown once.
+- **The gift.** 300 stardust and the six-form circlet for the wardrobe (4.4.9), given once, when the set is
+  finished. A save that already had all six forms gets both when it loads, and the moment at start-up.
+- **Tapping the crest** opens "The six-form crest": the same six forms and who brought each one home, and the date
+  the family finished the set.
+- **The journal's** family section says the crest has hung over the nest since that date.
+
+Saved as `crest`: `at` (when the set was finished), `by` and `form` (the Glimmerkin that finished it and its form)
+and `told` (whether the moment has been shown). It is none until then.
 
 **The save.** `S.pet` stays the Glimmerkin being cared for now, so nothing that reads it changes. New fields, each
 with a default in `afterLoad`:
@@ -1318,6 +1336,7 @@ with a default in `afterLoad`:
 | `gen` | Which generation `S.pet` is, from 1 | 1 |
 | `elders` | Past Glimmerkins, oldest first: `name`, `seed`, `xp`, `diet`, `marks`, `form`, `tricks`, `born`, `done` (when it became an elder) and `quests`, and `wear` (4.4.9) when it is dressed | Empty |
 | `heir` | The starlit egg while it waits: `seed`, `warm`, `at` (when it was laid) | None, or laid at load when the Glimmerkin already qualifies |
+| `crest` | The six-form crest (4.4.8.1): `at`, `by`, `form`, `told` | None, or earned at load when the family already had all six forms |
 | `nestSeed` | The seed the garden is built from. `gardenSeed` and the season-only hidden place read this, not `S.pet.seed` | The current `S.pet.seed`, so every existing garden stays exactly where it is |
 | `reg.most` | The most regions ever beaten. A garden quarter opens on this, so a new journey never shuts a quarter | `reg.i` |
 | `reg.stars` | Stars on each nest piece, by region | Empty |
@@ -1361,6 +1380,7 @@ the same place takes the first off.
 | Flower garland | Neck | 3 favours | The requests board only (4.4.13): six little flowers, one of each kind |
 | Starry bow | Head | 3 favours | The requests board only (4.4.13): a big ribbon bow with stars on it |
 | Trial cape | Neck | Earned | Ten trials won (4.4.17): a short deep violet cape with a gold star at the clasp |
+| Six-form circlet | Head | Earned | The six-form crest (4.4.8.1): a thin gold band with a light of each form's colour |
 
 **Seasonal costumes.** Each season (4.4.5) brings its own. On every day the trader comes in that season it carries
 one of the season's costumes not yet owned as an extra item, after the all-year one if there is one; in summer it is

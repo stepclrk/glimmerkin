@@ -8,7 +8,7 @@ const GEN_WORDS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seve
 const genName = n => GEN_WORDS[n - 1] ? GEN_WORDS[n - 1] + ' generation' : 'Generation ' + n;
 
 function ensureFamily() {
-  if (!S.gen) S.gen = 1; S.elders = S.elders || []; if (S.heir === undefined) S.heir = null;
+  if (!S.gen) S.gen = 1; S.elders = S.elders || []; if (S.heir === undefined) S.heir = null; if (S.crest === undefined) S.crest = null;
   if (S.nestSeed === undefined) S.nestSeed = S.pet.seed;   // the garden keeps the seed it was built from
   S.reg.most = Math.max(S.reg.most || 0, S.reg.i); S.reg.stars = S.reg.stars || {};
   const p = S.pet; if (!p.born) p.born = S.createdAt || Date.now(); if (p.q0 === undefined) p.q0 = 0;
@@ -94,9 +94,45 @@ function hatchHeir() {
   const p = S.pet;
   openSheet('<h2>A new Glimmerkin</h2><div class="card"><canvas data-ic="kin" data-size="84"></canvas><div class="tx"><strong>' + esc(p.name) + '</strong><small>' + esc(genName(S.gen)) + ', child of ' + esc(old.name) + '</small></div></div><p>' + esc(old.name) + ' is an elder now, resting by the nest. ' + esc(p.name) + ' has its colouring' + (mark ? ' and its ' + MARKS[mark] : '') + '.</p><p class="dim">The journey starts again at Mossroot, and its worlds go deeper: more in the way of the portal, more glooms and tougher bosses. What ' + esc(p.name) + ' eats and where it travels will decide its own Mythic form.' + (familyForms().size ? ' The family has ' + familyForms().size + ' of the six so far.' : '') + '</p><div class="btns"><button class="btn main" data-do="ok">Welcome, ' + esc(p.name) + '</button></div>', { ok: closeSheet });
 }
-/* The six-form crest hangs above the nest once the family has had every Mythic form. */
+/* ---------- the six-form crest ---------- */
+/* When the family has had every Mythic form, the crest hangs over the nest. The moment it comes there is a sheet that
+   names who brought each form home, with a gift: stardust and the six-form circlet for the wardrobe. S.crest keeps
+   when, who finished the set, and whether the sheet has been shown. */
+const CREST_DUST = 300;
+/* The family oldest first, the Glimmerkin last, with the one that first brought each form home. */
+function crestFirsts() {
+  const fam = S.elders.map((e, i) => ({ name: e.name, form: e.form, ic: 'elder:' + i })).concat(S.pet.form ? [{ name: S.pet.name, form: S.pet.form, ic: 'kin' }] : []), out = {};
+  for (const f of fam) if (f.form && !out[f.form]) out[f.form] = f;
+  return out;
+}
+/* Earned once, the moment the sixth form arrives, or at load for a family that already had all six. */
+function checkCrest() {
+  if (S.crest || !hasCrest()) return false;
+  const firsts = crestFirsts(), last = Object.values(firsts).pop();
+  S.crest = { at: Date.now(), by: last.name, form: last.form, told: false };
+  S.dust += CREST_DUST; giveThing('wear:circlet'); save(); updateHud();
+  return true;
+}
+/* Shows the moment once, at the nest with nothing else open. */
+function tellCrest() {
+  if (!S.crest || S.crest.told || scene !== 'home' || !ui.sheet.hidden) return false;
+  S.crest.told = true; save(); sfx('win'); openCrest(true);
+  if (home.crestAt) for (let i = 0; i < 3; i++) burst(home.crestAt.x, home.crestAt.y, 12, i * 120 + 40, { kind: 'star', v: 140, size: 6, life: 1.2 });
+  return true;
+}
+function openCrest(first) {
+  const fs = crestFirsts(), cr = S.crest || {};
+  const grid = '<div class="grid">' + ELS.map(el => { const f = fs[el]; return '<div class="cell"><canvas data-ic="' + (f ? f.ic : 'berry:' + el) + '" data-size="44"></canvas><span>' + FORMS[el].name + '</span>' + (f ? '<em>' + esc(f.name) + '</em>' : '') + '</div>'; }).join('') + '</div>';
+  openSheet(first
+    ? '<h2>The whole family</h2><p>With ' + esc(cr.by) + ' a ' + FORMS[cr.form].name + ', your family has had every one of the six Mythic forms. The six-form crest now hangs over the nest.</p>' + grid +
+      '<div class="card"><canvas data-ic="thing:wear:circlet" data-size="52"></canvas><div class="tx"><strong>A gift from the elders</strong><small>' + CREST_DUST + ' stardust, and the six-form circlet for the wardrobe: a gold band with a light of every form.</small></div></div>' +
+      '<p class="dim">Tap the crest at any time to see who brought each form home.</p><div class="btns"><button class="btn main" data-do="ok">Wonderful</button></div>'
+    : '<h2>The six-form crest</h2><p class="dim">Each form, and the Glimmerkin who first brought it home.' + (cr.at ? ' The family finished the set on ' + longDate(cr.at) + ', when ' + esc(cr.by) + ' became a ' + FORMS[cr.form].name + '.' : '') + '</p>' + grid +
+      '<div class="btns"><button class="btn main" data-do="ok">Close</button></div>', { ok: closeSheet });
+}
+/* The six-form crest hangs above the nest once the family has had every Mythic form. Tap it to open its sheet. */
 function drawCrest(c, H) {
-  if (!hasCrest()) return; const x = H.cx, y = H.gy - H.baseS * 2.02 + Math.sin(T * 0.7) * 3, r = H.baseS * 0.11;
+  if (!hasCrest()) { H.crestAt = null; return; } const x = H.cx, y = H.gy - H.baseS * 2.02 + Math.sin(T * 0.7) * 3, r = H.baseS * 0.11; H.crestAt = { x, y, r };
   glow(c, x, y, r * 2.6, 46, 100, 75, 0.3); c.strokeStyle = 'rgba(255,215,102,.8)'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
   ELS.forEach((el, i) => { const a = -Math.PI / 2 + i * TAU / 6 + T * 0.1, gx = x + Math.cos(a) * r, gy = y + Math.sin(a) * r; glow(c, gx, gy, r * 0.6, EL_HUE[el], 100, 70, 0.5); c.fillStyle = hsl(EL_HUE[el], 90, 70); c.beginPath(); c.arc(gx, gy, r * 0.28, 0, TAU); c.fill(); });
 }
@@ -112,7 +148,7 @@ function familyJournal() {
   if (S.gen < 2 && !S.heir) return '';
   const forms = familyForms(), row = (ic, name, line, small) => '<div class="card"><canvas data-ic="' + ic + '" data-size="52"></canvas><div class="tx"><strong>' + esc(name) + '</strong><small>' + esc(line) + '</small><small>' + esc(small) + '</small></div></div>';
   const p = S.pet, L = petLevel(p.xp), now = (stageOf(L) >= 3 && p.form ? FORMS[p.form].name : STAGES[stageOf(L)]) + ', bond level ' + L;
-  return '<h3>The family · ' + S.gen + (S.gen === 1 ? ' generation' : ' generations') + '</h3><p class="dim">' + (S.heir ? 'A starlit egg waits in the nest. Rub it warm to hatch a new Glimmerkin. ' : '') + (worldDepth() ? 'Worlds go deeper for this generation: up to ' + DEEP[worldDepth()].gates + ' blockers on the way and bosses with up to ' + DEEP[worldDepth()].hearts + ' hearts. ' : '') + 'Forms in the family: ' + forms.size + ' of 6' + (forms.size ? ' (' + [...forms].map(f => FORMS[f].name).join(', ') + ')' : '') + '.' + (hasCrest() ? ' The six-form crest hangs over the nest.' : '') + '</p><div class="list">' +
+  return '<h3>The family · ' + S.gen + (S.gen === 1 ? ' generation' : ' generations') + '</h3><p class="dim">' + (S.heir ? 'A starlit egg waits in the nest. Rub it warm to hatch a new Glimmerkin. ' : '') + (worldDepth() ? 'Worlds go deeper for this generation: up to ' + DEEP[worldDepth()].gates + ' blockers on the way and bosses with up to ' + DEEP[worldDepth()].hearts + ' hearts. ' : '') + 'Forms in the family: ' + forms.size + ' of 6' + (forms.size ? ' (' + [...forms].map(f => FORMS[f].name).join(', ') + ')' : '') + '.' + (hasCrest() ? ' The six-form crest hangs over the nest' + (S.crest ? ', since ' + longDate(S.crest.at) : '') + '. Tap it to see who brought each form home.' : '') + '</p><div class="list">' +
     S.elders.map((e, i) => row('elder:' + i, e.name, genName(i + 1) + ' · ' + (e.form ? FORMS[e.form].name : 'Mythic'), 'Hatched ' + longDate(e.born) + ', an elder since ' + longDate(e.done) + ', ' + e.quests + (e.quests === 1 ? ' quest' : ' quests'))).join('') +
     row('kin', p.name, genName(S.gen) + ' · ' + now, 'Hatched ' + longDate(p.born || S.createdAt) + ', ' + (S.quests - (p.q0 || 0)) + (S.quests - (p.q0 || 0) === 1 ? ' quest' : ' quests') + ' so far') + '</div>';
 }
