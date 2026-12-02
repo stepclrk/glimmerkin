@@ -23,7 +23,7 @@ function eggRoom(pending) { return nestRoom() + burrowRoom() - (pending || 0); }
 function keepEgg(e) { if (nestRoom() > 0) { S.eggs.push(e); return 'nest'; } if (burrowRoom() > 0) { S.burrow.eggs.push(e); return 'burrow'; } return false; }
 const fullLine = () => S.burrow ? 'The nest and the burrow are full' : 'The nest is full';
 const GROWN_AT = 6;   // the level at which a little is all grown up: a little bigger, with side tufts and a star
-function lookOf(l) { const L = lookFor(l.kind, l.seed, l.kind2); if (littleLevel(l.xp || 0) >= GROWN_AT) L.grown = true; if (l.mark) L.marks = [l.mark]; return L; }
+function lookOf(l) { const L = lookFor(l.kind, l.seed, l.kind2); if (littleLevel(l.xp || 0) >= GROWN_AT) L.grown = true; if (l.mark) L.marks = [l.mark]; if (l.rare) rareLook(L, l.kind, l.rare); return L; }
 const grownLine = (l, b, a) => b < GROWN_AT && a >= GROWN_AT ? ' ' + l.name + ' is all grown up.' : '';
 function newGame() {
   const seed = (Math.random() * 2147483646) | 0, r = RNG(seed), kinds = r.shuffle(Object.keys(KINDS).slice()).slice(0, 2);
@@ -318,6 +318,7 @@ function paintIcons(root) {
     else if (kind === 'egg') drawItem(c, { k: 'egg', hue: +a }, m, m, size * 1.5, 0);
     else if (kind === 'thing') { c.save(); c.beginPath(); c.arc(m, m, size / 2, 0, TAU); c.clip(); drawThing(c, k.dataset.ic.slice(6), m, m, size * 0.84, 0.5); c.restore(); }
     else if (kind === 'kind') drawCreature(c, lookFor(a, 4000 + Object.keys(KINDS).indexOf(a) * 17), m, size * 0.93, size * 0.54, 0, { still: true, noShadow: true, glow: 0.2 });
+    else if (kind === 'lbook') drawBookIcon(c, a, b, b2 === '1', m, size);
     else if (kind === 'book') { c.fillStyle = '#ffcf6b'; c.strokeStyle = '#3b230c'; c.lineWidth = Math.max(1, size * 0.06); c.lineJoin = 'round'; for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(m, size * 0.28); c.quadraticCurveTo(m + sd * size * 0.2, size * 0.16, m + sd * size * 0.4, size * 0.24); c.lineTo(m + sd * size * 0.4, size * 0.76); c.quadraticCurveTo(m + sd * size * 0.2, size * 0.68, m, size * 0.8); c.closePath(); c.fill(); c.stroke(); } }
     else if (kind === 'little') { const l = petById(a) || burrowLittle(a); if (l) { const L = lookOf(l); drawCreature(c, L, m, size * 0.93, size * 0.54, 0, { still: true, noShadow: true, glow: 0.2 }); } }
     else if (kind === 'copy') { const d = a === 'theirs' ? pendingConflict : S; if (d) drawCreature(c, petLook(d.pet), m, size * 0.93, size * 0.56, 0, { still: true, noShadow: true, glow: 0.2 }); }
@@ -376,4 +377,4 @@ ui.sheet.addEventListener('click', e => {
 });
 function pips(n, max) { let s = '<span class="pips" aria-label="' + n + ' of ' + max + ' sparks">'; for (let i = 0; i < max; i++) s += '<u class="' + (i < n ? 'f' : '') + '"></u>'; return s + '</span>'; }
 function skillLine(l) { return kindsOf(l).map(k => KINDS[k].does + '. ' + KINDS[k].perk + ': ' + KINDS[k].perkText).join(' ') + (l.charm ? ' Wears the ' + CHARMS[l.charm].name.toLowerCase() + '.' : ''); }
-function kindLabel(l) { const ks = kindsOf(l); return ks.length > 1 ? 'Twin ' + ks.map(k => KINDS[k].label).join(' and ') : KINDS[l.kind].species + ' · ' + KINDS[l.kind].label; }
+function kindLabel(l) { const ks = kindsOf(l); return ks.length > 1 ? 'Twin ' + ks.map(k => KINDS[k].label).join(' and ') : rareName(l) + ' · ' + KINDS[l.kind].label; }
