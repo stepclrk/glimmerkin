@@ -47,7 +47,7 @@ python3 test/useful.py      # browser: more from what you carry: clover berries,
 python3 test/depth.py       # browser: wishes, world rules, littles together, Mythic forms, the journey, the nest
 python3 test/bonus.py       # browser: the secret door and each bonus world behind it
 python3 test/rhythm.py      # browser: the gentle start, what's new, today's world, seasons, December's gifts, friends' eggs, grown-up littles
-python3 test/play.py        # browser: nest play with the Glimmerkin and the littles
+python3 test/play.py        # browser: nest play with the Glimmerkin and the littles, every little in sight above the berry tray
 python3 test/garden.py      # browser: the garden: walking, planting, tending, hidden places, the map, crosses, the vase, things
 python3 test/gardenplay.py  # browser: play in the garden: littles at play, things to tap, hide and seek, visitors, flower crowns
 python3 test/family.py      # browser: a new generation: the starlit egg, hatching, the elder, what carries on

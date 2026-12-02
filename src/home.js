@@ -17,7 +17,7 @@ function rebuildHome() {
 }
 function layoutHome() {
   const H = home; if (!H.look) return;
-  const top = topIn + 8, bot = VH - botIn - 8, ah = bot - top;
+  const top = topIn + 8, bot = VH - botIn - 8 - (H.lift || 0), ah = bot - top;   // while feeding, the nest fits above the berry tray
   H.cx = VW / 2; H.gy = top + ah * 0.64; H.baseS = clamp(Math.min(VW * 0.36, ah * 0.29), 70, 190); H.petS = H.baseS * [0.74, 0.87, 1, 1.08][H.look.stage];
   H.rx = Math.min(VW * 0.47, 250); H.ry = H.rx * 0.2;
   // the party stands on the nest; resting littles sit on floating perches, one each, then two to a perch
@@ -31,6 +31,17 @@ function layoutHome() {
     if (f.x === undefined) { f.x = f.hx; f.y = f.hy; } f.tx = f.hx; f.ty = f.hy;
   });
 }
+/* While the berry tray is open the nest is laid out in the space above it, so every little stays in sight to take a
+   treat. The tray shows and hides at once, so the nest moves with it in the same frame; littles keep their place. */
+function trayFit() {
+  const H = home, open = scene === 'home' && !ui.tray.hidden && ui.tray.offsetHeight > 0;
+  const want = open ? Math.max(0, Math.round(VH - botIn - 8 - (ui.tray.offsetTop - 6))) : 0;
+  if (want === (H.lift || 0) || !H.look) return;
+  const off = new Map(H.lits.map(f => [f, f.x === undefined ? null : { dx: f.x - f.hx, dy: f.y - f.hy }]));
+  H.lift = want; layoutHome();
+  for (const [f, o] of off) if (o && !(H.carry && H.carry.id === f.l.id) && !f.room) { f.x = f.hx + o.dx; f.y = f.hy + o.dy; }
+}
+new MutationObserver(trayFit).observe(ui.tray, { attributes: true, attributeFilter: ['hidden'], childList: true });   // before the next frame, wherever the tray opens, closes or fills
 /* Which perch each resting little takes, and which side of it: friends share a perch when two must. */
 function seatResting(rest) {
   const fill = PERCH_FILL.slice(0, Math.min(rest.length, 8)), count = [0, 0, 0, 0]; fill.forEach(q => count[q]++);
@@ -88,7 +99,7 @@ function drawHome(dt) {
   const c = ctx, H = home, p = S.pet, pa = H.pa;
   if (T - H.skyAt > 20 || !H.skyAt) { const d = new Date(), h = d.getHours() + d.getMinutes() / 60; H.sky = skyAt(h); H.night = nightAt(h); H.skyAt = T || 0.01; }
   if (T - H.traderAt > 30 || !H.traderAt) { H.trader = traderToday(); ensureWish(); ensureLittleWish(); ensureGameAsk(); H.traderAt = T || 0.01; }
-  nestMusic(dt); nestLife(dt); touchTick(dt); roomsTick(H, dt);
+  trayFit(); nestMusic(dt); nestLife(dt); touchTick(dt); roomsTick(H, dt);
   const roomOx = -H.roomX * VW; if (roomOx) { c.save(); c.translate(roomOx, 0); }   // rooms of the nest (4.3.7): the nest slides aside
   const nf = H.night, g = c.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, H.sky[0]); g.addColorStop(1, H.sky[1]); c.fillStyle = g; c.fillRect(0, 0, VW, VH);
   if (nf > 0.02) for (const s of H.stars) { c.fillStyle = 'rgba(255,250,235,' + (nf * (0.3 + 0.7 * Math.abs(Math.sin(T * s.sp + s.ph)))).toFixed(3) + ')'; c.beginPath(); c.arc(s.x * VW, s.y * VH, s.r, 0, TAU); c.fill(); }
