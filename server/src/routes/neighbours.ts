@@ -1,0 +1,213 @@
+import { randomInt } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import { isObject, refuse, requireAccount, type Account, type Context } from '../http.js';
+import { creatureForm } from '../saves.js';
+
+/**
+ * Neighbours (spec 4.4.29). A player shares a code; another player who types it in asks to be neighbours, and once
+ * the first says yes they are. Neighbours can look at each other's nest, as a picture made from the save, and send
+ * one berry a day each way. There is no chat and no free text: the only words anyone sees are usernames and
+ * creatures' names, and only between players who chose each other.
+ */
+export const NEIGHBOURS_MAX = 24;
+export const GIFT_ITEMS = ['ember', 'tide', 'stone', 'bloom', 'gale', 'glow'] as const;
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0, O, 1 or I to mix up
+
+function newCode(): string {
+  let s = '';
+  for (let i = 0; i < 8; i++) s += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
+  return s.slice(0, 4) + '-' + s.slice(4);
+}
+/** A typed code, tidied: capitals, no spaces, the dash put back. Null when it cannot be one. */
+export function tidyCode(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const s = value.toUpperCase().replace(/[\s-]+/g, '');
+  if (s.length !== 8 || [...s].some((ch) => !CODE_ALPHABET.includes(ch))) return null;
+  return s.slice(0, 4) + '-' + s.slice(4);
+}
+/** The day on the server's clock, for one gift a day. */
+const dayOf = (t: number) => Math.floor(t / 86_400_000);
+
+const str = (v: unknown, max = 40) => (typeof v === 'string' && v.length <= max ? v : undefined);
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x.length <= 20).slice(0, 12) : undefined);
+function numMap(v: unknown): Record<string, number> | undefined {
+  if (!isObject(v)) return undefined;
+  const out: Record<string, number> = {};
+  for (const [k, x] of Object.entries(v).slice(0, 12)) if (k.length <= 12 && typeof x === 'number' && Number.isFinite(x)) out[k] = x;
+  return out;
+}
+function strMap(v: unknown): Record<string, string> | undefined {
+  if (!isObject(v)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, x] of Object.entries(v).slice(0, 6)) if (k.length <= 12 && typeof x === 'string' && x.length <= 20) out[k] = x;
+  return out;
+}
+
+/**
+ * What a neighbour sees of a nest: the creature and the littles at home, as the game needs to draw them, and nothing
+ * else from the save.
+ */
+export function nestPicture(doc: unknown): object | null {
+  if (!isObject(doc) || !isObject(doc.pet)) return null;
+  const p = doc.pet;
+  const pet = { name: str(p.name), seed: num(p.seed), xp: num(p.xp), diet: numMap(p.diet), marks: strs(p.marks), form: str(p.form, 12), wear: strMap(p.wear), hue0: num(p.hue0), asleep: p.asleep === true };
+  const littles = (Array.isArray(doc.littles) ? doc.littles : []).filter(isObject).slice(0, 8).map((l) => ({
+    name: str(l.name), kind: str(l.kind, 12), kind2: str(l.kind2, 12), seed: num(l.seed), xp: num(l.xp), rare: str(l.rare, 12), path: str(l.path, 12), mark: str(l.mark, 20),
+  }));
+  return { pet, littles, gen: num(doc.gen) ?? 1, quests: num(doc.quests) ?? 0 };
+}
+
+async function codeFor(ctx: Context, account: Account): Promise<string> {
+  const held = (await ctx.db.query('SELECT code FROM neighbour_codes WHERE account_id = $1', [account.id])).rows[0];
+  if (held) return held.code;
+  for (;;) {
+    const row = (await ctx.db.query(
+      'INSERT INTO neighbour_codes (account_id, code) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING code', [account.id, newCode()],
+    )).rows[0];
+    if (row) return row.code;
+    const again = (await ctx.db.query('SELECT code FROM neighbour_codes WHERE account_id = $1', [account.id])).rows[0];
+    if (again) return again.code;   // another request made one first
+  }
+}
+
+/** Everything the Neighbours sheet shows. */
+async function overview(ctx: Context, account: Account): Promise<object> {
+  const day = dayOf(ctx.now());
+  const mine = (await ctx.db.query(
+    `SELECT a.username, s.doc #>> '{pet,name}' AS creature, s.doc #>> '{pet,xp}' AS xp,
+            EXISTS (SELECT 1 FROM neighbours r WHERE r.account_id = n.other_id AND r.other_id = n.account_id) AS mutual,
+            EXISTS (SELECT 1 FROM gifts g WHERE g.from_id = n.account_id AND g.to_id = n.other_id AND g.day = $2) AS gifted
+       FROM neighbours n JOIN accounts a ON a.id = n.other_id LEFT JOIN saves s ON s.account_id = n.other_id
+      WHERE n.account_id = $1 ORDER BY n.created_at`,
+    [account.id, day],
+  )).rows;
+  const asks = (await ctx.db.query(
+    `SELECT a.username FROM neighbours n JOIN accounts a ON a.id = n.account_id
+      WHERE n.other_id = $1 AND NOT EXISTS (SELECT 1 FROM neighbours r WHERE r.account_id = $1 AND r.other_id = n.account_id)
+      ORDER BY n.created_at`,
+    [account.id],
+  )).rows;
+  const gifts = (await ctx.db.query(
+    `SELECT g.id, a.username AS "from", g.item FROM gifts g JOIN accounts a ON a.id = g.from_id
+      WHERE g.to_id = $1 AND g.opened_at IS NULL ORDER BY g.id`,
+    [account.id],
+  )).rows;
+  return {
+    code: await codeFor(ctx, account),
+    neighbours: mine.map((r) => ({ username: r.username, creature: r.mutual ? r.creature : null, form: r.mutual && r.xp !== null ? creatureForm(Number(r.xp) || 0) : null, mutual: r.mutual, gifted: r.gifted })),
+    asks: asks.map((r) => ({ username: r.username })),
+    gifts: gifts.map((r) => ({ id: Number(r.id), from: r.from, item: r.item })),
+    max: NEIGHBOURS_MAX,
+  };
+}
+
+/** The other account, by username, if the two are neighbours both ways. */
+async function neighbour(ctx: Context, account: Account, username: unknown): Promise<{ id: string; username: string } | null> {
+  if (typeof username !== 'string' || username.length > 40) return null;
+  return (await ctx.db.query(
+    `SELECT a.id, a.username FROM accounts a
+      WHERE lower(a.username) = lower($2)
+        AND EXISTS (SELECT 1 FROM neighbours n WHERE n.account_id = $1 AND n.other_id = a.id)
+        AND EXISTS (SELECT 1 FROM neighbours r WHERE r.account_id = a.id AND r.other_id = $1)`,
+    [account.id, username],
+  )).rows[0] ?? null;
+}
+
+export function neighbourRoutes(app: FastifyInstance, ctx: Context): void {
+  app.get('/api/neighbours', async (request, reply) => {
+    const account = await requireAccount(ctx, request, reply);
+    if (!account) return reply;
+    return reply.send(await overview(ctx, account));
+  });
+
+  // Typing in someone's code asks to be their neighbour; if they had already asked, it is a yes.
+  app.post('/api/neighbours', async (request, reply) => {
+    const account = await requireAccount(ctx, request, reply);
+    if (!account) return reply;
+    const body = isObject(request.body) ? request.body : {};
+    const code = tidyCode(body.code);
+    if (!code) return refuse(reply, 400, 'bad_code', 'A neighbour code is eight letters and numbers, like ABCD-2345. Check it and try again.');
+    const other = (await ctx.db.query('SELECT account_id FROM neighbour_codes WHERE code = $1', [code])).rows[0];
+    if (!other) return refuse(reply, 404, 'no_such_code', 'Nobody has that code. Check it with whoever gave it to you.');
+    if (other.account_id === account.id) return refuse(reply, 400, 'own_code', 'That is your own code. Give it to someone else so they can add you.');
+    const count = (await ctx.db.query('SELECT count(*)::int AS n FROM neighbours WHERE account_id = $1', [account.id])).rows[0].n;
+    const already = (await ctx.db.query('SELECT 1 FROM neighbours WHERE account_id = $1 AND other_id = $2', [account.id, other.account_id])).rows[0];
+    if (!already && count >= NEIGHBOURS_MAX) return refuse(reply, 409, 'too_many', `You have ${NEIGHBOURS_MAX} neighbours, the most there can be. Remove one first.`);
+    await ctx.db.query('INSERT INTO neighbours (account_id, other_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [account.id, other.account_id]);
+    return reply.send(await overview(ctx, account));
+  });
+
+  // Saying yes to someone who asked.
+  app.post('/api/neighbours/accept', async (request, reply) => {
+    const account = await requireAccount(ctx, request, reply);
+    if (!account) return reply;
+    const body = isObject(request.body) ? request.body : {};
+    const asker = typeof body.username === 'string' ? (await ctx.db.query(
+      `SELECT a.id FROM accounts a JOIN neighbours n ON n.account_id = a.id AND n.other_id = $1 WHERE lower(a.username) = lower($2)`,
+      [account.id, body.username],
+    )).rows[0] : null;
+    if (!asker) return refuse(reply, 404, 'no_ask', 'That player has not asked to be your neighbour.');
+    const count = (await ctx.db.query('SELECT count(*)::int AS n FROM neighbours WHERE account_id = $1', [account.id])).rows[0].n;
+    if (count >= NEIGHBOURS_MAX) return refuse(reply, 409, 'too_many', `You have ${NEIGHBOURS_MAX} neighbours, the most there can be. Remove one first.`);
+    await ctx.db.query('INSERT INTO neighbours (account_id, other_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [account.id, asker.id]);
+    return reply.send(await overview(ctx, account));
+  });
+
+  // Removing a neighbour, or saying no to one who asked, ends it both ways.
+  app.post('/api/neighbours/remove', async (request, reply) => {
+    const account = await requireAccount(ctx, request, reply);
+    if (!account) return reply;
+    const body = isObject(request.body) ? request.body : {};
+    if (typeof body.username === 'string') {
+      await ctx.db.query(
+        `DELETE FROM neighbours n USING accounts a
+          WHERE lower(a.username) = lower($2) AND ((n.account_id = $1 AND n.other_id = a.id) OR (n.account_id = a.id AND n.other_id = $1))`,
+        [account.id, body.username],
+      );
+    }
+    return reply.send(await overview(ctx, account));
+  });
+
+  // A neighbour's nest, as a picture to draw.
+  app.get('/api/neighbours/nest', async (request, reply) => {
+    const account = await requireAccount(ctx, request, reply);
+    if (!account) return reply;
+    const q = isObject(request.query) ? request.query : {};
+    const other = await neighbour(ctx, account, q.username);
+    if (!other) return refuse(reply, 404, 'not_neighbours', 'You can only visit a neighbour who has added you back.');
+    const row = (await ctx.db.query('SELECT doc FROM saves WHERE account_id = $1', [other.id])).rows[0];
+    const nest = row ? nestPicture(row.doc) : null;
+    if (!nest) return refuse(reply, 404, 'no_nest', `${other.username} has not saved a nest yet. Try again after they have played.`);
+    return reply.send({ username: other.username, nest });
+  });
+
+  // One berry a day to each neighbour.
+  app.post('/api/gifts', async (request, reply) => {
+    const account = await requireAccount(ctx, request, reply);
+    if (!account) return reply;
+    const body = isObject(request.body) ? request.body : {};
+    if (!GIFT_ITEMS.includes(body.item as (typeof GIFT_ITEMS)[number])) return refuse(reply, 400, 'bad_gift', 'A gift is one berry. Choose a berry and try again.');
+    const other = await neighbour(ctx, account, body.to);
+    if (!other) return refuse(reply, 404, 'not_neighbours', 'You can only send a gift to a neighbour who has added you back.');
+    const sent = (await ctx.db.query(
+      'INSERT INTO gifts (from_id, to_id, item, day) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING id',
+      [account.id, other.id, body.item, dayOf(ctx.now())],
+    )).rows[0];
+    if (!sent) return refuse(reply, 409, 'already_gifted', `You have already sent ${other.username} a gift today. Send another tomorrow.`);
+    return reply.send(await overview(ctx, account));
+  });
+
+  // Opening every gift waiting: they are the player's from now on, and the game adds them to the pantry.
+  app.post('/api/gifts/open', async (request, reply) => {
+    const account = await requireAccount(ctx, request, reply);
+    if (!account) return reply;
+    const rows = (await ctx.db.query(
+      `UPDATE gifts g SET opened_at = now() FROM accounts a
+        WHERE g.to_id = $1 AND g.opened_at IS NULL AND a.id = g.from_id
+        RETURNING g.id, a.username AS "from", g.item`,
+      [account.id],
+    )).rows;
+    return reply.send({ gifts: rows.map((r) => ({ id: Number(r.id), from: r.from, item: r.item })).sort((x, y) => x.id - y.id) });
+  });
+}

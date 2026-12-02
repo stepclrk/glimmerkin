@@ -8,7 +8,7 @@ Docker port 7777, install by README command. 12 November 2026: the home screen (
 13 November 2026: a new generation (4.4.8), designed, then built the same day. 13 November 2026: sign-up opened
 to anyone, with no invite code (sections 2, 3, 5 and 8), and a guest sees a sign at the nest (section 5).
 14 November 2026: journey errands and each journey's own order of regions (4.4.2), so no two journeys ask the
-same things. 19 November 2026: using what you carry (4.4.10): a tool that would help glows, treasure vaults and locked worlds. 20 November 2026: every lock the only way through, the double moon gate, a card the first time each lock is met; two-step puzzles (the sunken chest and the dark cave); keepsakes at work (the chime door, the starfruit shrine, banners); more from what you carry (clover berries, the ember ring's courage, chime rest, decoration sets, starfruit for littles, selling spares). 20 November 2026: the story of the glooms (4.4.11), Glimmer village (4.4.12) and notes from the nest (section 5). 28 November 2026: fewer eggs and tools (4.4.6): about one quest in six finds an egg, down from one in two, and a chest seldom holds a tool the player already has three of. Both are rolled from numbers of their own, so the rest of every world is as it was. The requests board (4.4.13). The picnic basket (4.4.14). The hatchery (4.4.15). Big builds (4.4.16). 2 December 2026: rooms of the nest (4.3.7). Personalities for littles (4.3.8). Hidden littles and the Littles book (4.3.9). The nest's song (4.3.10). Grown-up paths (4.3.11).
+same things. 19 November 2026: using what you carry (4.4.10): a tool that would help glows, treasure vaults and locked worlds. 20 November 2026: every lock the only way through, the double moon gate, a card the first time each lock is met; two-step puzzles (the sunken chest and the dark cave); keepsakes at work (the chime door, the starfruit shrine, banners); more from what you carry (clover berries, the ember ring's courage, chime rest, decoration sets, starfruit for littles, selling spares). 20 November 2026: the story of the glooms (4.4.11), Glimmer village (4.4.12) and notes from the nest (section 5). 28 November 2026: fewer eggs and tools (4.4.6): about one quest in six finds an egg, down from one in two, and a chest seldom holds a tool the player already has three of. Both are rolled from numbers of their own, so the rest of every world is as it was. The requests board (4.4.13). The picnic basket (4.4.14). The hatchery (4.4.15). Big builds (4.4.16). 2 December 2026: rooms of the nest (4.3.7). Personalities for littles (4.3.8). Hidden littles and the Littles book (4.3.9). The nest's song (4.3.10). Grown-up paths (4.3.11). Neighbours (4.4.29), lifting the non-goal on gifting.
 
 ## 1. Overview
 
@@ -51,7 +51,8 @@ Glimmerkin is a passion project and a showpiece for Flokr, not a commercial prod
 
 ### Non-goals
 
-- Multiplayer, trading, gifting, chat or leaderboards.
+- Multiplayer, trading, chat or leaderboards. (Gifting between neighbours was added on 2 December 2026, 4.4.29: visits
+  and one berry a day, between players who chose each other, with no free text.)
 - Payments, adverts or analytics.
 - Email addresses, real names or any other personal detail.
 - Phone apps. Glimmerkin stays a web page. A phone can keep that page on its home screen (section 5).
@@ -2229,6 +2230,36 @@ Saved in `village` as `gloomsTold` (the move has been told). What's new (news ve
 has a line on it. `test/gcottage.py` checks the cottage before and after the last chapter, with no gloom calmed, the
 three outside, the one-time line, both taps and an older village.
 
+### 4.4.29 Neighbours
+
+Players who know each other can be neighbours (`src/neighbours.js` in the game, `server/src/routes/neighbours.ts` on
+the server). Decided 2 December 2026, lifting the earlier non-goal on gifting: neighbours visit and send gifts, but
+there is still no chat, no trading and no leaderboard.
+
+- **Only with an account, on the hosted site.** Neighbours are in the journal (a Neighbours button, hosted site only).
+  A guest sees why they need an account; the game in Claude or from a file has no button.
+- **A code.** Each account has a neighbour code of eight letters and numbers, shown as two fours ("KM7Q-3XPA"), with
+  no 0, O, 1 or I. Typing someone's code in, in any case and with or without spaces or the dash, asks to be their
+  neighbour. They see "Asking to be neighbours" with Say yes and No thanks; until they say yes the asker sees "Waiting
+  for a yes" and can take it back. Two players who have both said yes are neighbours. A player has at most 24
+  (asks they have made count). Removing a neighbour, saying no, or taking an ask back ends it both ways.
+- **What a neighbour sees.** Their username and their creature's name and form, only once both have said yes. An ask
+  shows only the asker's username, to a player who gave out their code. Nothing else.
+- **Visiting.** Visit draws the neighbour's nest as a picture, the way the album draws a kept picture (4.3.1): the sky
+  at this hour, their Glimmerkin as it looks now and up to eight littles in the nest, with rare forms and grown-up
+  paths. The server builds what it sends from their save and sends only what drawing needs (`nestPicture`), never
+  the pantry, stardust or anything else. The journal counts `j.visits`.
+- **Gifts.** One berry a day to each neighbour, chosen from the pantry and taken from it once the server takes the
+  gift. A day is a day on the server's clock (UTC). Gifts wait on the server until the neighbour opens them: when the
+  game starts signed in and gifts are waiting, "Gifts from your neighbours" names who sent each, and Open puts them
+  in the pantry. Otherwise, asks waiting get a toast. The journal counts `j.sent` and `j.got`.
+- **Every refusal says what to do**: a code that cannot be one, nobody with that code, one's own code, 24 already,
+  not neighbours yet, already sent today, no connection.
+
+What's new (73, hosted only) tells of it. `server/test/neighbours.test.js` checks codes, asking, saying yes, what a
+visit carries, gifts once a day, removing, the limit and an account removed. `test/neighbours.py` drives the game
+against a stand-in for the server.
+
 ### 4.6 The save document
 
 The whole game state for one player is a single JSON object, `S` in `src/game.js`, of a few kilobytes. It
@@ -2453,6 +2484,11 @@ All bodies are JSON. All routes except sign-up and sign-in need a session.
 | `GET /api/owner/players`, `POST /api/owner/players/:id/reset`, `DELETE /api/owner/players/:id` | Manage players |
 | `GET /api/owner/summary` | Player count and when the last backup ran |
 | `GET /api/save/summary` | The creature's name and form and when it was last saved, for the account page |
+| `GET /api/neighbours` | The account's neighbour code, its neighbours (with creature and form once both said yes, and whether a gift went today), asks waiting and gifts waiting |
+| `POST /api/neighbours` | Ask to be neighbours, by `code` |
+| `POST /api/neighbours/accept`, `POST /api/neighbours/remove` | Say yes to an ask; end a neighbourship, an ask or one's own ask, both ways (by `username`) |
+| `GET /api/neighbours/nest?username=` | A neighbour's nest as a picture: their creature and littles at home, nothing else |
+| `POST /api/gifts`, `POST /api/gifts/open` | Send a neighbour one berry a day (`to`, `item`); open every gift waiting |
 
 ### Sign-in flow
 
@@ -2474,8 +2510,11 @@ All bodies are JSON. All routes except sign-up and sign-in need a session.
 | `sessions` | `token_hash`, `account_id`, `created_at`, `expires_at` |
 | `invites` | `code`, `created_at`, `used_by`, `used_at`, `cancelled_at`. No longer read or written since sign-up opened; kept so the codes already used stay on record |
 | `saves` | `account_id` (one row per account), `doc` jsonb, `saved_at`, `rev` (the copy's count, from 1), `updated_at` |
+| `neighbour_codes` | `account_id`, `code` (unique) |
+| `neighbours` | `account_id`, `other_id`, `created_at`: one row per ask; both ways makes neighbours |
+| `gifts` | `id`, `from_id`, `to_id`, `item` (a berry), `day` (UTC day, one gift a day per pair), `created_at`, `opened_at` |
 
-Removing an account removes its sessions and its save.
+Removing an account removes its sessions, its save, its code, its neighbours and asks, and gifts sent or waiting.
 
 ## 7. Integrations
 
@@ -2511,6 +2550,10 @@ Encryption is on by default at every hop the project controls.
 - **Secrets.** In the stack's environment file on the server, never in the repository.
 - **Notes from the nest.** Made on the phone from the save it already holds. Nothing about them is stored on
   the server or sent to any push service.
+- **Neighbours.** No chat and no free text. A username is shown only to a player whose code was typed in or who
+  said yes; a creature's name, form and nest picture only between two players who both said yes. The nest picture
+  is built on the server from a short list of drawing fields, never the whole save. Codes are 8 characters from 32
+  (about 10^12), made with a secure random source.
 - **Personal data.** None beyond a made-up username. The `/privacy` page says so in plain words and tells a
   parent how to have an account deleted.
 

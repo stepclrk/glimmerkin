@@ -7,6 +7,7 @@ import { refuse, type Context } from './http.js';
 import { buildId, installRoutes, withHeadTags } from './install.js';
 import { pageRoutes } from './pages.js';
 import { authRoutes } from './routes/auth.js';
+import { neighbourRoutes } from './routes/neighbours.js';
 import { ownerRoutes } from './routes/owner.js';
 import { saveRoutes } from './routes/saves.js';
 
@@ -98,6 +99,7 @@ export function buildApp(options: AppOptions): FastifyInstance {
   if (ctx) {
     authRoutes(app, ctx);
     saveRoutes(app, ctx);
+    neighbourRoutes(app, ctx);
     ownerRoutes(app, ctx);
   } else {
     app.all('/api/*', async (_request, reply) =>
