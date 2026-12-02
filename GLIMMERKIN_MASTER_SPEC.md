@@ -8,7 +8,7 @@ Docker port 7777, install by README command. 12 November 2026: the home screen (
 13 November 2026: a new generation (4.4.8), designed, then built the same day. 13 November 2026: sign-up opened
 to anyone, with no invite code (sections 2, 3, 5 and 8), and a guest sees a sign at the nest (section 5).
 14 November 2026: journey errands and each journey's own order of regions (4.4.2), so no two journeys ask the
-same things. 19 November 2026: using what you carry (4.4.10): a tool that would help glows, treasure vaults and locked worlds. 20 November 2026: every lock the only way through, the double moon gate, a card the first time each lock is met; two-step puzzles (the sunken chest and the dark cave); keepsakes at work (the chime door, the starfruit shrine, banners); more from what you carry (clover berries, the ember ring's courage, chime rest, decoration sets, starfruit for littles, selling spares). 20 November 2026: the story of the glooms (4.4.11), Glimmer village (4.4.12) and notes from the nest (section 5). 28 November 2026: fewer eggs and tools (4.4.6): about one quest in six finds an egg, down from one in two, and a chest seldom holds a tool the player already has three of. Both are rolled from numbers of their own, so the rest of every world is as it was. The requests board (4.4.13). The picnic basket (4.4.14). The hatchery (4.4.15). Big builds (4.4.16).
+same things. 19 November 2026: using what you carry (4.4.10): a tool that would help glows, treasure vaults and locked worlds. 20 November 2026: every lock the only way through, the double moon gate, a card the first time each lock is met; two-step puzzles (the sunken chest and the dark cave); keepsakes at work (the chime door, the starfruit shrine, banners); more from what you carry (clover berries, the ember ring's courage, chime rest, decoration sets, starfruit for littles, selling spares). 20 November 2026: the story of the glooms (4.4.11), Glimmer village (4.4.12) and notes from the nest (section 5). 28 November 2026: fewer eggs and tools (4.4.6): about one quest in six finds an egg, down from one in two, and a chest seldom holds a tool the player already has three of. Both are rolled from numbers of their own, so the rest of every world is as it was. The requests board (4.4.13). The picnic basket (4.4.14). The hatchery (4.4.15). Big builds (4.4.16). 2 December 2026: rooms of the nest (4.3.7).
 
 ## 1. Overview
 
@@ -97,6 +97,7 @@ source parts below into `dist/index.html`.
 | `src/pond.js` | The pond: a Tide little diving once a day, the frog family over the days |
 | `src/showers.js` | Rain showers in the garden: when they fall, watering every bed waiting, the rainbow over a hidden place |
 | `src/place.js` | Put things where you like: keepsakes, lanterns and wind chimes held and moved in the nest |
+| `src/rooms.js` | Rooms of the nest: the store and the sleeping nook beside it, going between them, and littles wandering there |
 | `src/nestsky.js` | Weather at the nest: the weather of each two hours, rain and leaves, snow-littles, wind, the rainbow |
 | `src/gcottage.js` | The glooms' cottage: calmed glooms living in the village after the last chapter |
 | `src/evening.js` | Evenings at the fire: a beat tapped on open ground, the village singing along, a proper song |
@@ -382,7 +383,7 @@ fluff from Cloudspire, glitter from Gloamglass, grit from Stonesong. The results
 (34 px of finger travel, as for hearts) rubs one bit off; when the last goes it gives a happy shake. Nothing else
 depends on it. The little keeps `muck` (`b` the world type, `n` the bits left) until it is clean.
 
-**Keepsakes.** After a finished quest, when no keepsake is waiting and fewer than eight are kept, there is a 35%
+**Keepsakes.** After a finished quest, when no keepsake is waiting and fewer than eight are kept (18 once the store is open, 4.3.7), there is a 35%
 chance that one little of the party brings home something it found there (preferring one of that world type's
 three not yet kept). The results say so. That little stands in front of the Glimmerkin holding it up until a tap
 on the little gives it over: the Glimmerkin is delighted and the keepsake sits on the back rim of the nest, eight
@@ -592,6 +593,47 @@ on the rim, in half turns, from 1.06 to 1.94), and in `place`: `lant` (degrees r
 front rim), each by world type. Nothing here changes care, quests or the balance of the game. What's new (news
 version 64) tells of it, and How it works has a line on it. `test/place.py` drags each with a real pointer and checks
 the limits, a quick tap, the save across a reload and an older save.
+
+### 4.3.7 Rooms of the nest
+
+Added 2 December 2026, in `src/rooms.js`. It opens after the sixteenth finished quest (an unlock sheet, "Rooms of the
+nest"). The nest then has a room to each side: the store to the left and the sleeping nook to the right. At the top of
+the nest, under the HUD, three dots show which of the three is on screen, with the rooms' names either side, "The
+store" to the left and "The sleeping nook" to the right, each with an arrow. A tap on a name, or a swipe that starts on
+it and goes towards the middle of the screen, slides the nest aside and the room in. In a room, a swipe sideways
+towards the nest (50 px, more across than up or down), the name "The nest" at the top, or the back button (section 5)
+goes back. Anywhere else in the nest a swipe across is still the roll over trick (4.3.1), so the two never meet. Feed
+and Sleep from a room go back to the nest first. Two fingers (4.3.2) only work in the nest itself. Every quest, garden
+or village visit comes back to the nest.
+
+- **The store.** Wooden shelves. The top shelf holds the keepsakes the nest's rim has no room for: once the store has
+  been visited, littles bring home up to 18 keepsakes (`ROOM_KEEPS`, every one there is) rather than 8. The rim keeps
+  showing the first eight, and a ninth on goes to the shelf ("It goes on a shelf in the store"). The middle shelf is the
+  pantry: a jar for each of the six berries, starfruit and frostberries, each showing how many there are. The bottom
+  shelf has the cooking pot's treats (4.3.4), once the pot is open. A tap on a keepsake tells its story, as on the rim;
+  a tap on a jar or a treat says what it is and how many, and where to use it.
+- **The sleeping nook.** A round window with the sky outside, fairy lights, and four hammocks (`NOOK_BEDS`). A little
+  in the nook naps in a hammock, with z's floating up. A tap on a hammock rocks it.
+
+**Littles wander.** Once either room has been visited (`rooms` is set), each resting little (not in the party) goes
+where the clock says, rolled from its seed every five minutes (`ROOM_SLOT`): about one time in four to the nook, one
+in five to the store (three at most there, four in the nook), otherwise the nest. One on its way hops off the side of
+the nest towards its room, and comes back the same way. A little stays in the nest whatever the clock says while the
+nest is waiting on it (holding up a keepsake, today's little wish, today's game ask, asking to go on an adventure) or
+it is busy there (carried, in a tower, in nest life, being welcomed home), and everyone comes home to the bedtime pile
+while the Glimmerkin sleeps. A little away cannot be tapped in the nest and is not picked for nest life.
+
+Nothing here changes care, quests, sparks or the balance of the game, beyond the store's shelf for more keepsakes.
+Saved as `rooms`: null until a room is first visited, then `at` (the local day) and `seen` (`store`, `nook`, each
+true once its first-visit toast has been shown). Which room a little is in is not saved. What's new (news version 68)
+tells of it, and How it works has a line on it. `test/rooms.py` checks the unlock, the names, taps and swipes both
+ways, the back button, a swipe across open sky still being a trick, the store's jars, keepsakes and treats, wandering
+littles and the party staying, rocking a hammock, Feed from a room, bedtime, a keepsake past the rim, a reload and an
+older save.
+
+The mockup's arrows sat lower in the sky; they sit in one row with the dots at the top instead, clear of the trader's
+balloon and the gift. The mockup said to swipe sideways from the nest: a swipe across open sky was already the roll
+over trick, so in the nest the swipe starts on a room's name, and only in a room does a swipe anywhere go back.
 
 ### 4.4 Quests and worlds
 
@@ -2031,7 +2073,7 @@ there, `built` the nest pieces built, `order` this journey's regions in order, `
 version shown), `today` (today's world: `day`, `done`), `j.days` (days today's world was finished), `advent` (December's gifts:
 `y`, `got`), `j.gifts` (gifts opened), `j.frost` (frostberries eaten), and on an egg `kinds`, `from` and `pair`
 (a friends' egg, with `pair` on the little it hatches and on its `away` entry) with `j.feggs` (friends' eggs laid), `j.rules` (visits made while a world's rule applied, by world type) and `j.bonus`
-(visits to each bonus world), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`, `seeds`). For things that move (4.4.19) `j.moveTold` and `j.lostHome`. For two ways out (4.4.20) `j.twoTold`. For weather (4.4.21) `j.weatherTold`. For the cooking pot (4.3.4) `pot`. For village builds (4.4.22) `village.builds`, `village.used` and `village.made`. For evenings at the fire (4.4.27) `village.sang` and `j.songs`. For the glooms' cottage (4.4.28) `village.gloomsTold`. For rain showers (4.4.23) `garden.rainFrom` and `garden.rainTold`. For the pond (4.4.26) `garden.dive`, `garden.frogs` and `j.dives`. For things put where you like (4.3.6) `place` and each keepsake's `a`. For the Saturday fair (4.4.24) `fair` and `j.fairs`, and for the flower show (4.4.25) `j.shown`.
+(visits to each bonus world), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`, `seeds`). For things that move (4.4.19) `j.moveTold` and `j.lostHome`. For two ways out (4.4.20) `j.twoTold`. For weather (4.4.21) `j.weatherTold`. For the cooking pot (4.3.4) `pot`. For rooms of the nest (4.3.7) `rooms`. For village builds (4.4.22) `village.builds`, `village.used` and `village.made`. For evenings at the fire (4.4.27) `village.sang` and `j.songs`. For the glooms' cottage (4.4.28) `village.gloomsTold`. For rain showers (4.4.23) `garden.rainFrom` and `garden.rainTold`. For the pond (4.4.26) `garden.dive`, `garden.frogs` and `j.dives`. For things put where you like (4.3.6) `place` and each keepsake's `a`. For the Saturday fair (4.4.24) `fair` and `j.fairs`, and for the flower show (4.4.25) `j.shown`.
 
 Loading and storing happens in one place: `loadLocal`, `saveLocal`, `save`, `initCloud` and `pushCloud`. That
 is the only part of the game the hosted version changes. The rule it applies stays the same: the newer of
