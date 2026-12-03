@@ -81,7 +81,8 @@ async function overview(ctx: Context, account: Account): Promise<object> {
     `SELECT a.username, s.doc #>> '{pet,name}' AS creature, s.doc #>> '{pet,xp}' AS xp,
             EXISTS (SELECT 1 FROM neighbours r WHERE r.account_id = n.other_id AND r.other_id = n.account_id) AS mutual,
             EXISTS (SELECT 1 FROM gifts g WHERE g.from_id = n.account_id AND g.to_id = n.other_id AND g.day = $2) AS gifted,
-            (SELECT m.kind FROM marks m WHERE m.from_id = n.account_id AND m.to_id = n.other_id AND m.day = $2 AND m.kind <> 'thanks' LIMIT 1) AS marked
+            (SELECT m.kind FROM marks m WHERE m.from_id = n.account_id AND m.to_id = n.other_id AND m.day = $2 AND m.kind IN ('wave', 'heart', 'flower', 'star') LIMIT 1) AS marked,
+            s.doc -> 'pet' AS pet
        FROM neighbours n JOIN accounts a ON a.id = n.other_id LEFT JOIN saves s ON s.account_id = n.other_id
       WHERE n.account_id = $1 ORDER BY n.created_at`,
     [account.id, day],
@@ -109,7 +110,7 @@ async function overview(ctx: Context, account: Account): Promise<object> {
   )).rows;
   return {
     code: await codeFor(ctx, account),
-    neighbours: mine.map((r) => ({ username: r.username, creature: r.mutual ? r.creature : null, form: r.mutual && r.xp !== null ? creatureForm(Number(r.xp) || 0) : null, mutual: r.mutual, gifted: r.gifted, marked: r.mutual ? r.marked : null })),
+    neighbours: mine.map((r) => ({ username: r.username, creature: r.mutual ? r.creature : null, form: r.mutual && r.xp !== null ? creatureForm(Number(r.xp) || 0) : null, mutual: r.mutual, gifted: r.gifted, marked: r.mutual ? r.marked : null, pet: r.mutual ? (nestPicture({ pet: r.pet }) as { pet: object } | null)?.pet ?? null : null })),
     asks: asks.map((r) => ({ username: r.username })),
     gifts: gifts.map((r) => ({ id: Number(r.id), from: r.from, item: r.item })),
     news: news.map((r) => {
@@ -266,14 +267,16 @@ export function neighbourRoutes(app: FastifyInstance, ctx: Context): void {
     const account = await requireAccount(ctx, request, reply);
     if (!account) return reply;
     const body = isObject(request.body) ? request.body : {};
-    if (!MARKS.includes(body.kind as (typeof MARKS)[number])) return refuse(reply, 400, 'bad_mark', 'Leave a wave, a heart, a flower or a sparkle.');
+    // 'fair' is sent by the game when a neighbour's Glimmerkin was in this player's Saturday fair: item is its place
+    const fair = body.kind === 'fair';
+    if (fair ? !['1', '2', '3', '4'].includes(body.item as string) : !MARKS.includes(body.kind as (typeof MARKS)[number])) return refuse(reply, 400, 'bad_mark', 'Leave a wave, a heart, a flower or a sparkle.');
     const other = await neighbour(ctx, account, body.to);
     if (!other) return refuse(reply, 404, 'not_neighbours', 'You can only leave something for a neighbour who has added you back.');
     const left = (await ctx.db.query(
-      'INSERT INTO marks (from_id, to_id, kind, day) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING id',
-      [account.id, other.id, body.kind, dayOf(ctx.now())],
+      'INSERT INTO marks (from_id, to_id, kind, item, day) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING id',
+      [account.id, other.id, body.kind, fair ? body.item : null, dayOf(ctx.now())],
     )).rows[0];
-    if (!left) return refuse(reply, 409, 'already_marked', `You have already left ${other.username} something today. Leave another tomorrow.`);
+    if (!left) return refuse(reply, 409, 'already_marked', fair ? `${other.username} has already heard about today's fair.` : `You have already left ${other.username} something today. Leave another tomorrow.`);
     return reply.send(await overview(ctx, account));
   });
 

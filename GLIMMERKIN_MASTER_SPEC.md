@@ -2220,7 +2220,8 @@ toast on walking in while there is still an entry to make. Tapping the tent or F
   score at or beyond a quarter past the goal counts in full. Leaving before playing enters nothing. It is played for
   the fair, not as the daily ask, so it pays only the fair's prize.
 - **The judging.** Three villagers enter too, named after the elders and then made up, each with an entry rolled from
-  the weekend alone. The place is one more than the entries better than yours. Every entry gets a rosette: red for
+  the weekend alone. In a best-dressed weekend, up to three neighbours' Glimmerkins (4.4.29) take the made-up
+  villagers' places first, scored by what they wear now. The place is one more than the entries better than yours. Every entry gets a rosette: red for
   first (30 stardust), blue for second (20), yellow for third (15) and green for taking part (10).
 - **One entry a weekend.** After it, the sheet shows the place and the next weekend's contest. A row of rosettes won
   shows on the fair's sheets.
@@ -2340,11 +2341,23 @@ there is still no chat, no trading and no leaderboard.
   waiting are a row that opens them. Shown is seen: the server marks them seen when the sheet opens. Marks from a
   player who is no longer a neighbour are not shown. With nothing to show, asks waiting get a toast. The Neighbours
   sheet has a row for marks still waiting. Added 3 December 2026.
+- **At the fair.** In a best-dressed weekend of the Saturday fair (4.4.24), up to three neighbours' Glimmerkins, by
+  username, are entered in place of made-up villagers (the elders keep their places), each scored by what it wears
+  now. The sheet shows them as cards ("Neighbour"), with the villagers left named under them. On entering, each
+  neighbour entered is told the place their Glimmerkin came in this player's fair: a `fair` mark, once a day per
+  pair, shown in While you were away with its rosette ("Juniper came second at annfox's fair"). It is not the day's
+  mark and has no Wave back.
+- **Dropping by.** Now and then one neighbour's Glimmerkin comes over to the nest and stays for two hours, sitting on
+  the left of the isle (the elder sits on the right). Each two hours is rolled from the time and the nest's
+  creature, with a 2 in 5 chance (`DROP`), from neighbours both ways with a nest saved; nobody comes while the
+  Glimmerkin sleeps. Tapping it opens "Tuft has come over", with Leave a wave (the day's mark) and Visit back.
+- **What the sheet knows.** The Neighbours list carries each neighbour's creature as `nestPicture` sends it (`pet`),
+  only once both have said yes, so the fair and dropping by can draw it. Both added 3 December 2026.
 - **Every refusal says what to do**: a code that cannot be one, nobody with that code, one's own code, said no
   thanks before, 24 already, not neighbours yet, already sent today, no connection.
 
 What's new (73, hosted only) tells of it. `server/test/neighbours.test.js` checks codes, asking, saying yes, what a
-visit carries, gifts once a day, removing, the limit, an account removed, a new code, no thanks, and marks. `test/neighbours.py` drives the game
+visit carries, gifts once a day, removing, the limit, an account removed, a new code, no thanks, marks and fair places. `test/nbabout.py` checks the fair and dropping by. `test/neighbours.py` drives the game
 against a stand-in for the server.
 
 ### 4.6 The save document
@@ -2601,7 +2614,7 @@ All bodies are JSON. All routes except sign-up and sign-in need a session.
 | `neighbours` | `account_id`, `other_id`, `created_at`: one row per ask; both ways makes neighbours |
 | `gifts` | `id`, `from_id`, `to_id`, `item` (a berry), `day` (UTC day, one gift a day per pair), `created_at`, `opened_at` |
 | `neighbour_blocks` | `account_id`, `other_id`, `created_at`: `account_id` said no thanks to an ask from `other_id` |
-| `marks` | `id`, `from_id`, `to_id`, `kind` (wave, heart, flower, star, or thanks), `item` (the berry a thank-you is for), `day` (one wave, heart, flower or sparkle a day per pair), `created_at`, `seen_at` |
+| `marks` | `id`, `from_id`, `to_id`, `kind` (wave, heart, flower, star, thanks, or fair), `item` (the berry a thank-you is for, or the place at a fair, 1 to 4), `day` (one wave, heart, flower or sparkle a day per pair, and one fair), `created_at`, `seen_at` |
 
 Removing an account removes its sessions, its save, its code, its neighbours and asks, its no thanks either way,
 gifts sent or waiting, and marks left either way.
