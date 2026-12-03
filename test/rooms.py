@@ -90,7 +90,8 @@ async def main():
 
         # wandering: find a slot that sends the second resting little to the nook and the first to the store
         slot = rec('slot', await ev("""() => { const [a, b] = S.littles.slice(3); for (let s = 1; s < 5000; s++) if (roomRoll(a, s) === -1 && roomRoll(b, s) === 1) { window.roomSlot = () => s; return s; } return null; }"""))
-        await page.wait_for_function("home.lits.filter(f => f.room).length === 2", timeout=4000)
+        # wait for these two in their rooms: the real clock's slot may already have sent two others away
+        await page.wait_for_function("roomLits(-1).map(f => f.l.id) + '' === S.littles[3].id && roomLits(1).map(f => f.l.id) + '' === S.littles[4].id", timeout=4000)
         rec('wander', await ev("() => ({ store: roomLits(-1).map(f => f.l.id) + '' === S.littles[3].id, nook: roomLits(1).map(f => f.l.id) + '' === S.littles[4].id, party: home.lits.filter(f => S.party.includes(f.l.id)).every(f => !f.room) })"))
         await page.wait_for_function("home.lits.filter(f => f.room).every(f => f.x < -home.baseS * 0.5 || f.x > VW + home.baseS * 0.5)", timeout=6000)
         rec('away not tapped', await ev("() => { const f = litOf(S.littles[4].id), h = homeHit({ x: f.hx, y: f.hy - home.baseS * 0.2 }); return !h || h.id !== f.l.id; }"))
