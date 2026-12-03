@@ -313,8 +313,9 @@ heart on it, a burrow friend marked "In the burrow", and a friend in the nest op
 With none it says "No friends yet." Under it, "Getting to know" lists the littles it has finished at least one
 quest with but is not yet friends with, closest first, each with five hearts, one filled for every quest
 together, and "Friends after one more quest together." (or "N more quests"). In Where to?, a party of two or
-three has a "Friends in this party" box under the party: the pairs who are friends, then each other pair with
-its hearts and how many quests it still needs. A party little with a friend in the party has a heart on its
+three has a "Friends in this party · N pairs" row under the party, which shows the closest pair still to become friends
+while folded and, opened, the pairs who are friends, then each other pair with its hearts and how many quests it
+still needs. A party little with a friend in the party has a heart on its
 portrait. Nothing new is saved for this: it all comes from `friends`. What's new (25) tells of it.
 
 **The Friends page.** The journal has a Friends button beside Take a picture. Its page lists every pair of
@@ -786,6 +787,15 @@ opens to send a little, each little's portrait has the sparks it has left under 
 pips out of the most it can carry, beside the cost of the job. The world is finished by collecting its star shards,
 which wake the exit portal, and stepping through.
 
+**Where to?** The Quest button opens Where to?, in this order: the party as one row of portraits (it scrolls sideways
+when there are more littles than fit), one line on Joy, Belly and what the party can do together, then "Friends in
+this party" as one folded row, the Rest line when the Glimmerkin is too tired or asleep, and the portals. Under the
+portals: how portals drift and how many map pieces there are, Follow a banner, then "Before you go" with the picnic
+basket as one folded row, and "Other places", a grid of small tiles for the journey, the garden, Glimmer village and
+the requests board, each with a short line. A folded row opens in place with a tap and shows a one-line summary while
+shut. Drawn again (a little swapped, a berry packed) the sheet keeps where it was scrolled to. Rearranged on 3 December
+2026 so that the portals, the main choice, come first.
+
 - **Sizes.** Nook 5x7 (2 shards), Vale 7x7 (3 shards), Realm 7x9 (3 shards).
 - **World types.** Mossroot, Emberfall, Tidehollow, Cloudspire, Gloamglass, Stonesong. Each has its own
   palette, scenery and home berry.
@@ -920,11 +930,11 @@ toys) are there from the start; the rest opens as quests are finished:
 | --- | --- | --- |
 | 1 | Today's world and wishes | Where to? has no today's world, and no wish bubble shows |
 | 2 | World rules, and dressing up (4.4.9) | Worlds are built without their rule; the journal has no Wardrobe button and the trader carries no costumes |
-| 3 | The journey and big builds (4.4.16) | Where to? has no journey card, there are no big builds, the journey's region is not held on offer, and quests do not count towards it |
+| 3 | The journey and big builds (4.4.16) | Where to? has no journey tile, there are no big builds, the journey's region is not held on offer, and quests do not count towards it |
 | 4 | Littles together, and the requests board (4.4.13) | Worlds are built without pair blockers, Where to? does not say what the party can do together, and has no requests board |
 | 5 | Treats and little wishes, little games (4.3.3), the picnic basket (4.4.14) and choosing what hatches (4.4.15) | A berry dragged onto a little does nothing, no little has a wish, no little asks to play, Where to? has no picnic basket, and no egg can be chosen for |
 | 6 | Secret doors and bonus worlds | No world hides a secret door |
-| 7 | The garden | Where to? has no garden card |
+| 7 | The garden | Where to? has no garden tile |
 
 The generator takes `noRule` and `noPair` options for this, and `test/gen.test.js` builds worlds with each held
 back. When the quest that opens something is finished, a "Something new" sheet tells of it as soon as the
@@ -1058,8 +1068,8 @@ to walk round, plant and tend. It is for beauty and collecting. It costs no spar
 can be missed, and gives nothing that changes care, quests or the balance of the game, apart from the small Joy of
 sniffing a flower or playing (see Play in the garden) and the experience a little earns by tending.
 
-**The way in.** Where to? has a card, "The garden", above the portals, which says how many flowers are in bloom and
-how many wait to be tended. "Walk in" takes the Glimmerkin and its party (up to three) there. A sleeping Glimmerkin
+**The way in.** Where to? has a tile, "The garden", under Other places, which says how many flowers wait to be tended,
+or how many are in bloom. A tap takes the Glimmerkin and its party (up to three) there. A sleeping Glimmerkin
 must be woken first. The bar holds "Seeds", which shows the seed tray, "Map", which shows the garden map, "Things",
 "Play" (see Play in the garden) and "Back to the nest". Walking onto the garden gate, where the visit starts, also goes home.
 
@@ -1795,7 +1805,7 @@ changes nothing in care, quests or the balance of the game. Elders still have no
 ever asks anything of the player.
 
 **Opening.** Once there is an elder, a "Something new" sheet tells of the village (or What's new, news version 38,
-for a player who already has one), and Where to? has a "Glimmer village" card under the garden's. It opens a scene of
+for a player who already has one), and Where to? has a "Glimmer village" tile beside the garden's. It opens a scene of
 its own (`scene` "village") with the quest header (name, number of elders and the generation, a hint) and a bar of
 "Elders", "The fire" and "Back to the nest". The back button leaves it as it leaves the garden.
 
@@ -1821,8 +1831,8 @@ and the save.
 ### 4.4.13 The requests board
 
 Added 28 November 2026, in `src/requests.js`, so that what the player collects has somewhere to go. Once it has opened
-(the fourth finished quest, see 4.4.3), Where to? has a card, "The requests board", under the garden's and the
-village's: how many of today's three requests are filled, and how many favours there are to spend. Its border turns
+(the fourth finished quest, see 4.4.3), Where to? has a tile, "The requests board", beside the garden's and the
+village's: how many of today's three requests are filled (the board itself shows the favours to spend). Its border turns
 gold when a request can be filled now. Nothing on the board can be lost or missed for good.
 
 **Requests.** Each local day friends of the nest pin up three, rolled from the day and the creature's seed the first
@@ -1869,7 +1879,8 @@ the costumes, a new day and an older save.
 Added 28 November 2026, in `src/picnic.js`, so that berries have a use on quests. It opens with treats (the fifth
 finished quest, see 4.4.3).
 
-**Packing.** Where to? has "Picnic basket · 2 of 3" under the party: three places, and under them each berry the pantry
+**Packing.** Where to? has "Picnic basket · 2 of 3" under Before you go, a folded row naming the packed berries; opened,
+it shows three places, and under them each berry the pantry
 holds beyond those already packed, with how many. A tap on a berry packs it; a tap on a packed berry takes it out.
 Nothing leaves the pantry while packing. The basket stays packed the same way for the next quest (`basket`, up to three
 berry kinds), and a packed berry the pantry no longer holds is shown faded and stays at home.

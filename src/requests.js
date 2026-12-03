@@ -103,10 +103,6 @@ function favourBuy(id) {
   S.favours -= f.cost; giveThing(id); sfx('buy'); save(); updateHud(); if (scene === 'home') rebuildHome();
   toast(thingName(id) + (id.startsWith('wear:') ? ' went into the wardrobe.' : ' is yours.'), 3200);
 }
-function requestsCard() {
-  const R = todaysRequests(), n = R.done.filter(Boolean).length, can = R.list.some((q, i) => !R.done[i] && reqHave(q) >= q.n);
-  return '<button class="card" data-do="requests"' + (can ? ' style="border-color:var(--lantern)"' : '') + '><canvas data-ic="board" data-size="44"></canvas><span class="tx"><strong>The requests board</strong><small>' + (n >= REQ_A_DAY ? 'All three filled today. New requests tomorrow.' : n + ' of ' + REQ_A_DAY + ' filled today' + (can ? ', and you can fill another now.' : '.')) + ' ' + favLine() + '</small></span><span class="tag">Open</span></button>';
-}
 const favLine = () => S.favours + (S.favours === 1 ? ' favour' : ' favours') + ' to spend.';
 function openRequests(back) {
   const R = todaysRequests();

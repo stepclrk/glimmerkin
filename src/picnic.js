@@ -20,7 +20,7 @@ function basketBlock() {
   for (let i = 0; i < BASKET_MAX; i++) { const el = S.basket[i], ok = el && ready.includes(el);
     slots.push(el ? '<button class="pick in" data-do="unpack" data-i="' + i + '" aria-label="Take the ' + BERRY[el] + ' out"' + (ok ? '' : ' style="opacity:.4"') + '><canvas data-ic="berry:' + el + '" data-size="30"></canvas>' + BERRY[el] + '</button>' : '<button class="pick" disabled style="opacity:.5"><span style="font-size:22px;line-height:30px">+</span>Empty</button>'); }
   const pantry = ELS.filter(el => (S.pantry[el] || 0) > S.basket.filter(b => b === el).length);
-  return '<h3>Picnic basket · ' + S.basket.length + ' of ' + BASKET_MAX + '</h3><p class="dim">Pack berries to give your littles sparks on the way: two for a little\'s own berry, one for any other. Anything left comes home.</p><div class="party">' + slots.join('') + '</div>' +
+  return '<p class="dim" style="margin-top:8px">Pack berries to give your littles sparks on the way: two for a little\'s own berry, one for any other. Anything left comes home.</p><div class="party">' + slots.join('') + '</div>' +
     (S.basket.length < BASKET_MAX ? (pantry.length ? '<div class="foods" style="margin-top:6px">' + pantry.map(el => '<button class="food" data-do="pack" data-el="' + el + '" aria-label="Pack a ' + BERRY[el] + '"><canvas data-ic="berry:' + el + '" data-size="26"></canvas>' + ((S.pantry[el] || 0) - S.basket.filter(b => b === el).length) + '</button>').join('') + '</div>' : '<p class="dim">The pantry has no more berries to pack.</p>') : '');
 }
 function basketPack(el) { if (S.basket.length >= BASKET_MAX || !ELS.includes(el) || (S.pantry[el] || 0) <= S.basket.filter(b => b === el).length) return; S.basket.push(el); sfx('pick'); save(); }
