@@ -20,7 +20,8 @@ const WEAR = {
   bow: { name: 'Starry bow', slot: 'head', text: 'A big ribbon bow, scattered with stars.', price: 0, favour: 3 },
   // earned only
   cape: { name: 'Trial cape', slot: 'neck', text: 'Deep violet, with a gold star at the clasp.', price: 0, trials: 10 },
-  circlet: { name: 'Six-form circlet', slot: 'head', text: 'A gold band with a light of every form.', price: 0, crest: true }
+  circlet: { name: 'Six-form circlet', slot: 'head', text: 'A gold band with a light of every form.', price: 0, crest: true },
+  kerchief: { name: 'Neighbour\'s neckerchief', slot: 'neck', text: 'Red with white spots, and a heart where it ties.', price: 0, neighbour: true }
 };
 const WEAR_IDS = Object.keys(WEAR);
 const WEAR_SLOTS = ['body', 'neck', 'face', 'head'];   // drawn in this order
@@ -31,7 +32,7 @@ function ensureWardrobe() { S.wardrobe = Array.isArray(S.wardrobe) ? S.wardrobe.
 /* The scarf is the wardrobe's gift: owned as soon as the wardrobe opens. */
 const wearOwned = id => id === 'scarf' ? unlocked('wardrobe') : S.wardrobe.includes(id);
 /* Where a costume not yet owned comes from, for the wardrobe's dimmed cards. */
-const wearWhere = id => { const it = WEAR[id]; return it.crest ? 'Given when the family has had all six Mythic forms.' : it.trials ? 'Earned by winning ' + it.trials + ' trials.' : it.favour ? 'From the requests board, for ' + it.favour + ' favours.' : it.gift ? 'Comes in ' + it.gift + '.' : it.season ? 'With the wandering trader in ' + it.season + '.' : 'Sometimes with the wandering trader.'; };
+const wearWhere = id => { const it = WEAR[id]; return it.neighbour ? 'Given when you and a neighbour reach four hearts, on the hosted game.' : it.crest ? 'Given when the family has had all six Mythic forms.' : it.trials ? 'Earned by winning ' + it.trials + ' trials.' : it.favour ? 'From the requests board, for ' + it.favour + ' favours.' : it.gift ? 'Comes in ' + it.gift + '.' : it.season ? 'With the wandering trader in ' + it.season + '.' : 'Sometimes with the wandering trader.'; };
 /* The season's costumes not yet owned, which the trader carries as an extra item. */
 const wearInSeason = () => WEAR_IDS.filter(k => WEAR[k].season === seasonNow() && !wearOwned(k));
 /* Halloween week: the ghost sheet turns up in the wardrobe by itself. */
@@ -165,6 +166,17 @@ Object.assign(WEAR_DRAW, {
       c.beginPath(); c.moveTo(cx + sd * s * 0.02, y + s * 0.02); c.lineTo(cx + sd * w * 0.3, y + s * 0.2); c.lineTo(cx + sd * w * 0.18, y + s * 0.2); c.lineTo(cx + sd * w * 0.24, y + s * 0.13); c.closePath(); c.fillStyle = '#5f50e0'; c.fill(); wearLine(c, G, 0.8); }
     c.fillStyle = '#9d92ff'; c.beginPath(); c.ellipse(cx, y, s * 0.05, s * 0.06, 0, 0, TAU); c.fill(); wearLine(c, G);
     c.fillStyle = '#ffe27a'; for (const [dx, dy, r] of [[-0.45, -0.08, 0.03], [-0.25, -0.12, 0.02], [0.4, -0.09, 0.03], [0.55, -0.02, 0.018]]) { starPath(c, cx + dx * w, y + dy * s, s * r, s * r * 0.45, 5, -Math.PI / 2); c.fill(); }
+  },
+  /* A red spotted neckerchief: a triangle hanging at the front from a knot, with a little heart at the knot. */
+  kerchief(c, G) {
+    const { cx, cy, w, h, s } = G, y0 = cy + h * 0.3, sw = G.still ? 0 : Math.sin(G.t * 2 + G.ph) * s * 0.01;
+    c.beginPath(); c.moveTo(cx - w * 0.78, y0 - s * 0.02); c.quadraticCurveTo(cx, y0 + s * 0.1, cx + w * 0.78, y0 - s * 0.02);
+    c.lineTo(cx + w * 0.3, y0 + s * 0.12); c.quadraticCurveTo(cx + sw, y0 + s * 0.4, cx + sw, y0 + s * 0.42); c.quadraticCurveTo(cx + sw, y0 + s * 0.4, cx - w * 0.3, y0 + s * 0.12); c.closePath();
+    c.fillStyle = '#d9413f'; c.fill(); wearLine(c, G);
+    c.save(); c.clip(); c.fillStyle = '#fff4ea';
+    for (const [dx, dy] of [[-0.5, 0.02], [0.5, 0.02], [-0.18, 0.16], [0.18, 0.16], [0, 0.3], [-0.3, 0.07], [0.3, 0.07]]) { c.beginPath(); c.arc(cx + dx * w, y0 + dy * s, s * 0.018, 0, TAU); c.fill(); }
+    c.restore();
+    const hy = y0 + s * 0.05, hs = s * 0.05; c.fillStyle = '#ff8fb3'; c.beginPath(); c.moveTo(cx, hy + hs * 0.9); c.bezierCurveTo(cx - hs * 1.4, hy - hs * 0.1, cx - hs * 0.6, hy - hs * 1.2, cx, hy - hs * 0.35); c.bezierCurveTo(cx + hs * 0.6, hy - hs * 1.2, cx + hs * 1.4, hy - hs * 0.1, cx, hy + hs * 0.9); c.fill(); wearLine(c, G, 0.6);
   },
   /* A thin gold band round the top of the head, with a light of each form's colour along the front. */
   circlet(c, G) {

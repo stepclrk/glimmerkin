@@ -152,6 +152,15 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
       ALTER TABLE neighbour_codes ADD COLUMN wants jsonb, ADD COLUMN wants_day integer;
     `,
   },
+  {
+    // Neighbour hearts: a visit counts as a day spent together, once a day, already seen so it is never news.
+    id: '009_visit_days',
+    sql: `
+      CREATE UNIQUE INDEX marks_visit_a_day ON marks (from_id, to_id, day) WHERE kind = 'visit';
+      CREATE INDEX marks_pair ON marks (from_id, to_id);
+      CREATE INDEX gifts_pair ON gifts (from_id, to_id);
+    `,
+  },
 ];
 
 /** Bring the database up to date. Safe to run from several processes at once. */

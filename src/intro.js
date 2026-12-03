@@ -32,6 +32,7 @@ function openUnlocks(due, then) {
 /* What's new: for players who were here before a change, shown once. Each entry has the news version it came in,
    and is left out while the thing it tells of is still locked: the unlock sheet tells of it later. */
 const NEWS = [
+  { v: 78, hosted: true, icon: 'present', title: 'Neighbour hearts', text: 'Each day you and a neighbour do something for each other, a visit, a wave, a gift or a sleepover, adds to your hearts. Sleepovers open at two hearts. At four you are best neighbours, and both of you get a matching neckerchief for the wardrobe.' },
   { v: 77, hosted: true, icon: 'present', title: 'Gifts worth sending', text: 'A gift to a neighbour can now be a seed, a spare tool or charm, or a copy of a picture from your journal, as well as a berry. What their requests board asks for today is marked, and a gift like that fills the request when they open it.' },
   { v: 76, hosted: true, icon: 'present', title: 'Sleepovers', text: 'A little can stay a night with a neighbour. Open Neighbours in the journal and press Sleepover. Once they say yes it goes, and comes home the next morning with a picture and maybe a new friend. A neighbour\'s little staying with you sits on a cloud over your nest.' },
   { v: 75, hosted: true, icon: 'present', title: 'Neighbours out and about', text: 'In a best-dressed weekend at the Saturday fair, your neighbours\' Glimmerkins are entered as they are dressed, and each hears how it did. Now and then a neighbour\'s Glimmerkin drops by your nest for a while: tap it to wave or visit back.' },
