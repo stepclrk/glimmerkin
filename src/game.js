@@ -376,8 +376,9 @@ let sheetHandlers = {}, sheetOnClose = null;
 /* A sheet that opens with a title keeps it in a bar at the top while the sheet scrolls, with a close button that
    does what tapping outside the sheet does. The last row of buttons stays at the bottom (the CSS pins it). */
 function sheetHead() {
-  const h = ui.sheet.firstElementChild; if (!h || h.tagName !== 'H2') return;
-  const bar = document.createElement('div'); bar.className = 'shead'; ui.sheet.insertBefore(bar, h); bar.appendChild(h);
+  let h = ui.sheet.firstElementChild; if (h && h.tagName === 'DIV' && h.firstElementChild && h.firstElementChild.tagName === 'H2') h = h.firstElementChild;   // a sheet in a wrapper, like the cooking pot's
+  if (!h || h.tagName !== 'H2') return;
+  const bar = document.createElement('div'); bar.className = 'shead'; h.parentNode.insertBefore(bar, h); bar.appendChild(h);
   const x = document.createElement('button'); x.className = 'shx'; x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.textContent = '✕';
   x.addEventListener('click', () => { if (!ui.sheet.dataset.lock) closeSheet(); }); bar.appendChild(x);
 }

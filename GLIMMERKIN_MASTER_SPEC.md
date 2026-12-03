@@ -370,6 +370,13 @@ near a gloom that scares its kind), the feather (the wearer can fly to fetch) or
 stardust and berries come in twos). Once the Glimmerkin has every starfruit mark, a starfruit can go to a little
 instead and gives it a mark of its own (4.4.10).
 
+**Your littles.** The Littles button opens Your littles: a grid of tiles, two across, one for each little at home, with
+its portrait, name, kind (or its rare form, or "Twin" and its two kinds) and level, what it does in a few words ("Dispels
+shadow veils"), its sparks as pips, and a Party badge on those in the party, whose tiles are edged in mint. A tap opens
+the little's own sheet, which has everything else: its full skill and perk, its personality, its path, its friends and
+its charm. Under the grid come the nest's song, the eggs, littles away, and Done and Play copy me, pinned at the bottom.
+Rearranged 3 December 2026 (it had been a list of cards with four or five lines of small print each).
+
 ### 4.3.1 Nest play
 
 More ways to be with the Glimmerkin and the littles in the nest. None of it changes quests, sparks or the balance
@@ -565,7 +572,9 @@ berries that make a recipe make its treat; any other three make mush. Six recipe
 
 Glowdrop jelly is known from the start. Each other recipe is found after a finished quest in its own world type, two
 times in five (`RECIPE_FIND`), said on the quest's last sheet, or by cooking its three berries without knowing it ("A
-new recipe!"). Unknown recipes show as empty slots, saying where they are found. Treats are kept until eaten, each with
+new recipe!"). The sheet runs: treats to eat, In the pot with the berries to pick, then "Recipes · N of 6" with a card for each
+recipe known and one line for the rest, "Still to find: N", with a chip naming the world type of each; Empty it and Cook
+it stay pinned at the bottom (rearranged 3 December 2026; unknown recipes had each had an empty card). Treats are kept until eaten, each with
 an "Eat" button: the Glimmerkin eats it. Mush raises Joy by 5. The crumble's spark and the pie's stardust wait for the
 next quest (`next`), and that quest's start and last sheet say so.
 
@@ -773,7 +782,7 @@ Homebody), and so does a little with nothing counted, such as one that grew up b
 keeps the star and tufts of 4.3, and its path goes with it on an adventure.
 
 Before it grows up, a little's sheet has a Growing up section saying what it is leaning to; after, a Grown up section
-names its path and gift. Littles shows "grown up, as a Player". `hbDay` keeps the day Homebodies last brought berries.
+names its path and gift. A little's sheet shows "grown up, as a Player". `hbDay` keeps the day Homebodies last brought berries.
 Nothing here changes quests: an Adventurer's souvenir is stardust on coming home.
 
 What's new (72) tells of it. `test/path.py` checks paths decided by what a little did, personality's lean, the sheet
