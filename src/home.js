@@ -99,7 +99,7 @@ function drawHome(dt) {
   const c = ctx, H = home, p = S.pet, pa = H.pa;
   if (T - H.skyAt > 20 || !H.skyAt) { const d = new Date(), h = d.getHours() + d.getMinutes() / 60; H.sky = skyAt(h); H.night = nightAt(h); H.skyAt = T || 0.01; }
   if (T - H.traderAt > 30 || !H.traderAt) { H.trader = traderToday(); ensureWish(); ensureLittleWish(); ensureGameAsk(); H.traderAt = T || 0.01; }
-  trayFit(); nestMusic(dt); nestLife(dt); touchTick(dt); roomsTick(H, dt);
+  trayFit(); nestMusic(dt); nestLife(dt); personaTick(dt); touchTick(dt); roomsTick(H, dt);
   const roomOx = -H.roomX * VW; if (roomOx) { c.save(); c.translate(roomOx, 0); }   // rooms of the nest (4.3.7): the nest slides aside
   const nf = H.night, g = c.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, H.sky[0]); g.addColorStop(1, H.sky[1]); c.fillStyle = g; c.fillRect(0, 0, VW, VH);
   if (nf > 0.02) for (const s of H.stars) { c.fillStyle = 'rgba(255,250,235,' + (nf * (0.3 + 0.7 * Math.abs(Math.sin(T * s.sp + s.ph)))).toFixed(3) + ')'; c.beginPath(); c.arc(s.x * VW, s.y * VH, s.r, 0, TAU); c.fill(); }
@@ -224,6 +224,7 @@ function drawLittle(c, f, s, mood, lookX) {
   }
   drawCreature(c, f.L, x, y, s, T, { lift, mood: tr ? 'happy' : mood, squash: f.squash || 0, look: { x: lookX, y: 0 } });
   if (f.l.muck) drawMuck(c, f, x, y, s, lift);
+  if (huffy(f.l.id)) drawHuff(c, x, y - lift, s);
   if (!tr) return;
   const mx = x + lookX * s * 0.2, my = y - lift - s * 0.42, a = Math.sin(Math.min(1, u * 1.3) * Math.PI);
   if (k === 'ember') flame(c, mx + lookX * s * 0.2, my - s * 0.05, s * 0.2 * a, T, 0);
@@ -235,6 +236,7 @@ function strokeLittle(id) {
   const f = litOf(id), H = home; if (!f) return; f.moodT = 0.9; f.squash = 0.08; if (f.l.muck) rubClean(f);
   parts.push({ x: H.ptr ? H.ptr.x : f.x, y: (H.ptr ? H.ptr.y : f.y - H.baseS * 0.4) - 12, vx: rnd(-16, 16), vy: -55, g: 0, life: 0, max: 0.8, kind: 'heart', h: 340, size: 5 });
   if (H.strokes++ % 4 === 0) sfx('purr');
+  makeUp(id);
 }
 /* Two quick taps: the little shows off the trick of its kind. A twin takes turns with its two. */
 function littleTrick(id) {
@@ -315,7 +317,7 @@ function hatch(i) {
   kindsOf(l).forEach(k => { S.j.kinds[k] = true; }); if (kind2) S.j.twins = (S.j.twins || 0) + 1;
   const eg = home.eggs[i]; if (eg) burst(eg.x, eg.y - 20, e.twin ? 60 : 36, e.hue, { kind: 'star', v: 190, size: 7, life: 1 });
   sfx('grow'); rebuildHome(); gainXp(e.twin ? 12 : 5); save(); updateHud();
-  openSheet('<h2>' + (kind2 ? 'A twin hatched' : 'The egg hatched') + '</h2><div class="card"><canvas data-ic="little:' + l.id + '" data-size="84"></canvas><div class="tx"><strong>' + esc(l.name) + '</strong><small>' + esc(kindLabel(l)) + (kind2 ? ' little, with both skills' : ' little') + '</small><small>' + esc(skillLine(l)) + '</small></div></div>' + (e.from ? '<p>Born to friends ' + esc(e.from.join(' and ')) + '.</p>' : '') + '<p class="dim">' + (S.party.includes(l.id) ? esc(l.name) + ' has joined your party.' : 'Your party is full. Swap ' + esc(l.name) + ' in from Littles.') + '</p><div class="btns"><button class="btn main" data-do="ok">Welcome, ' + esc(l.name) + '</button></div>', { ok: closeSheet });
+  openSheet('<h2>' + (kind2 ? 'A twin hatched' : 'The egg hatched') + '</h2><div class="card"><canvas data-ic="little:' + l.id + '" data-size="84"></canvas><div class="tx"><strong>' + esc(l.name) + '</strong><small>' + esc(kindLabel(l)) + (kind2 ? ' little, with both skills' : ' little') + '</small><small>' + esc(skillLine(l)) + '</small></div></div><p>' + esc(l.name) + ' is ' + personaWord(l) + ': ' + esc(PERSONAS[persona(l)].text.charAt(0).toLowerCase() + PERSONAS[persona(l)].text.slice(1)) + '</p>' + (e.from ? '<p>Born to friends ' + esc(e.from.join(' and ')) + '.</p>' : '') + '<p class="dim">' + (S.party.includes(l.id) ? esc(l.name) + ' has joined your party.' : 'Your party is full. Swap ' + esc(l.name) + ' in from Littles.') + '</p><div class="btns"><button class="btn main" data-do="ok">Welcome, ' + esc(l.name) + '</button></div>', { ok: closeSheet });
 }
 function eat(elm) {
   const p = S.pet, m = petMouth();
@@ -430,7 +432,7 @@ function openLittle(id) {
   const l = petById(id); if (!l) return; const inP = S.party.includes(id), L = littleLevel(l.xp || 0);
   const pick = (k, label, n) => '<button class="pick ' + ((l.charm || '') === k ? 'in' : '') + '" data-do="charm" data-k="' + k + '"' + (k && !n && l.charm !== k ? ' disabled style="opacity:.35"' : '') + '>' + (k ? '<canvas data-ic="thing:charm:' + k + '" data-size="40"></canvas>' : '<span style="height:40px;display:grid;place-items:center;font-size:20px">–</span>') + label + (k ? ' ×' + n : '') + '</button>';
   const any = Object.keys(CHARMS).some(k => S.charms[k] > 0) || l.charm;
-  openSheet('<div class="card"><canvas data-ic="little:' + l.id + '" data-size="84"></canvas><div class="tx"><strong>' + esc(l.name) + '</strong><small>' + esc(kindLabel(l)) + ' · Lv ' + L + (L >= GROWN_AT ? ', grown up' : '') + ' · ' + maxSparks(l) + ' sparks</small><small>' + esc(skillLine(l)) + '</small></div></div>' + (littleWishLive() && S.lwish.id === id ? '<p class="dim">Wishes for ' + esc(littleWishText(S.lwish)) + '.</p>' : '') + friendsSection(id) + starfruitSection(l) + gameSection(l) + '<h3>Charm</h3>' + (any ? '<div class="party">' + pick('', 'None', 0) + Object.keys(CHARMS).map(k => pick(k, CHARMS[k].name, S.charms[k] || 0)).join('') + '</div>' + (l.charm ? '<p class="dim" style="margin-top:8px">' + esc(CHARMS[l.charm].text) + '</p>' : '') : '<p class="dim">No charms yet. They turn up in far corners of worlds and in the trader\'s basket.</p>') + (S.burrow && burrowRoom() > 0 && S.littles.length > 1 || canGo(l) ? '<div class="btns">' + (S.burrow && burrowRoom() > 0 && S.littles.length > 1 ? '<button class="btn" data-do="burrow">Move to the burrow</button>' : '') + (canGo(l) ? '<button class="btn" data-do="adv">Go on an adventure</button>' : '') + '</div>' : '') + '<div class="btns"><button class="btn" data-do="back">Back</button><button class="btn main" data-do="party">' + (inP ? 'Rest at the nest' : 'Add to party') + '</button></div>', {
+  openSheet('<div class="card"><canvas data-ic="little:' + l.id + '" data-size="84"></canvas><div class="tx"><strong>' + esc(l.name) + '</strong><small>' + esc(kindLabel(l)) + ' · Lv ' + L + (L >= GROWN_AT ? ', grown up' : '') + ' · ' + maxSparks(l) + ' sparks</small><small>' + esc(skillLine(l)) + '</small></div></div>' + personaSection(l) + (littleWishLive() && S.lwish.id === id ? '<p class="dim">Wishes for ' + esc(littleWishText(S.lwish)) + '.</p>' : '') + friendsSection(id) + starfruitSection(l) + gameSection(l) + '<h3>Charm</h3>' + (any ? '<div class="party">' + pick('', 'None', 0) + Object.keys(CHARMS).map(k => pick(k, CHARMS[k].name, S.charms[k] || 0)).join('') + '</div>' + (l.charm ? '<p class="dim" style="margin-top:8px">' + esc(CHARMS[l.charm].text) + '</p>' : '') : '<p class="dim">No charms yet. They turn up in far corners of worlds and in the trader\'s basket.</p>') + (S.burrow && burrowRoom() > 0 && S.littles.length > 1 || canGo(l) ? '<div class="btns">' + (S.burrow && burrowRoom() > 0 && S.littles.length > 1 ? '<button class="btn" data-do="burrow">Move to the burrow</button>' : '') + (canGo(l) ? '<button class="btn" data-do="adv">Go on an adventure</button>' : '') + '</div>' : '') + '<div class="btns"><button class="btn" data-do="back">Back</button><button class="btn main" data-do="party">' + (inP ? 'Rest at the nest' : 'Add to party') + '</button></div>', {
     back: openLittles, party: () => { toggleParty(id); openLittle(id); }, star: () => feedLittleStar(id), friend: d => openLittle(d.id), game: () => playLittleGame(id), burrow: () => sendToBurrow(id), adv: () => openLetGo(id),
     charm: d => { const k = d.k || null; if (l.charm === k) return; if (k && !(S.charms[k] > 0)) return; if (l.charm) S.charms[l.charm] = (S.charms[l.charm] || 0) + 1; if (k) S.charms[k]--; l.charm = k; if (!k) delete l.charm; sfx('pick'); save(); openLittle(id); }
   });
@@ -573,7 +575,7 @@ function homeUp() {
   else if (k === 'vase') openVase();
   else if (k === 'lit' && S.offer && S.offer.id === q.hit.id) acceptKeep();
   else if (k === 'lit' && H.tower && H.tower.ids.includes(q.hit.id)) topple();
-  else if (k === 'lit') { const l = petById(q.hit.id), tap = H.litTap; H.litTap = { id: q.hit.id, t: T }; if (!l) return; if (tap && tap.id === l.id && T - tap.t < 0.45) { H.litTap = null; littleTrick(l.id); } else { sfx('pick'); toast(l.name + ', ' + kindLabel(l).toLowerCase() + '. ' + kindsOf(l).map(z => KINDS[z].does).join('. ') + '. Tap twice for a trick.', 3400); } }
+  else if (k === 'lit') { const l = petById(q.hit.id), tap = H.litTap; H.litTap = { id: q.hit.id, t: T }; if (!l) return; if (tap && tap.id === l.id && T - tap.t < 0.45) { H.litTap = null; littleTrick(l.id); } else { sfx('pick'); toast(tapLine(l), 3800); } }
   else if (k === 'ball') { const b = H.ball; b.vx = (Math.random() < 0.5 ? -1 : 1) * rnd(0.5, 0.9); b.hopV = 230; H.chaseT = 3; H.kicks = 0; sfx('pick'); play(2); wishEvent('play', 'ball'); }
   else if (k === 'box') { H.boxT = 4.2; sfx('box'); play(3); wishEvent('play', 'musicbox'); }
   else if (k === 'stone') { H.stoneLit[q.hit.i] = 1; sfx('note', CHIME_NOTES[q.hit.i]); toast('Chime stone ' + (q.hit.i + 1) + ' of 8. ' + (S.chimes < 2 ? 'Find one more and the nest starts to play a tune.' : 'Each one adds a note to the tune the nest plays.'), 3200); }

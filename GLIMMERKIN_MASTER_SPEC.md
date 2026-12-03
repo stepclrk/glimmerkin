@@ -8,7 +8,7 @@ Docker port 7777, install by README command. 12 November 2026: the home screen (
 13 November 2026: a new generation (4.4.8), designed, then built the same day. 13 November 2026: sign-up opened
 to anyone, with no invite code (sections 2, 3, 5 and 8), and a guest sees a sign at the nest (section 5).
 14 November 2026: journey errands and each journey's own order of regions (4.4.2), so no two journeys ask the
-same things. 19 November 2026: using what you carry (4.4.10): a tool that would help glows, treasure vaults and locked worlds. 20 November 2026: every lock the only way through, the double moon gate, a card the first time each lock is met; two-step puzzles (the sunken chest and the dark cave); keepsakes at work (the chime door, the starfruit shrine, banners); more from what you carry (clover berries, the ember ring's courage, chime rest, decoration sets, starfruit for littles, selling spares). 20 November 2026: the story of the glooms (4.4.11), Glimmer village (4.4.12) and notes from the nest (section 5). 28 November 2026: fewer eggs and tools (4.4.6): about one quest in six finds an egg, down from one in two, and a chest seldom holds a tool the player already has three of. Both are rolled from numbers of their own, so the rest of every world is as it was. The requests board (4.4.13). The picnic basket (4.4.14). The hatchery (4.4.15). Big builds (4.4.16). 2 December 2026: rooms of the nest (4.3.7).
+same things. 19 November 2026: using what you carry (4.4.10): a tool that would help glows, treasure vaults and locked worlds. 20 November 2026: every lock the only way through, the double moon gate, a card the first time each lock is met; two-step puzzles (the sunken chest and the dark cave); keepsakes at work (the chime door, the starfruit shrine, banners); more from what you carry (clover berries, the ember ring's courage, chime rest, decoration sets, starfruit for littles, selling spares). 20 November 2026: the story of the glooms (4.4.11), Glimmer village (4.4.12) and notes from the nest (section 5). 28 November 2026: fewer eggs and tools (4.4.6): about one quest in six finds an egg, down from one in two, and a chest seldom holds a tool the player already has three of. Both are rolled from numbers of their own, so the rest of every world is as it was. The requests board (4.4.13). The picnic basket (4.4.14). The hatchery (4.4.15). Big builds (4.4.16). 2 December 2026: rooms of the nest (4.3.7). Personalities for littles (4.3.8).
 
 ## 1. Overview
 
@@ -82,6 +82,7 @@ source parts below into `dist/index.html`.
 | `src/wardrobe.js` | Dressing up: the costumes, how they are drawn, and the wardrobe |
 | `src/home.js` | The nest: care, feeding, decorations, nest music |
 | `src/play.js` | Nest play: the favourite spot and the other ways to be with the Glimmerkin and the littles |
+| `src/persona.js` | Personalities of littles: what they say, favourite worlds, squabbles and making up |
 | `src/wishes.js` | The creature's daily wishes |
 | `src/intro.js` | The gentle start: what opens after how many quests, and the news for returning players |
 | `src/days.js` | Things that follow the calendar: today's world, the seasons, December's gifts |
@@ -252,7 +253,7 @@ filling first, so no little stands in front of another. A little that changes pl
 in a cradle that hangs from the front of the nest, three to a row; a finger rubs them there to warm them.
 
 **Playing with littles.** A finger stroked over a little makes it happy, with a heart every 34 px. One tap
-names it and its skill; two quick taps make it show off its kind's trick: a Cinderkit puffs a flame, a
+names it and its personality, and it says something (4.3.8); two quick taps make it show off its kind's trick: a Cinderkit puffs a flame, a
 Puddlefin blows a bubble, a Pebblit stamps the ground, a Sproutling bursts into flowers, a Zephyrmoth loops
 the loop and a Lanternbug lights up. A twin takes turns with its two kinds. None of this changes play.
 
@@ -638,6 +639,41 @@ older save.
 The mockup's arrows sat lower in the sky; they sit in one row with the dots at the top instead, clear of the trader's
 balloon and the gift. The mockup said to swipe sideways from the nest: a swipe across open sky was already the roll
 over trick, so in the nest the swipe starts on a room's name, and only in a room does a swipe anywhere go back.
+
+### 4.3.8 Personalities
+
+Every little is someone (`src/persona.js`). Each has one of eight personalities and a favourite world type, both rolled
+from its seed with numbers of their own, so nothing new is saved for them and every little ever hatched has one at
+once. None of it changes quests or balance.
+
+| Personality | What it is like |
+| --- | --- |
+| Bold | Charges in first and asks questions afterwards |
+| Shy | Hides behind its friends, and is braver than it looks |
+| Peckish | Thinks about berries most of the time |
+| Dreamy | Stares at clouds and forgets what it was doing |
+| Bossy | Has opinions about how everyone should do things |
+| Cheeky | Pokes, giggles and gets away with it |
+| Tidy | Cannot bear a crumb out of place |
+| Soft | Hugs first, always |
+
+- **Tapping a little** once names it, its personality and its kind, and it says one of four lines of its
+  personality's own ("Pip, a bold Cinderkit: "Point me at the nearest gloom." Tap twice for a trick."). What it does
+  is on its sheet.
+- **Its sheet** has a Personality section: the personality, what it is like, its favourite world, and which
+  personalities it squabbles with. The hatching sheet says what the new little is like.
+- **Coming home** from a quest that was finished, one little of the party says something on the results, in its
+  personality's words. A little back from its favourite world says so instead.
+- **Squabbles.** Some personalities clash: bossy and cheeky, tidy and peckish, bold and dreamy, bossy and bossy,
+  tidy and cheeky, bossy and shy. On about every other local day (rolled from the day and the nest's seed), once the
+  nest has been left be for 20 seconds with nothing else going on, two littles at the nest (not in a room) whose
+  personalities clash fall out over something small, and a toast says so. A grey cloud with a little flash hangs
+  over each until it is stroked. When both have been stroked they make up: hearts, 2 experience each, and one more
+  quest together towards their friendship. At most one squabble a day. The save keeps `squab` (`day`, `a`, `b`, `ok`
+  the ones stroked, `what`, `made`) and the journal counts `j.madeUp`.
+
+What's new (69) tells of it. `test/persona.py` checks the personalities, the tap line, the sheet, the line on coming
+home, a squabble and making up, and a reload during a squabble.
 
 ### 4.4 Quests and worlds
 
