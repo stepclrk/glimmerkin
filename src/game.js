@@ -8,7 +8,13 @@ let S = null, Q = null, scene = 'home', T = 0, touched = false, fresh = false;
 const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 const rnd = (a, b) => a + Math.random() * (b - a);
 
-function toast(msg, ms) { ui.toast.textContent = msg; ui.toast.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => ui.toast.classList.remove('on'), ms || 2800); }
+function toast(msg, ms) { ui.toast.textContent = msg; ui.toast.classList.add('on'); placeToast(); clearTimeout(toast.t); toast.t = setTimeout(() => ui.toast.classList.remove('on'), ms || 2800); }
+// A toast over an open sheet sits just above the sheet's top edge, so that it never covers the sheet's title.
+function placeToast() {
+  const t = ui.toast; t.style.top = ''; if (!ui.sheet || ui.sheet.hidden) return;
+  const top = ui.sheet.offsetTop, h = t.offsetHeight, at = t.offsetTop;
+  if (at + h + 8 > top) t.style.top = Math.max(8, top - h - 8) + 'px';
+}
 
 /* ---------- state ---------- */
 const SAVE_KEY = 'glimmerkin.v1';
@@ -367,11 +373,19 @@ function paintIcons(root) {
 
 /* ---------- sheets ---------- */
 let sheetHandlers = {}, sheetOnClose = null;
-function openSheet(html, handlers, onClose) {
-  ui.sheet.innerHTML = html; sheetHandlers = handlers || {}; sheetOnClose = onClose || null;
-  ui.sheet.hidden = false; ui.scrim.hidden = false; ui.sheet.scrollTop = 0; paintIcons(ui.sheet);
+/* A sheet that opens with a title keeps it in a bar at the top while the sheet scrolls, with a close button that
+   does what tapping outside the sheet does. The last row of buttons stays at the bottom (the CSS pins it). */
+function sheetHead() {
+  const h = ui.sheet.firstElementChild; if (!h || h.tagName !== 'H2') return;
+  const bar = document.createElement('div'); bar.className = 'shead'; ui.sheet.insertBefore(bar, h); bar.appendChild(h);
+  const x = document.createElement('button'); x.className = 'shx'; x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.textContent = '✕';
+  x.addEventListener('click', () => { if (!ui.sheet.dataset.lock) closeSheet(); }); bar.appendChild(x);
 }
-function closeSheet() { if (ui.sheet.hidden) return; ui.sheet.hidden = true; ui.scrim.hidden = true; const f = sheetOnClose; sheetOnClose = null; if (f) f(); }
+function openSheet(html, handlers, onClose) {
+  ui.sheet.innerHTML = html; sheetHandlers = handlers || {}; sheetOnClose = onClose || null; sheetHead();
+  ui.sheet.hidden = false; ui.scrim.hidden = false; ui.sheet.scrollTop = 0; paintIcons(ui.sheet); placeToast();
+}
+function closeSheet() { if (ui.sheet.hidden) return; ui.sheet.hidden = true; ui.scrim.hidden = true; placeToast(); const f = sheetOnClose; sheetOnClose = null; if (f) f(); }
 ui.scrim.addEventListener('click', () => { if (!ui.sheet.dataset.lock) closeSheet(); });
 ui.sheet.addEventListener('click', e => {
   const b = e.target.closest('[data-do]'); if (!b || b.disabled) return;
