@@ -78,7 +78,7 @@ function littleWishHow(w, l) { return w.k === 'treat' ? 'Open Feed and drag one 
 /* Something happened that the little's wish might be about. Returns a line for the quest results when it comes true. */
 function littleWishEvent(k, ids, a) {
   const w = littleWishLive(); if (!w || w.k !== k || w.a !== a || !ids.includes(w.id)) return null;
-  const l = petById(w.id), b = littleLevel(l.xp || 0); w.done = true; l.xp = (l.xp || 0) + LWISH_XP; S.j.lwishes = (S.j.lwishes || 0) + 1;
+  const l = petById(w.id), b = littleLevel(l.xp || 0); w.done = true; l.xp = (l.xp || 0) + LWISH_XP; credit(l, 'p', LWISH_XP); S.j.lwishes = (S.j.lwishes || 0) + 1;
   const f = scene === 'home' && litOf(l.id); if (f) { f.moodT = 2; burst(f.x, f.y - home.baseS * 0.3, 16, 330, { kind: 'heart', v: 120, size: 5, life: 1 }); }
   const a2 = littleLevel(l.xp), msg = l.name + '\'s wish came true: ' + littleWishText(w) + '. It gains ' + LWISH_XP + ' experience' + (a2 > b ? ' and reached level ' + a2 + '.' : '.') + grownLine(l, b, a2);
   if (f && a2 >= GROWN_AT && b < GROWN_AT) f.L = lookOf(l);

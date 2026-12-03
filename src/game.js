@@ -23,8 +23,8 @@ function eggRoom(pending) { return nestRoom() + burrowRoom() - (pending || 0); }
 function keepEgg(e) { if (nestRoom() > 0) { S.eggs.push(e); return 'nest'; } if (burrowRoom() > 0) { S.burrow.eggs.push(e); return 'burrow'; } return false; }
 const fullLine = () => S.burrow ? 'The nest and the burrow are full' : 'The nest is full';
 const GROWN_AT = 6;   // the level at which a little is all grown up: a little bigger, with side tufts and a star
-function lookOf(l) { const L = lookFor(l.kind, l.seed, l.kind2); if (littleLevel(l.xp || 0) >= GROWN_AT) L.grown = true; if (l.mark) L.marks = [l.mark]; if (l.rare) rareLook(L, l.kind, l.rare); return L; }
-const grownLine = (l, b, a) => b < GROWN_AT && a >= GROWN_AT ? ' ' + l.name + ' is all grown up.' : '';
+function lookOf(l) { const L = lookFor(l.kind, l.seed, l.kind2); if (littleLevel(l.xp || 0) >= GROWN_AT) { L.grown = true; L.path = pathOf(l); } if (l.mark) L.marks = [l.mark]; if (l.rare) rareLook(L, l.kind, l.rare); return L; }
+const grownLine = (l, b, a) => b < GROWN_AT && a >= GROWN_AT ? ' ' + l.name + ' is all grown up' + pathGrown(l) + '.' : '';
 function newGame() {
   const seed = (Math.random() * 2147483646) | 0, r = RNG(seed), kinds = r.shuffle(Object.keys(KINDS).slice()).slice(0, 2);
   const s = { v: 1, createdAt: Date.now(), savedAt: 0, lastTick: Date.now(), pet: { name: makeName(r), seed, xp: 0, belly: 62, joy: 55, rest: 100, asleep: false, diet: {} }, littles: kinds.map(k => newLittle(k, r)), party: [], eggs: [], pantry: {}, quests: 0, portals: null, sound: true, dust: 0, seen: [], news: NEWS_V };

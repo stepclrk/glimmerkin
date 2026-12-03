@@ -257,7 +257,7 @@ function tendBed(bed, byPet) {
   if (f) {
     const l = f.l, day = localDay(), n = l.tend && l.tend.day === day ? l.tend.n : 0; f.busy = 1.5; f.bx = s.x + (A.at.x < s.x ? 0.42 : A.at.x > s.x ? -0.42 : 0.3); f.by = s.y + 0.12; f.hop = 1;
     line = l.name + ' ' + FLOWERS[need].job + '.';
-    if (n < TENDS_A_DAY) { const lv = littleLevel(l.xp || 0), m0 = maxSparks(l); l.tend = { day, n: n + 1 }; l.xp = (l.xp || 0) + 1; const a = littleLevel(l.xp); if (a > lv) { line = l.name + ' ' + FLOWERS[need].job + ' and reached level ' + a + (maxSparks(l) > m0 ? ', and now carries one more spark.' : '.') + grownLine(l, lv, a); f.L = lookOf(l); sfx('grow'); } }
+    if (n < TENDS_A_DAY) { const lv = littleLevel(l.xp || 0), m0 = maxSparks(l); l.tend = { day, n: n + 1 }; l.xp = (l.xp || 0) + 1; credit(l, 'h', 1); const a = littleLevel(l.xp); if (a > lv) { line = l.name + ' ' + FLOWERS[need].job + ' and reached level ' + a + (maxSparks(l) > m0 ? ', and now carries one more spark.' : '.') + grownLine(l, lv, a); f.L = lookOf(l); sfx('grow'); } }
     burst(x, y - ts * 0.2, 16, EL_HUE[need], { kind: 'star', v: 110, size: 4 }); sfx('skill');
   } else { if (!s.rich) b.gl = false; A.happy = 1.2; burst(x, y - ts * 0.2, 8, 330, { kind: 'heart', v: 70, size: 4 }); sfx('purr'); line = S.pet.name + ' tends the ' + F.name + '.'; }
   toast(line + (waitsForDark(b) ? ' It is a lily, so its bud will open after dark, at ' + (GROUNDS.DUSK - 12) + ' this evening.' : ' It will be a ' + next + ' in ' + Math.round(GROUNDS.GROW / 60000) + ' minutes.'), 3800); save(); gardenHud();

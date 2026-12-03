@@ -46,9 +46,9 @@ function gameOver(b, early) {
   S.j.games = S.j.games || {}; const J = S.j.games[b.gid] || (S.j.games[b.gid] = { n: 0, best: 0 }); J.n++; const best = res.score > J.best; if (best) J.best = res.score;
   const lines = [], loot = []; let up = null;
   if (b.paid) {
-    const dust = gamePay(res.score, res.goal); S.dust += dust; up = gainXp(dust); loot.push('<span><canvas data-ic="shard" data-size="26"></canvas>' + dust + ' stardust</span>');
+    const pd = pathGame(l), dust = gamePay(res.score, res.goal) + pd; S.dust += dust; if (pd) lines.push(l.name + ', a Player, earns ' + pd + ' more stardust for asking.'); up = gainXp(dust); loot.push('<span><canvas data-ic="shard" data-size="26"></canvas>' + dust + ' stardust</span>');
     if (S.gask) S.gask.done = true; S.pet.joy = clamp(S.pet.joy + GAME_JOY, 0, 100);
-    if (l) { const a0 = littleLevel(l.xp || 0); l.xp = (l.xp || 0) + GAME_XP; const a1 = littleLevel(l.xp); lines.push(l.name + ' gains ' + GAME_XP + ' experience' + (a1 > a0 ? ' and reached level ' + a1 + '.' : '.') + grownLine(l, a0, a1) + ' ' + S.pet.name + ', who watched every move, is happier for it.'); }
+    if (l) { const a0 = littleLevel(l.xp || 0); l.xp = (l.xp || 0) + GAME_XP; credit(l, 'p', GAME_XP); const a1 = littleLevel(l.xp); lines.push(l.name + ' gains ' + GAME_XP + ' experience' + (a1 > a0 ? ' and reached level ' + a1 + '.' : '.') + grownLine(l, a0, a1) + ' ' + S.pet.name + ', who watched every move, is happier for it.'); }
     if (res.score >= res.goal && l) { const k = l.kind; S.pantry[k] = (S.pantry[k] || 0) + 1; loot.push('<span><canvas data-ic="berry:' + k + '" data-size="26"></canvas>1</span>'); lines.push('For reaching the goal, ' + l.name + ' gives you ' + (/^[AEIOU]/.test(BERRY[k]) ? 'an ' : 'a ') + BERRY[k] + '.'); }
   } else { const fl = fairGameEnd(b, res); lines.push(fl || 'Just for fun: stardust comes only when a little asks, but your best is kept.'); }
   if (up) lines.unshift(up);
