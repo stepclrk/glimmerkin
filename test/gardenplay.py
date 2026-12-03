@@ -157,7 +157,7 @@ async def main():
         # the visitor book in the journal: everyone, watched or with a clue
         await ev("leaveGarden(); openJournal()"); await page.wait_for_timeout(400)
         book = await ev("(() => { const h = [...ui.sheet.querySelectorAll('h3')].find(e => e.textContent.startsWith('The visitor book')); const grid = h && h.nextElementSibling.nextElementSibling; return {title: h && h.textContent, cells: grid ? grid.children.length : 0, known: grid ? [...grid.querySelectorAll('.cell:not(.unk) span')].map(e => e.textContent) : [], clues: grid ? [...grid.querySelectorAll('.cell.unk small')].map(e => e.textContent) : [], counts: grid ? [...grid.querySelectorAll('.cell em')].map(e => e.textContent) : []}; })()")
-        await ev("(() => { const h = [...ui.sheet.querySelectorAll('h3')].find(e => e.textContent.startsWith('The visitor book')); if (h) h.scrollIntoView(); })()"); await page.wait_for_timeout(300); await page.screenshot(path=SHOTS + '/gp8_book.png')
+        await ev("(() => { journalGo('garden'); const h = [...ui.sheet.querySelectorAll('h3')].find(e => e.textContent.startsWith('The visitor book')); if (h) h.scrollIntoView(); })()"); await page.wait_for_timeout(300); await page.screenshot(path=SHOTS + '/gp8_book.png')
         rec('book', book); await ev("closeSheet(); enterGarden(); closeSheet()")
 
         # flower crowns: woven at the nest from the vase's flowers
