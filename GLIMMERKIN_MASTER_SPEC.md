@@ -2315,6 +2315,11 @@ there is still no chat, no trading and no leaderboard.
   the browser can share (phones, the home screen app, the Google Play app, most computers). "Copy my code" is always
   there and puts the bare code on the clipboard; where neither works, the code itself can be pressed and selected by
   hand. If the share sheet fails to open, the code is copied instead. Added 3 December 2026.
+- **A new code.** "New code" beside the share buttons says what happens, then gives the player a new code. The old
+  one stops working at once, so a code that went further than it should can be shut off; neighbours stay neighbours.
+- **No thanks means no.** Saying no thanks to an ask stops that player asking again ("That player said no thanks, so
+  you cannot ask again"), until the player who said no asks them. Removing a neighbour does not stop them asking
+  again; a new code does. Both added 3 December 2026.
 - **What a neighbour sees.** Their username and their creature's name and form, only once both have said yes. An ask
   shows only the asker's username, to a player who gave out their code. Nothing else.
 - **Visiting.** Visit draws the neighbour's nest as a picture, the way the album draws a kept picture (4.3.1): the sky
@@ -2325,11 +2330,11 @@ there is still no chat, no trading and no leaderboard.
   gift. A day is a day on the server's clock (UTC). Gifts wait on the server until the neighbour opens them: when the
   game starts signed in and gifts are waiting, "Gifts from your neighbours" names who sent each, and Open puts them
   in the pantry. Otherwise, asks waiting get a toast. The journal counts `j.sent` and `j.got`.
-- **Every refusal says what to do**: a code that cannot be one, nobody with that code, one's own code, 24 already,
-  not neighbours yet, already sent today, no connection.
+- **Every refusal says what to do**: a code that cannot be one, nobody with that code, one's own code, said no
+  thanks before, 24 already, not neighbours yet, already sent today, no connection.
 
 What's new (73, hosted only) tells of it. `server/test/neighbours.test.js` checks codes, asking, saying yes, what a
-visit carries, gifts once a day, removing, the limit and an account removed. `test/neighbours.py` drives the game
+visit carries, gifts once a day, removing, the limit, an account removed, a new code and no thanks. `test/neighbours.py` drives the game
 against a stand-in for the server.
 
 ### 4.6 The save document
@@ -2585,8 +2590,10 @@ All bodies are JSON. All routes except sign-up and sign-in need a session.
 | `neighbour_codes` | `account_id`, `code` (unique) |
 | `neighbours` | `account_id`, `other_id`, `created_at`: one row per ask; both ways makes neighbours |
 | `gifts` | `id`, `from_id`, `to_id`, `item` (a berry), `day` (UTC day, one gift a day per pair), `created_at`, `opened_at` |
+| `neighbour_blocks` | `account_id`, `other_id`, `created_at`: `account_id` said no thanks to an ask from `other_id` |
 
-Removing an account removes its sessions, its save, its code, its neighbours and asks, and gifts sent or waiting.
+Removing an account removes its sessions, its save, its code, its neighbours and asks, its no thanks either way,
+and gifts sent or waiting.
 
 ## 7. Integrations
 

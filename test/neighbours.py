@@ -57,6 +57,9 @@ async def serve(route):
             nb['asks'] = [a for a in nb['asks'] if a['username'] != body.get('username')]
             nb['neighbours'].append({'username': body.get('username'), 'creature': 'Hoot', 'form': 'Hatchling', 'mutual': True, 'gifted': False})
             return await reply(route, 200, nb)
+        if path == '/api/neighbours/code':
+            nb['code'] = 'NEWC-QDE2'
+            return await reply(route, 200, nb)
         if path == '/api/neighbours/remove':
             nb['neighbours'] = [n for n in nb['neighbours'] if n['username'] != body.get('username')]
             nb['asks'] = [a for a in nb['asks'] if a['username'] != body.get('username')]
@@ -115,6 +118,16 @@ async def main():
         await page.click('#sheet [data-do="copy"]')
         await page.wait_for_function("document.getElementById('toast').textContent.includes('Copied')")
         rec('give', await ev("(async () => ({ shared: window.shared, clip: await navigator.clipboard.readText(), toast: %s, select: getComputedStyle(document.getElementById('nb-mine')).userSelect }))()" % TOAST))
+        # a new code, after saying what happens to the old one
+        await page.click('#sheet [data-do="newcode"]')
+        await page.wait_for_function("document.querySelector('#sheet h2').textContent === 'A new code'")
+        rec('new code sheet', await ev("document.querySelector('#sheet').textContent"))
+        await page.click('#sheet [data-do="back"]')
+        await page.wait_for_function("document.querySelector('#sheet h2').textContent === 'Neighbours'")
+        rec('kept', 'calls' in STATE and not any(c.endswith('/api/neighbours/code') for c in STATE['calls']))
+        await page.click('#sheet [data-do="newcode"]'); await page.click('#sheet [data-do="go"]')
+        await page.wait_for_function("document.querySelector('#nb-mine') && document.querySelector('#nb-mine').textContent === 'NEWC-QDE2'")
+        rec('new code', await ev(TOAST))
         # saying yes to an ask
         await page.click('#sheet [data-do="yes"][data-u="cyowl"]')
         await page.wait_for_function("document.querySelector('#sheet').textContent.includes('Your neighbours · 2')")
@@ -168,6 +181,9 @@ async def main():
         ('share sheet', 'KM7Q-3XPA' in R['give']['shared']['text'] and SITE + '/play' in R['give']['shared']['text']),
         ('copied', R['give']['clip'] == 'KM7Q-3XPA' and 'Copied KM7Q-3XPA' in R['give']['toast']),
         ('code selectable', R['give']['select'] == 'text'),
+        ('new code says what happens', 'KM7Q-3XPA will stop working' in R['new code sheet'] and 'neighbours stay' in R['new code sheet']),
+        ('keeping the code', R['kept']),
+        ('new code', 'NEWC-QDE2' in R['new code'] and 'no longer works' in R['new code']),
         ('saying yes', 'neighbours now' in R['yes']['toast'] and R['yes']['asks'] == 0),
         ('asking by code', R['asked']['sheet'] and 'Asked.' in R['asked']['toast']),
         ('visit drawn', R['visit']['lit'] > 5000 and "bobadger's Glimmerkin" in R['visit']['text'] and 'Pip and Wren' in R['visit']['text'] and '41 quests' in R['visit']['text'] and R['visit']['visits'] == 1),

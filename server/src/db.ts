@@ -85,6 +85,18 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
       CREATE INDEX gifts_waiting ON gifts (to_id) WHERE opened_at IS NULL;
     `,
   },
+  {
+    // Saying no thanks to an ask: the asker cannot ask again, until the player who said no asks them.
+    id: '004_neighbour_blocks',
+    sql: `
+      CREATE TABLE neighbour_blocks (
+        account_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+        other_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (account_id, other_id)
+      );
+    `,
+  },
 ];
 
 /** Bring the database up to date. Safe to run from several processes at once. */
