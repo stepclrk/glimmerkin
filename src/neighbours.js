@@ -28,7 +28,7 @@ async function nbAsk(method, path, body) {
   if (!r.ok) { toast(r.data.message || 'That did not work. Try again in a moment.', 4200); return null; }
   if (r.data.code) {   // a server from before a part was added leaves it out: nothing of that kind, and a sleepover left as it is
     const d = r.data, knows = 'sleep' in d; for (const k of ['neighbours', 'asks', 'gifts', 'news', 'sleepAsks', 'guests']) d[k] = Array.isArray(d[k]) ? d[k] : [];
-    if (!knows) d.sleep = null; NB.data = d; if (knows) nbSleepSync(d);
+    if (!knows) d.sleep = null; NB.data = d; if (knows) nbSleepSync(d); nbHeartsSync(d);
   }
   return r.data;
 }
@@ -70,8 +70,8 @@ function openNeighbours() {
   if (!nbCan()) { openSheet('<h2>Neighbours</h2><p>Neighbours visit each other\'s nests and send a gift a day. They need an account, so your Glimmerkin can be found.</p><p class="dim">' + (HOSTED ? 'Sign in or make an account from the home page, then come back here.' : 'Play on glimmerkin.flokr.io with an account to have neighbours.') + '</p><div class="btns"><button class="btn main" data-do="ok">Close</button></div>', { ok: closeSheet }); return; }
   if (!NB.data) { openSheet('<h2>Neighbours</h2><p class="dim">Fetching your neighbours…</p>', {}); nbAsk('GET', '/api/neighbours').then(d => { if (d) openNeighbours(); else closeSheet(); }).catch(e => { closeSheet(); nbFail(e, 'Neighbours'); }); return; }
   const d = NB.data, them = d.neighbours.filter(n => n.mutual), waiting = d.neighbours.filter(n => !n.mutual);
-  const row = n => '<div class="card"><canvas data-ic="kin" data-size="44"></canvas><span class="tx"><strong>' + esc(n.creature || n.username) + '</strong><small>' + esc(n.username) + (n.form ? ' · ' + esc(n.form) : '') + '</small></span></div><div class="btns" style="margin:8px 0 14px"><button class="btn" data-do="visit" data-u="' + esc(n.username) + '">Visit</button><button class="btn" data-do="gift" data-u="' + esc(n.username) + '"' + (n.gifted ? ' disabled' : '') + '>' + (n.gifted ? 'Gift sent today' : 'Send a gift') + '</button>' + (S.sleep ? '' : '<button class="btn" data-do="sleep" data-u="' + esc(n.username) + '">Sleepover</button>') + '<button class="btn" data-do="remove" data-u="' + esc(n.username) + '">Remove</button></div>';
-  openSheet('<h2>Neighbours</h2><p class="dim">Give your code to someone you know. When they type it in and you say yes, you can visit each other\'s nests and send a gift a day.</p>' +
+  const row = n => '<div class="card"><canvas data-ic="kin" data-size="44"></canvas><span class="tx"><strong>' + esc(n.creature || n.username) + '</strong><small>' + esc(n.username) + (n.form ? ' · ' + esc(n.form) : '') + '</small>' + nbHeartsLine(n) + '</span></div><div class="btns" style="margin:8px 0 14px"><button class="btn" data-do="visit" data-u="' + esc(n.username) + '">Visit</button><button class="btn" data-do="gift" data-u="' + esc(n.username) + '"' + (n.gifted ? ' disabled' : '') + '>' + (n.gifted ? 'Gift sent today' : 'Send a gift') + '</button>' + (S.sleep ? '' : nbCloseEnough(n) ? '<button class="btn" data-do="sleep" data-u="' + esc(n.username) + '">Sleepover</button>' : '<button class="btn" disabled>Sleepovers at ' + NBHEARTS_SLEEP + ' hearts</button>') + '<button class="btn" data-do="remove" data-u="' + esc(n.username) + '">Remove</button></div>';
+  openSheet('<h2>Neighbours</h2><p class="dim">Give your code to someone you know. When they type it in and you say yes, you can visit each other\'s nests and send a gift a day. Each day you do something for each other adds to your hearts.</p>' +
     '<h3>Your code</h3><p style="font:800 26px Nunito,system-ui,sans-serif;letter-spacing:2px;margin:4px 0 10px;user-select:text;-webkit-user-select:text" id="nb-mine">' + esc(d.code) + '</p>' +
     '<div class="btns" style="margin:0 0 6px">' + (navigator.share ? '<button class="btn main" data-do="share">Share my code</button>' : '') + '<button class="btn' + (navigator.share ? '' : ' main') + '" data-do="copy">Copy my code</button><button class="btn" data-do="newcode">New code</button></div>' +
     '<h3>Add a neighbour</h3><form class="field" id="nb-form"><input id="nb-code" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="ABCD-2345" aria-label="Their code"><button class="btn main" style="flex:none;padding:0 18px" type="submit">Add</button></form>' +
@@ -126,13 +126,44 @@ async function nbVisit(u) {
 function visitSheet() {
   const { u, n } = NB.visit, who = NB.pic.ls.map(l => l.name).filter(Boolean), me = (NB.data && NB.data.neighbours.find(x => x.username === u)) || {};
   const pick = k => '<button class="pick" data-do="mark" data-k="' + k + '"' + (me.marked ? ' disabled' : '') + ' style="' + (me.marked === k ? 'outline:3px solid #ffcf6b;outline-offset:-3px;opacity:1' : '') + '"><canvas data-ic="mark:' + k + '" data-size="40"></canvas>' + NBMARKS[k].name + '</button>';
-  openSheet('<h2>' + esc(n.pet.name) + '\'s nest</h2><canvas data-ic="npic" data-size="210" data-w="300" style="border-radius:14px;max-width:100%"></canvas><p class="dim">' + esc(u) + '\'s Glimmerkin' + (n.gen > 1 ? ', of the ' + esc(genName(n.gen).toLowerCase()) : '') + (who.length ? ', at home with ' + esc(who.length > 1 ? who.slice(0, -1).join(', ') + ' and ' + who[who.length - 1] : who[0]) : '') + '. ' + n.quests + (n.quests === 1 ? ' quest' : ' quests') + ' finished. ' + esc(S.pet.name) + ' came along with you.</p>' +
+  openSheet('<h2>' + esc(n.pet.name) + '\'s nest</h2><canvas data-ic="npic" data-size="210" data-w="300" style="border-radius:14px;max-width:100%"></canvas><p class="dim">' + esc(u) + '\'s Glimmerkin' + (n.gen > 1 ? ', of the ' + esc(genName(n.gen).toLowerCase()) : '') + (who.length ? ', at home with ' + esc(who.length > 1 ? who.slice(0, -1).join(', ') + ' and ' + who[who.length - 1] : who[0]) : '') + '. ' + n.quests + (n.quests === 1 ? ' quest' : ' quests') + ' finished. ' + esc(S.pet.name) + ' came along with you.</p>' + (typeof me.hearts === 'number' ? '<p class="dim" style="margin-top:-4px">' + nbHeartsLine(me).replace(/^<small>|<\/small>$/g, '') + '</p>' : '') +
     '<h3>Leave something by the door</h3><div class="party">' + Object.keys(NBMARKS).map(pick).join('') + '</div><p class="dim">' + (me.marked ? 'You left ' + esc(NBMARKS[me.marked].name.toLowerCase()) + ' today. Leave another tomorrow.' : 'One a day. ' + esc(u) + ' finds it next time they play.') + '</p>' +
     '<div class="btns"><button class="btn" data-do="back">Back</button><button class="btn main" data-do="gift"' + (me.gifted ? ' disabled' : '') + '>' + (me.gifted ? 'Gift sent today' : 'Send a gift') + '</button></div>', {
     back: openNeighbours, gift: () => openGiftPick(u),
     mark: x => { if (me.marked) return; nbAsk('POST', '/api/marks', { to: u, kind: x.k }).then(r => { if (!r) return; S.j.marks = (S.j.marks || 0) + 1; save(); sfx('tinkle'); toast(S.pet.name + ' leaves ' + NBMARKS[x.k].name.toLowerCase() + ' for ' + n.pet.name + '.', 3000); visitSheet(); }).catch(e => nbFail(e, 'Leaving something')); }
   });
 }
+/* ---------- neighbour hearts ---------- */
+/* Hearts grow from days on which either of a pair did anything for the other: a visit, a mark, a gift, a thank-you, a
+   fair place or a sleepover. The server counts them (1, 3, 10 and 25 days); sleepovers open at two hearts, and at four
+   both players are given the neighbour's neckerchief. `nbh` keeps the hearts last told for each neighbour, so going up
+   a level is told once. */
+const NBHEARTS = ['Just met', 'New neighbours', 'Good neighbours', 'Great neighbours', 'Best neighbours'];
+const NBHEARTS_DAYS = [1, 3, 10, 25], NBHEARTS_SLEEP = 2;
+const nbCloseEnough = n => typeof n.hearts !== 'number' || n.hearts >= NBHEARTS_SLEEP;   // a server from before hearts asks nothing
+function nbHeartsLine(n) {
+  if (typeof n.hearts !== 'number') return '';
+  const h = Math.max(0, Math.min(4, n.hearts)), next = NBHEARTS_DAYS[h], more = next ? next - (n.days || 0) : 0;
+  return '<small><span style="color:#ff8fb3;letter-spacing:1px" aria-label="' + h + ' of 4 hearts">' + '♥'.repeat(h) + '<span style="opacity:.35">' + '♥'.repeat(4 - h) + '</span></span> ' + NBHEARTS[h] +
+    (next && more > 0 ? ' · ' + more + (more === 1 ? ' more day' : ' more days') + ' to ' + NBHEARTS[h + 1].toLowerCase() : '') + '</small>';
+}
+/* After each answer from the server: tell a new level once, and give the neckerchief at four. */
+function nbHeartsSync(d) {
+  if (!d || !Array.isArray(d.neighbours)) return;
+  S.nbh = S.nbh && typeof S.nbh === 'object' ? S.nbh : {};
+  let changed = false; const told = [];
+  for (const n of d.neighbours) {
+    if (!n.mutual || typeof n.hearts !== 'number') continue;
+    const was = S.nbh[n.username];
+    if (was === n.hearts) continue;
+    S.nbh[n.username] = n.hearts; changed = true;
+    if (was !== undefined && n.hearts > was && n.hearts >= 2) told.push('You and ' + n.username + ' are ' + NBHEARTS[n.hearts].toLowerCase() + ' now.' + (n.hearts === NBHEARTS_SLEEP ? ' A little can go for a sleepover.' : ''));
+    if (n.hearts >= 4 && !S.wardrobe.includes('kerchief')) { giveThing('wear:kerchief'); told.push('A neighbour\'s neckerchief is in the wardrobe, to match ' + n.username + '\'s.'); }
+  }
+  if (!changed) return;
+  save(); if (told.length) { sfx('tinkle'); toast(told.join(' '), 5200); }
+}
+
 /* ---------- gifts worth sending ---------- */
 /* A gift is a berry, a seed for the garden, a spare tool or charm (one of each is always kept), or a copy of a picture
    from the journal. What a neighbour's requests board asks for today is marked, and a gift that matches one of the

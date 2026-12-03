@@ -1055,7 +1055,7 @@ from Skyglide. Nothing else about a bonus world is saved except the count of vis
 | Map pieces | Three reveal the rare portal | Worlds (30%), the trader |
 | Frostberries | Belly and Joy, no change of colour | December's gifts, the trader in winter |
 | Eggs | Hatch a little when rubbed warm; 15% are twins after 3 quests | Worlds (the first always; after that only about one ordinary world in three may hold one, `EGG_CHANCE`, so about one quest in six finds an egg), rare portal, the trader |
-| Costumes | Something to wear (4.4.9) | The knitted scarf when the wardrobe opens; the trader, some only in their season; the 25 December gift; Halloween week; the six-form crest (4.4.8.1) |
+| Costumes | Something to wear (4.4.9) | The knitted scarf when the wardrobe opens; the trader, some only in their season; the 25 December gift; Halloween week; the six-form crest (4.4.8.1); four neighbour hearts (4.4.29) |
 
 Special finds are only ever placed where the current party can reach.
 
@@ -1593,6 +1593,7 @@ the same place takes the first off.
 | Starry bow | Head | 3 favours | The requests board only (4.4.13): a big ribbon bow with stars on it |
 | Trial cape | Neck | Earned | Ten trials won (4.4.17): a short deep violet cape with a gold star at the clasp |
 | Six-form circlet | Head | Earned | The six-form crest (4.4.8.1): a thin gold band with a light of each form's colour |
+| Neighbour's neckerchief | Neck | Earned | Four neighbour hearts (4.4.29), on the hosted game: red with white spots and a heart at the knot |
 
 **Seasonal costumes.** Each season (4.4.5) brings its own. On every day the trader comes in that season it carries
 one of the season's costumes not yet owned as an extra item, after the all-year one if there is one; in summer it is
@@ -2346,6 +2347,15 @@ there is still no chat, no trading and no leaderboard.
   Opening a gift that matches an open request fills that request outright, whatever number it asked for, with its
   favours ("bobadger's tideplum was just what Wren asked for. A favour for you."); the journal counts `j.filled`.
   Anything else goes where such things go. Yesterday's asks are never shown.
+- **Neighbour hearts** (3 December 2026). Hearts grow from days spent together: each UTC day on which either of a pair
+  did anything for the other (a visit, a mark, a gift, a thank-you, a fair place, a sleepover said yes to) counts once,
+  the same both ways. 1, 3, 10 and 25 days make one to four hearts: New, Good, Great and Best neighbours ("Just met"
+  before the first). Each neighbour's row, and the visit sheet, show the hearts and the days to the next level.
+  Sleepovers open at two hearts: below that the row shows "Sleepovers at 2 hearts", and the server refuses with
+  `not_close`. Going up a level from two is told once in a toast; hearts first seen are kept quietly. At four, the
+  player is given the neighbour's neckerchief (neck, red with white spots and a heart at the knot), so best
+  neighbours wear a matching one. `nbh` keeps the hearts last told for each neighbour. A server from before hearts
+  sends none, and then nothing is shown or shut.
 - **Leaving a mark.** Your Glimmerkin comes along on a visit, drawn beside theirs. Under the picture, "Leave something
   by the door" offers four marks: a wave, a heart, a flower or a sparkle. One a day to each neighbour (UTC day, like
   gifts); once left, the four wait until tomorrow and the sheet says which was left. There are no words, and a
@@ -2383,7 +2393,7 @@ there is still no chat, no trading and no leaderboard.
   thanks before, 24 already, not neighbours yet, already sent today, no connection.
 
 What's new (73, hosted only) tells of it. `server/test/neighbours.test.js` checks codes, asking, saying yes, what a
-visit carries, gifts once a day, removing, the limit, an account removed, a new code, no thanks, marks and fair places, sleepovers, and seeds, spares, pictures and what a board asks for. `test/nbabout.py` checks the fair and dropping by, `test/sleepover.py` sleepovers, and `test/nbgifts.py` gifts worth sending. `test/neighbours.py` drives the game
+visit carries, gifts once a day, removing, the limit, an account removed, a new code, no thanks, marks and fair places, sleepovers, seeds, spares, pictures and what a board asks for, and hearts. `test/nbabout.py` checks the fair and dropping by, `test/sleepover.py` sleepovers, `test/nbgifts.py` gifts worth sending, and `test/nbhearts.py` hearts. `test/neighbours.py` drives the game
 against a stand-in for the server.
 
 ### 4.6 The save document
@@ -2398,7 +2408,7 @@ there, `built` the nest pieces built, `order` this journey's regions in order, `
 version shown), `today` (today's world: `day`, `done`), `j.days` (days today's world was finished), `advent` (December's gifts:
 `y`, `got`), `j.gifts` (gifts opened), `j.frost` (frostberries eaten), and on an egg `kinds`, `from` and `pair`
 (a friends' egg, with `pair` on the little it hatches and on its `away` entry) with `j.feggs` (friends' eggs laid), `j.rules` (visits made while a world's rule applied, by world type) and `j.bonus`
-(visits to each bonus world), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`, `seeds`). For things that move (4.4.19) `j.moveTold` and `j.lostHome`. For two ways out (4.4.20) `j.twoTold`. For weather (4.4.21) `j.weatherTold`. For the cooking pot (4.3.4) `pot`. For rooms of the nest (4.3.7) `rooms`. For village builds (4.4.22) `village.builds`, `village.used` and `village.made`. For evenings at the fire (4.4.27) `village.sang` and `j.songs`. For the glooms' cottage (4.4.28) `village.gloomsTold`. For rain showers (4.4.23) `garden.rainFrom` and `garden.rainTold`. For the pond (4.4.26) `garden.dive`, `garden.frogs` and `j.dives`. For things put where you like (4.3.6) `place` and each keepsake's `a`. For the Saturday fair (4.4.24) `fair` and `j.fairs`, and for the flower show (4.4.25) `j.shown`. For neighbours (4.4.29) `j.visits`, `j.sent`, `j.got`, `j.marks`, `j.sleeps`, `j.filled` (requests filled by a neighbour's gift), `from` on a picture (the neighbour who sent it), `sleep` (a sleepover asked for or away: `id`, `to`, `name`, `state`, with `lid` while asked and `l` and `back` while away; null otherwise) and `met` on a little.
+(visits to each bonus world), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`, `seeds`). For things that move (4.4.19) `j.moveTold` and `j.lostHome`. For two ways out (4.4.20) `j.twoTold`. For weather (4.4.21) `j.weatherTold`. For the cooking pot (4.3.4) `pot`. For rooms of the nest (4.3.7) `rooms`. For village builds (4.4.22) `village.builds`, `village.used` and `village.made`. For evenings at the fire (4.4.27) `village.sang` and `j.songs`. For the glooms' cottage (4.4.28) `village.gloomsTold`. For rain showers (4.4.23) `garden.rainFrom` and `garden.rainTold`. For the pond (4.4.26) `garden.dive`, `garden.frogs` and `j.dives`. For things put where you like (4.3.6) `place` and each keepsake's `a`. For the Saturday fair (4.4.24) `fair` and `j.fairs`, and for the flower show (4.4.25) `j.shown`. For neighbours (4.4.29) `j.visits`, `j.sent`, `j.got`, `j.marks`, `j.sleeps`, `nbh` (hearts last told, by neighbour), `j.filled` (requests filled by a neighbour's gift), `from` on a picture (the neighbour who sent it), `sleep` (a sleepover asked for or away: `id`, `to`, `name`, `state`, with `lid` while asked and `l` and `back` while away; null otherwise) and `met` on a little.
 
 Loading and storing happens in one place: `loadLocal`, `saveLocal`, `save`, `initCloud` and `pushCloud`. That
 is the only part of the game the hosted version changes. The rule it applies stays the same: the newer of
@@ -2615,6 +2625,7 @@ All bodies are JSON. All routes except sign-up and sign-in need a session.
 | `POST /api/neighbours/accept`, `POST /api/neighbours/remove` | Say yes to an ask; end a neighbourship, an ask or one's own ask, both ways (by `username`) |
 | `GET /api/neighbours/nest?username=` | A neighbour's nest as a picture: their creature and littles at home, nothing else |
 | `POST /api/gifts`, `POST /api/gifts/open` | Send a neighbour one gift a day (`to`, `item`: a berry, `seed:<kind>`, `tool:<id>`, `charm:<id>` or `pic` with `data`); open every gift waiting (each with `data` for a picture) |
+| `GET /api/neighbours`, hearts | Each neighbour both ways also carries `days` (days spent together) and `hearts` (0 to 4) |
 | `POST /api/neighbours/wants` | What today's requests board asks for that a neighbour could give (`wants`, three at most); `GET /api/neighbours` shows each neighbour's for today as `wants` |
 
 ### Sign-in flow
@@ -2642,7 +2653,7 @@ All bodies are JSON. All routes except sign-up and sign-in need a session.
 | `gifts` | `id`, `from_id`, `to_id`, `item` (a berry, seed, tool, charm or picture), `data` (a picture, as drawing needs it), `day` (UTC day, one gift a day per pair), `created_at`, `opened_at` |
 | `neighbour_blocks` | `account_id`, `other_id`, `created_at`: `account_id` said no thanks to an ask from `other_id` |
 | `sleepovers` | `id`, `from_id` (one at a time), `to_id`, `little` (as drawing needs it), `tz`, `state` (asked or staying), `asked_at`, `back_at`, `friend`, `host_pet` (as drawing needs them) |
-| `marks` | `id`, `from_id`, `to_id`, `kind` (wave, heart, flower, star, thanks, or fair), `item` (the berry a thank-you is for, or the place at a fair, 1 to 4), `day` (one wave, heart, flower or sparkle a day per pair, and one fair), `created_at`, `seen_at` |
+| `marks` | `id`, `from_id`, `to_id`, `kind` (wave, heart, flower, star, thanks, fair, or visit and sleep, which are seen at once and only count days for hearts), `item` (the berry a thank-you is for, or the place at a fair, 1 to 4), `day` (one wave, heart, flower or sparkle a day per pair, and one fair), `created_at`, `seen_at` |
 
 Removing an account removes its sessions, its save, its code, its neighbours and asks, its no thanks either way,
 gifts sent or waiting, marks left either way, and sleepovers either way.

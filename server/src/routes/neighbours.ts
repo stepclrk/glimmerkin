@@ -105,6 +105,20 @@ async function codeFor(ctx: Context, account: Account): Promise<string> {
   }
 }
 
+/** Neighbour hearts: days on which either of a pair did anything for the other (a visit, a mark, a gift, a thank-you, a
+    fair place, a sleepover), and the hearts they make. Sleepovers open at two. */
+export const HEART_DAYS = [1, 3, 10, 25] as const;
+export const SLEEP_HEARTS = 2;
+export const heartsFor = (days: number): number => HEART_DAYS.filter((d) => days >= d).length;
+const PAIR_DAYS = `(SELECT count(*) FROM (
+    SELECT g.day FROM gifts g WHERE (g.from_id = $A AND g.to_id = $B) OR (g.from_id = $B AND g.to_id = $A)
+    UNION SELECT m.day FROM marks m WHERE (m.from_id = $A AND m.to_id = $B) OR (m.from_id = $B AND m.to_id = $A)) d)`;
+const pairDays = (a: string, b: string): string => PAIR_DAYS.replaceAll('$A', a).replaceAll('$B', b);
+async function heartsBetween(ctx: Context, a: string, b: string): Promise<number> {
+  const r = (await ctx.db.query(`SELECT ${pairDays('$1', '$2')} AS days`, [a, b])).rows[0];
+  return heartsFor(Number(r?.days) || 0);
+}
+
 /** Everything the Neighbours sheet shows. */
 async function overview(ctx: Context, account: Account): Promise<object> {
   const day = dayOf(ctx.now());
@@ -114,7 +128,8 @@ async function overview(ctx: Context, account: Account): Promise<object> {
             EXISTS (SELECT 1 FROM gifts g WHERE g.from_id = n.account_id AND g.to_id = n.other_id AND g.day = $2) AS gifted,
             (SELECT m.kind FROM marks m WHERE m.from_id = n.account_id AND m.to_id = n.other_id AND m.day = $2 AND m.kind IN ('wave', 'heart', 'flower', 'star') LIMIT 1) AS marked,
             s.doc -> 'pet' AS pet,
-            (SELECT c.wants FROM neighbour_codes c WHERE c.account_id = n.other_id AND c.wants_day = $2) AS wants
+            (SELECT c.wants FROM neighbour_codes c WHERE c.account_id = n.other_id AND c.wants_day = $2) AS wants,
+            ${pairDays('n.account_id', 'n.other_id')} AS days
        FROM neighbours n JOIN accounts a ON a.id = n.other_id LEFT JOIN saves s ON s.account_id = n.other_id
       WHERE n.account_id = $1 ORDER BY n.created_at`,
     [account.id, day],
@@ -153,7 +168,7 @@ async function overview(ctx: Context, account: Account): Promise<object> {
     sleepAsks: hosting.filter((r) => r.state === 'asked').map((r) => ({ id: Number(r.id), from: r.from, little: r.little })),
     guests: hosting.filter((r) => r.state === 'staying').map((r) => ({ id: Number(r.id), from: r.from, little: r.little, back: Number(r.back_at) })),
     code: await codeFor(ctx, account),
-    neighbours: mine.map((r) => ({ username: r.username, creature: r.mutual ? r.creature : null, form: r.mutual && r.xp !== null ? creatureForm(Number(r.xp) || 0) : null, mutual: r.mutual, gifted: r.gifted, marked: r.mutual ? r.marked : null, pet: r.mutual ? (nestPicture({ pet: r.pet }) as { pet: object } | null)?.pet ?? null : null, wants: r.mutual && Array.isArray(r.wants) ? r.wants : [] })),
+    neighbours: mine.map((r) => ({ username: r.username, creature: r.mutual ? r.creature : null, form: r.mutual && r.xp !== null ? creatureForm(Number(r.xp) || 0) : null, mutual: r.mutual, gifted: r.gifted, marked: r.mutual ? r.marked : null, pet: r.mutual ? (nestPicture({ pet: r.pet }) as { pet: object } | null)?.pet ?? null : null, wants: r.mutual && Array.isArray(r.wants) ? r.wants : [], days: r.mutual ? Number(r.days) || 0 : 0, hearts: r.mutual ? heartsFor(Number(r.days) || 0) : 0 })),
     asks: asks.map((r) => ({ username: r.username })),
     gifts: gifts.map((r) => ({ id: Number(r.id), from: r.from, item: r.item })),
     news: news.map((r) => {
@@ -271,6 +286,10 @@ export function neighbourRoutes(app: FastifyInstance, ctx: Context): void {
     const row = (await ctx.db.query('SELECT doc FROM saves WHERE account_id = $1', [other.id])).rows[0];
     const nest = row ? nestPicture(row.doc) : null;
     if (!nest) return refuse(reply, 404, 'no_nest', `${other.username} has not saved a nest yet. Try again after they have played.`);
+    await ctx.db.query(
+      `INSERT INTO marks (from_id, to_id, kind, day, seen_at) VALUES ($1, $2, 'visit', $3, now()) ON CONFLICT DO NOTHING`,
+      [account.id, other.id, dayOf(ctx.now())],
+    );
     return reply.send({ username: other.username, nest });
   });
 
@@ -350,6 +369,7 @@ export function neighbourRoutes(app: FastifyInstance, ctx: Context): void {
     if (!little) return refuse(reply, 400, 'bad_little', 'Choose a little to go and try again.');
     const other = await neighbour(ctx, account, body.to);
     if (!other) return refuse(reply, 404, 'not_neighbours', 'A little can only stay with a neighbour who has added you back.');
+    if (await heartsBetween(ctx, account.id, other.id) < SLEEP_HEARTS) return refuse(reply, 403, 'not_close', `Sleepovers open at two hearts. Visit ${other.username}, leave something or send a gift on a few more days, then ask again.`);
     const tz = typeof body.tz === 'number' && Number.isInteger(body.tz) && Math.abs(body.tz) <= 900 ? body.tz : 0;
     await ctx.db.query(`DELETE FROM sleepovers WHERE from_id = $1 AND state = 'asked' AND asked_at < $2`, [account.id, new Date(ctx.now() - ASK_WAITS)]);
     const made = (await ctx.db.query(
@@ -365,7 +385,7 @@ export function neighbourRoutes(app: FastifyInstance, ctx: Context): void {
     const account = await requireAccount(ctx, request, reply);
     if (!account) return reply;
     const body = isObject(request.body) ? request.body : {};
-    const ask = (await ctx.db.query(`SELECT id, tz FROM sleepovers WHERE id = $1 AND to_id = $2 AND state = 'asked'`, [Number(body.id) || 0, account.id])).rows[0];
+    const ask = (await ctx.db.query(`SELECT id, tz, from_id FROM sleepovers WHERE id = $1 AND to_id = $2 AND state = 'asked'`, [Number(body.id) || 0, account.id])).rows[0];
     if (!ask) return refuse(reply, 404, 'no_ask', 'That ask has gone. It may have been taken back.');
     const staying = (await ctx.db.query(`SELECT count(*)::int AS n FROM sleepovers WHERE to_id = $1 AND state = 'staying'`, [account.id])).rows[0].n;
     if (staying >= GUESTS_MAX) return refuse(reply, 409, 'nest_full', `You have ${GUESTS_MAX} littles staying already. Say yes after one has gone home.`);
@@ -376,6 +396,7 @@ export function neighbourRoutes(app: FastifyInstance, ctx: Context): void {
       `UPDATE sleepovers SET state = 'staying', back_at = $2, friend = $3, host_pet = $4 WHERE id = $1`,
       [ask.id, morningAfter(ctx.now(), ask.tz), friend ? JSON.stringify(friend) : null, pic ? JSON.stringify(pic.pet) : null],
     );
+    await ctx.db.query(`INSERT INTO marks (from_id, to_id, kind, day, seen_at) VALUES ($1, $2, 'sleep', $3, now())`, [account.id, ask.from_id, dayOf(ctx.now())]);
     return reply.send(await overview(ctx, account));
   });
 
