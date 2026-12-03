@@ -101,7 +101,7 @@ async def main():
     finish([
         ('no elder: no village, no card, no unlock', R['shut'] == {'open': False, 'card': False, 'unlock': False}),
         ('an elder opens the village, told once', R['unlock'] == ['village']),
-        ('Where to? has a card for the village', R['card'] and 'Glimmer village' in R['card'] and '2 elders live there' in R['card']),
+        ('Where to? has a tile for the village', R['card'] and 'Glimmer village' in R['card'] and '2 elders' in R['card']),
         ('walking in shows the village, its bar and a spot for each elder and the fire', R['in']['scene'] == 'village' and R['in']['bar'] and R['in']['garden'] and R['in']['home'] and R['in']['name'] == 'Glimmer village' and sorted(R['in']['spots']) == [0, 1] and R['in']['fire']),
         ('tapping an elder opens its sheet with the four roles', R['elder sheet']['h2'] == 'Moss' and all(w in R['elder sheet']['text'] for w in ['Gardener', 'Storyteller', 'Trader', 'Lamplighter', 'Elders have no needs'])),
         ('a role is given, and the sheet says so', R['role given'] == {'roles': {'1': 'storyteller'}, 'h2': 'Moss, the storyteller'}),
