@@ -55,7 +55,10 @@ async def main():
           enterGarden(); return __toasts.slice(); }"""))
 
         # rain: move the clock into the next shower
-        await ev("() => { __toasts.length = 0; GA.night = 0; const now = Date.now(); let n = showerSlot(now); if (showerStart(n) < now) n++; window.__n = n; window.__shift += showerStart(n) + 60000 - now; }")
+        # (first to a clear minute before it: if the real clock is already in a shower, the sky would go from rain to rain)
+        await ev("() => { GA.night = 0; const now = Date.now(); let n = showerSlot(now); if (showerStart(n) < now) n++; window.__n = n; window.__shift += showerStart(n) - 60000 - now; }")
+        await page.wait_for_function("GA && GA.sky === null", timeout=10000)
+        await ev("() => { __toasts.length = 0; window.__shift += 120000; }")
         await page.wait_for_function("GA && GA.sky === 'rain'", timeout=10000)
         hops = 0
         for _ in range(12):
