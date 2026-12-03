@@ -60,8 +60,13 @@ async def main():
         await page.click('[data-do="ok"]')
         # journal
         await page.click('#btn-journal'); await page.wait_for_timeout(400); await page.screenshot(path=SHOTS + '/f3_journal.png')
-        await ev("document.getElementById('sheet').scrollTop = 900"); await page.wait_for_timeout(200); await page.screenshot(path=SHOTS + '/f3b_journal.png')
-        await page.click('#sheet [data-do="ok"]')
+        rec('journal contents', await ev("({ title: document.querySelector('#sheet h2').textContent, rows: [...document.querySelectorAll('#sheet .jhome .irow')].map(r => r.dataset.p), shown: [...document.querySelectorAll('#sheet .jpage')].filter(e => !e.hidden).length, shortcuts: [...document.querySelectorAll('#sheet .jqa button')].map(b => b.dataset.do), close: !!document.querySelector('#sheet .shead .shx') })"))
+        await page.click('#sheet [data-p="worlds"]'); await page.wait_for_timeout(200); await page.screenshot(path=SHOTS + '/f3b_journal.png')
+        rec('journal page', await ev("({ title: document.querySelector('#sheet h2').textContent, home: document.querySelector('#sheet .jhome').hidden, shown: [...document.querySelectorAll('#sheet .jpage')].filter(e => !e.hidden).map(e => e.dataset.page), worlds: [...document.querySelectorAll('#sheet .jpage:not([hidden]) h3')].some(h => h.textContent.startsWith('Worlds')), arrow: !document.querySelector('#sheet .shback').hidden })"))
+        await page.click('#sheet .shback'); await page.wait_for_timeout(150)
+        rec('journal back', await ev("({ title: document.querySelector('#sheet h2').textContent, home: !document.querySelector('#sheet .jhome').hidden, open: !ui.sheet.hidden })"))
+        await page.click('#sheet .shx'); await page.wait_for_timeout(150)
+        rec('journal closed', await ev("ui.sheet.hidden"))
         # starfruit
         await page.click('[data-act="feed"]'); await page.wait_for_timeout(150); await page.click('[data-food="star"]'); await page.wait_for_timeout(900)
         await page.click('[data-food="star"]'); await page.wait_for_timeout(900)
@@ -139,6 +144,9 @@ R = RESULTS
 finish([('no page errors', not R['errors']), ('nest stocked and trader present', R['setup']['decor'] == 18 and R['setup']['trader']), ('toys respond', all(R['toys'].values())),
         ('one chime stone stays silent, and a tap says what it is', R['chime stones']['one'] == 0.5 and 'Chime stone 1 of 8' in R['chime stones']['tap'] and 'one more' in R['chime stones']['tap']),
         ('two chime stones start the tune and it is explained once', R['chime stones']['two']['tuneT'] > 0 and (not R['chime stones']['two']['audio'] or (R['chime stones']['two']['told'] and 'Chime stones sing' in R['chime stones']['two']['toast']))),
+        ('the journal opens on its contents, with shortcuts, a row per page and a close button', R['journal contents']['title'] == 'Journal' and R['journal contents']['rows'][:2] == ['littles', 'worlds'] and R['journal contents']['shown'] == 0 and 'snap' in R['journal contents']['shortcuts'] and 'friends' in R['journal contents']['shortcuts'] and R['journal contents']['close']),
+        ('a row opens its page in place, named in the title bar with a back arrow', R['journal page'] == {'title': 'Worlds and glooms', 'home': True, 'shown': ['worlds'], 'worlds': True, 'arrow': True}),
+        ('the back arrow returns to the contents, and the close button closes', R['journal back'] == {'title': 'Journal', 'home': True, 'open': True} and R['journal closed'] is True),
         ('trader sells', R['shop']['sold'] == 1), ('starfruit leaves marks', R['star']['eaten'] == 2 and len(R['star']['marks']) == 2), ('charm equips', R['charm']['worn'] == 'feather'),
         ('twin egg hatches', R['twin']['title'] == 'A twin hatched' and R['twin']['twins'] == 1), ('rare portal has a boss and a twin egg', R['rare']['maps'] == 0 and len(R['rare']['boss']) == 1 and R['rare']['twinEgg']),
         ('spark lantern refills', R['tools']['lantern']), ('boss world finished', R['bot']['scene'] == 'home' and (R['bot']['boss'] or 0) >= 1),

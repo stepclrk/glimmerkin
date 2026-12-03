@@ -136,7 +136,7 @@ async def main():
         cap = await ev("(() => { S.away[0].left = Date.now() - 400 * 86400000; adventureMail(); closeSheet(); S.away[0].pics.forEach(p => delete p.nu); return S.away[0].pics.length; })()")
         await ev("openJournal()"); await page.wait_for_timeout(300); jt = await ev(SHEET)
         await ev("document.querySelector('#sheet [data-do=away]') || ui.sheet.querySelector('h3')")
-        await page.evaluate("(() => { const h = [...document.querySelectorAll('#sheet h3')].find(e => e.textContent.startsWith('Away')); h.scrollIntoView(); })()"); await page.wait_for_timeout(150)
+        await page.evaluate("(() => { journalGo('pictures'); const h = [...document.querySelectorAll('#sheet h3')].find(e => e.textContent.startsWith('Away')); h.scrollIntoView(); })()"); await page.wait_for_timeout(150)
         await page.screenshot(path=SHOTS + '/room9_journal.png')
         await do('selfie', i=0, n=2); one = await ev(SHEET)
         async with page.expect_download() as dl2:

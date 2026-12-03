@@ -172,7 +172,7 @@ function selfieBody(i, n) {
 // `back` is where its button goes: the journal, or the list of littles away (from Littles).
 function openSelfie(i, n, back) {
   if (!S.away[i] || !S.away[i].pics[n]) return; delete S.away[i].pics[n].nu;
-  openSheet('<h2>' + esc(S.away[i].name) + '\'s adventure</h2>' + selfieBody(i, n) + '<div class="btns">' + KEEP_BTN + '<button class="btn main" data-do="back">' + (back ? 'Back to the list' : 'Back to the journal') + '</button></div>', { back: back || openJournal, keep: () => keepSelfie(i, n) });
+  openSheet('<h2>' + esc(S.away[i].name) + '\'s adventure</h2>' + selfieBody(i, n) + '<div class="btns">' + KEEP_BTN + '<button class="btn main" data-do="back">' + (back ? 'Back to the list' : 'Back to the journal') + '</button></div>', { back: back || (() => openJournal('pictures')), keep: () => keepSelfie(i, n) });
 }
 /* When the next picture comes, in words: "Next picture in 3 days", or none once the last has come. */
 function nextPicLine(a) {

@@ -189,7 +189,7 @@ async def main():
         await ev("GA.night = 1"); await page.wait_for_timeout(400); await page.screenshot(path=SHOTS + '/g12_night.png'); await ev("GA.night = 0")
         rec('lily', lily)
         await ev("(() => { S.garden.grown['ember+tide'] = 1; leaveGarden(); })()")
-        book = await ev("(() => { openJournal(); const t = ui.sheet.textContent, n = ui.sheet.querySelectorAll('canvas[data-ic^=\"flower:\"]').length; closeSheet(); return {t, n}; })()")
+        book = await ev("(() => { openJournal(); const t = ui.sheet.textContent, n = ui.sheet.querySelectorAll('[data-page=\"garden\"] canvas[data-ic^=\"flower:\"]').length; closeSheet(); return {t, n}; })()")
         rec('book', {'title': 'The flower book · ' in book['t'], 'cross': 'Embercup' in book['t'], 'cells': book['n']})
         # quarters: the far gate is shut until its region's heart is beaten, and each quarter keeps its own beds and finds
         await ev("(() => { S.reg = {i: 0, n: 0, built: []}; S.garden.beds = {}; S.garden.pairs = {}; S.garden.seeds = {ember: 2}; delete S.garden.more; afterLoad(); enterGarden(); GA.night = 0; })()"); await page.wait_for_timeout(300)

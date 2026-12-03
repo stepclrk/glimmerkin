@@ -57,11 +57,11 @@ async def main():
         # the Littles book in the journal
         await ev("openJournal()")
         rec('journal', await ev("(() => { const hs = [...document.querySelectorAll('#sheet h3')].map(h => h.textContent).filter(t => t.startsWith('The Littles book')); const t = document.querySelector('#sheet').textContent; return { head: hs[0], riddle: t.includes('Hatches where it is coldest') , frostRiddle: t.includes('Hatches where it is coldest, though it is born of fire'), seenName: t.includes('Frost Cinderkit'), cells: document.querySelectorAll('#sheet canvas[data-ic^=\"lbook:\"]').length, unk: document.querySelectorAll('#sheet .cell.unk canvas[data-ic^=\"lbook:\"]').length, n: Object.keys(S.j.book).length }; })()"))
-        await ev("[...document.querySelectorAll('#sheet h3')].find(h => h.textContent.startsWith('The Littles book')).scrollIntoView()"); await page.wait_for_timeout(200)
+        await ev("journalGo('littles'); [...document.querySelectorAll('#sheet h3')].find(h => h.textContent.startsWith('The Littles book')).scrollIntoView()"); await page.wait_for_timeout(200)
         await page.screenshot(path=SHOTS + '/r3_book.png')
         await ev("closeSheet()")
         # every form drawn, as the book would show it once seen
-        await ev("S.j.book = Object.fromEntries(bookIds().map(i => [i, true])); openJournal(); [...document.querySelectorAll('#sheet h3')].find(h => h.textContent.startsWith('The Littles book')).scrollIntoView()")
+        await ev("S.j.book = Object.fromEntries(bookIds().map(i => [i, true])); openJournal('littles'); [...document.querySelectorAll('#sheet h3')].find(h => h.textContent.startsWith('The Littles book')).scrollIntoView()")
         await page.wait_for_timeout(200); await page.screenshot(path=SHOTS + '/r4_all.png')
         rec('all', await ev("[...document.querySelectorAll('#sheet h3')].find(h => h.textContent.startsWith('The Littles book')).textContent"))
         await ev("closeSheet()")

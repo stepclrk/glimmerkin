@@ -233,7 +233,7 @@ async def pictures(page, ev):
       document.querySelector('#sheet [data-do=keep]').click(); await new Promise(r => setTimeout(r, 50)); window.keepByShare = was; navigator.share = sh; return got; })()""")
     kept = {'name': d.suggested_filename, 'png': png, 'size': size, 'shared': shared, 'toast': await ev(TOAST)}
     await page.click('#sheet [data-do=ok]'); await page.wait_for_function("ui.sheet.hidden")
-    await page.click('#btn-journal'); await page.wait_for_timeout(200)
+    await page.click('#btn-journal'); await page.wait_for_timeout(200); await ev("journalGo('pictures')")
     has = await ev("!!document.querySelector('#sheet [data-do=pic]')")
     await page.click('#sheet [data-do=pic]'); await page.wait_for_timeout(250)
     await page.screenshot(path=SHOTS + '/p10_picture.png')

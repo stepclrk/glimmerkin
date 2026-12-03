@@ -19,7 +19,7 @@ const backBusy = () => scene !== 'home' || !!home.room || !ui.sheet.hidden || !u
 function backStep() {
   if (!ui.sheet.hidden) {
     if (ui.sheet.dataset.lock) return;                                         // a choice that has to be made
-    const up = [...ui.sheet.querySelectorAll('.btns button')].find(b => /^Back\b/.test(b.textContent.trim()));
+    const up = [...ui.sheet.querySelectorAll('.btns button')].find(b => /^Back\b/.test(b.textContent.trim()) && !b.closest('[hidden]'));   // only one that shows
     if (up) up.click(); else closeSheet();                                    // back to the sheet it came from, or closed
   } else if (!ui.tray.hidden) ui.tray.hidden = true;
   else if (scene === 'home' && home.room) roomGo(0);                          // from a room back to the nest

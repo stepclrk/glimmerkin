@@ -318,7 +318,7 @@ while folded and, opened, the pairs who are friends, then each other pair with i
 still needs. A party little with a friend in the party has a heart on its
 portrait. Nothing new is saved for this: it all comes from `friends`. What's new (25) tells of it.
 
-**The Friends page.** The journal has a Friends button beside Take a picture. Its page lists every pair of
+**The Friends page.** The journal's contents page has a Friends shortcut beside Take a picture. Its page lists every pair of
 friends among the littles in the nest and the burrow, most quests together first, as two portraits with a full
 heart between them, "N quests together", and, when the burrow holds one of them, that it lives there. Then
 "On the way" lists every other pair that has finished a quest together, closest first, with an empty heart, five
@@ -1059,7 +1059,27 @@ Rest fills a tenth faster for each stone (`chimeRest`), so 8 stones fill it in a
 **The trader** arrives by balloon after the first finished quest, then on about three days in five, with
 four items that change each visit. Prices run from 12 (a tool) to 90 (a twin egg).
 
-**The journal** records every kind of little, world type, gloom and item met or found.
+**The journal** records every kind of little, world type, gloom and item met or found. It opens on a contents page:
+the generation line, three counts (quests finished, wishes granted, littles at home), a line with little wishes, days of
+today's world and December gifts, then a row of shortcuts (Friends, Little games, Neighbours on the hosted site,
+Wardrobe, Take a picture) and a row for each of its pages with a short line, and, where the page has things to find, a
+bar and a count summed from its headings ("12 / 36"):
+
+| Page | What it holds |
+| --- | --- |
+| Littles | Kinds met, the Littles book |
+| Worlds and glooms | World types, glooms, working together, bonus worlds |
+| Things you found | The requests board's counts, tools and charms, rare finds, trials, big builds, decorations |
+| The journey and the story | The journey's regions and pieces, the story of the glooms |
+| Family and forms | Mythic forms, starfruit marks, the family |
+| Garden and visitors | The flower book, the visitor book |
+| Wardrobe | What has been found to wear |
+| Pictures and the nest | Tricks, games at the nest and keepsakes, pictures, littles away on adventures |
+
+A page with nothing in it yet has no row. A tap opens the page in place; the title bar names it and has a back arrow,
+and the page ends with "Back to the journal", which the back button also takes. A picture, a selfie or a chapter opened
+from a page goes back to that page. Rearranged on 3 December 2026 (it had been one long scroll with its buttons at the
+end).
 
 ### 4.4.7 The garden
 
