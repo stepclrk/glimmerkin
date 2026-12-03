@@ -26,20 +26,35 @@ function openNeighbours() {
   const d = NB.data, them = d.neighbours.filter(n => n.mutual), waiting = d.neighbours.filter(n => !n.mutual);
   const row = n => '<div class="card"><canvas data-ic="kin" data-size="44"></canvas><span class="tx"><strong>' + esc(n.creature || n.username) + '</strong><small>' + esc(n.username) + (n.form ? ' · ' + esc(n.form) : '') + '</small></span></div><div class="btns" style="margin:8px 0 14px"><button class="btn" data-do="visit" data-u="' + esc(n.username) + '">Visit</button><button class="btn" data-do="gift" data-u="' + esc(n.username) + '"' + (n.gifted ? ' disabled' : '') + '>' + (n.gifted ? 'Gift sent today' : 'Send a berry') + '</button><button class="btn" data-do="remove" data-u="' + esc(n.username) + '">Remove</button></div>';
   openSheet('<h2>Neighbours</h2><p class="dim">Give your code to someone you know. When they type it in and you say yes, you can visit each other\'s nests and send a berry a day.</p>' +
-    '<h3>Your code</h3><p style="font:800 26px Nunito,system-ui,sans-serif;letter-spacing:2px;margin:4px 0 10px" id="nb-mine">' + esc(d.code) + '</p>' +
+    '<h3>Your code</h3><p style="font:800 26px Nunito,system-ui,sans-serif;letter-spacing:2px;margin:4px 0 10px;user-select:text;-webkit-user-select:text" id="nb-mine">' + esc(d.code) + '</p>' +
+    '<div class="btns" style="margin:0 0 6px">' + (navigator.share ? '<button class="btn main" data-do="share">Share my code</button>' : '') + '<button class="btn' + (navigator.share ? '' : ' main') + '" data-do="copy">Copy my code</button></div>' +
     '<h3>Add a neighbour</h3><form class="field" id="nb-form"><input id="nb-code" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="ABCD-2345" aria-label="Their code"><button class="btn main" style="flex:none;padding:0 18px" type="submit">Add</button></form>' +
     (d.gifts.length ? '<div class="list"><button class="card" data-do="gifts"><canvas data-ic="present" data-size="44"></canvas><span class="tx"><strong>' + d.gifts.length + (d.gifts.length > 1 ? ' gifts wait' : ' gift waits') + ' for you</strong><small>Tap to open.</small></span></button></div>' : '') +
     (d.asks.length ? '<h3>Asking to be neighbours</h3>' + d.asks.map(a => '<div class="card"><span class="tx"><strong>' + esc(a.username) + '</strong><small>typed in your code</small></span></div><div class="btns" style="margin:8px 0 14px"><button class="btn main" data-do="yes" data-u="' + esc(a.username) + '">Say yes</button><button class="btn" data-do="remove" data-u="' + esc(a.username) + '">No thanks</button></div>').join('') : '') +
     '<h3>Your neighbours · ' + them.length + '</h3>' + (them.length ? them.map(row).join('') : '<p class="dim">None yet.</p>') +
     (waiting.length ? '<h3>Waiting for a yes</h3>' + waiting.map(n => '<div class="card"><span class="tx"><strong>' + esc(n.username) + '</strong><small>has your ask</small></span></div><div class="btns" style="margin:8px 0 14px"><button class="btn" data-do="remove" data-u="' + esc(n.username) + '">Take it back</button></div>').join('') : '') +
     '<div class="btns"><button class="btn main" data-do="ok">Close</button></div>', {
-    ok: closeSheet, gifts: openGifts,
+    ok: closeSheet, gifts: openGifts, share: () => nbShare(d.code), copy: () => nbCopy(d.code),
     visit: d2 => nbVisit(d2.u), gift: d2 => openGiftPick(d2.u),
     yes: d2 => nbAsk('POST', '/api/neighbours/accept', { username: d2.u }).then(r => { if (r) { toast('You and ' + d2.u + ' are neighbours now.'); openNeighbours(); } }).catch(e => nbFail(e, 'Saying yes')),
     remove: d2 => nbAsk('POST', '/api/neighbours/remove', { username: d2.u }).then(r => { if (r) openNeighbours(); }).catch(e => nbFail(e, 'Removing a neighbour'))
   });
   const f = document.getElementById('nb-form');
   if (f) f.addEventListener('submit', ev => { ev.preventDefault(); ev.stopPropagation(); const code = document.getElementById('nb-code').value; nbAsk('POST', '/api/neighbours', { code }).then(r => { if (r) { toast('Asked. When they say yes, they appear under your neighbours.', 3600); openNeighbours(); } }).catch(e => nbFail(e, 'Adding a neighbour')); });
+}
+/* Giving the code: the phone's own share sheet where there is one (messages, WhatsApp, email and so on), and a plain
+   copy everywhere. Both run straight from the tap, because the share sheet and the clipboard need one. */
+function nbInvite(code) { return 'Be my Glimmerkin neighbour. My code is ' + code + '. Play at ' + location.origin + '/play, open the journal, press Neighbours and type it in.'; }
+function nbShare(code) {
+  let p; try { p = navigator.share({ title: 'My Glimmerkin neighbour code', text: nbInvite(code) }); } catch (e) { nbCopy(code); return; }
+  p.catch(e => { if (!e || e.name !== 'AbortError') nbCopy(code); });
+}
+function nbCopy(code) {
+  const byHand = () => { let ok = false; const t = document.createElement('textarea'); t.value = code; t.readOnly = true; t.setAttribute('aria-hidden', 'true'); t.style.cssText = 'position:fixed;top:0;left:0;opacity:0;user-select:text;-webkit-user-select:text';
+    document.body.appendChild(t); try { t.focus(); t.select(); t.setSelectionRange(0, code.length); ok = document.execCommand('copy'); } catch (e) { } t.remove(); return ok; };
+  const said = ok => toast(ok ? 'Copied ' + code + '. Paste it into a message to your neighbour.' : 'Could not copy. Press and hold the code to select it, then copy it.', 3600);
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(() => said(true), () => said(byHand()));
+  else said(byHand());
 }
 /* Visiting: their nest as a picture, drawn now from what the server sends. */
 async function nbVisit(u) {
