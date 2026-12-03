@@ -3,7 +3,7 @@
    neighbour; once they say yes, each can visit the other's nest (a picture drawn from their save) and send one berry a
    day from the pantry. There is no chat and no free text. Everything goes through the server (server/src/routes/
    neighbours.ts); this file only shows it. A guest, or the game anywhere else, has no neighbours. */
-const NB = { data: null, pic: null, told: false, at: 0, away: null };
+const NB = { data: null, pic: null, told: false, at: 0, away: null, wants: null };
 /* Marks: what is left on a visit, with no words. A thank-you goes back by itself when a gift is opened. */
 const NBMARKS = { wave: { name: 'A wave', did: 'waved' }, heart: { name: 'A heart', did: 'left a heart' }, flower: { name: 'A flower', did: 'left a flower' }, star: { name: 'A sparkle', did: 'left a sparkle' } };
 function drawMark(c, kind, m, s) {
@@ -37,6 +37,7 @@ async function nbAsk(method, path, body) {
 async function nbCheck() {
   if (!nbCan() || NB.told) return; NB.told = true; NB.at = Date.now();
   let d; try { d = await nbAsk('GET', '/api/neighbours'); } catch (e) { return; } if (!d) return;
+  nbPostWants();
   if ((d.news.length || d.gifts.length || d.sleepAsks.length) && scene === 'home' && ui.sheet.hidden) openAway();
   else if (NB.home && scene === 'home' && ui.sheet.hidden) openSleepHome();
   else if (d.asks.length) toast(d.asks[0].username + (d.asks.length > 1 ? ' and others want' : ' wants') + ' to be neighbours. Open the journal, then Neighbours.', 5200);
@@ -66,11 +67,11 @@ function openAway(keep) {
   });
 }
 function openNeighbours() {
-  if (!nbCan()) { openSheet('<h2>Neighbours</h2><p>Neighbours visit each other\'s nests and send a berry a day. They need an account, so your Glimmerkin can be found.</p><p class="dim">' + (HOSTED ? 'Sign in or make an account from the home page, then come back here.' : 'Play on glimmerkin.flokr.io with an account to have neighbours.') + '</p><div class="btns"><button class="btn main" data-do="ok">Close</button></div>', { ok: closeSheet }); return; }
+  if (!nbCan()) { openSheet('<h2>Neighbours</h2><p>Neighbours visit each other\'s nests and send a gift a day. They need an account, so your Glimmerkin can be found.</p><p class="dim">' + (HOSTED ? 'Sign in or make an account from the home page, then come back here.' : 'Play on glimmerkin.flokr.io with an account to have neighbours.') + '</p><div class="btns"><button class="btn main" data-do="ok">Close</button></div>', { ok: closeSheet }); return; }
   if (!NB.data) { openSheet('<h2>Neighbours</h2><p class="dim">Fetching your neighbours…</p>', {}); nbAsk('GET', '/api/neighbours').then(d => { if (d) openNeighbours(); else closeSheet(); }).catch(e => { closeSheet(); nbFail(e, 'Neighbours'); }); return; }
   const d = NB.data, them = d.neighbours.filter(n => n.mutual), waiting = d.neighbours.filter(n => !n.mutual);
-  const row = n => '<div class="card"><canvas data-ic="kin" data-size="44"></canvas><span class="tx"><strong>' + esc(n.creature || n.username) + '</strong><small>' + esc(n.username) + (n.form ? ' · ' + esc(n.form) : '') + '</small></span></div><div class="btns" style="margin:8px 0 14px"><button class="btn" data-do="visit" data-u="' + esc(n.username) + '">Visit</button><button class="btn" data-do="gift" data-u="' + esc(n.username) + '"' + (n.gifted ? ' disabled' : '') + '>' + (n.gifted ? 'Gift sent today' : 'Send a berry') + '</button>' + (S.sleep ? '' : '<button class="btn" data-do="sleep" data-u="' + esc(n.username) + '">Sleepover</button>') + '<button class="btn" data-do="remove" data-u="' + esc(n.username) + '">Remove</button></div>';
-  openSheet('<h2>Neighbours</h2><p class="dim">Give your code to someone you know. When they type it in and you say yes, you can visit each other\'s nests and send a berry a day.</p>' +
+  const row = n => '<div class="card"><canvas data-ic="kin" data-size="44"></canvas><span class="tx"><strong>' + esc(n.creature || n.username) + '</strong><small>' + esc(n.username) + (n.form ? ' · ' + esc(n.form) : '') + '</small></span></div><div class="btns" style="margin:8px 0 14px"><button class="btn" data-do="visit" data-u="' + esc(n.username) + '">Visit</button><button class="btn" data-do="gift" data-u="' + esc(n.username) + '"' + (n.gifted ? ' disabled' : '') + '>' + (n.gifted ? 'Gift sent today' : 'Send a gift') + '</button>' + (S.sleep ? '' : '<button class="btn" data-do="sleep" data-u="' + esc(n.username) + '">Sleepover</button>') + '<button class="btn" data-do="remove" data-u="' + esc(n.username) + '">Remove</button></div>';
+  openSheet('<h2>Neighbours</h2><p class="dim">Give your code to someone you know. When they type it in and you say yes, you can visit each other\'s nests and send a gift a day.</p>' +
     '<h3>Your code</h3><p style="font:800 26px Nunito,system-ui,sans-serif;letter-spacing:2px;margin:4px 0 10px;user-select:text;-webkit-user-select:text" id="nb-mine">' + esc(d.code) + '</p>' +
     '<div class="btns" style="margin:0 0 6px">' + (navigator.share ? '<button class="btn main" data-do="share">Share my code</button>' : '') + '<button class="btn' + (navigator.share ? '' : ' main') + '" data-do="copy">Copy my code</button><button class="btn" data-do="newcode">New code</button></div>' +
     '<h3>Add a neighbour</h3><form class="field" id="nb-form"><input id="nb-code" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="ABCD-2345" aria-label="Their code"><button class="btn main" style="flex:none;padding:0 18px" type="submit">Add</button></form>' +
@@ -127,28 +128,125 @@ function visitSheet() {
   const pick = k => '<button class="pick" data-do="mark" data-k="' + k + '"' + (me.marked ? ' disabled' : '') + ' style="' + (me.marked === k ? 'outline:3px solid #ffcf6b;outline-offset:-3px;opacity:1' : '') + '"><canvas data-ic="mark:' + k + '" data-size="40"></canvas>' + NBMARKS[k].name + '</button>';
   openSheet('<h2>' + esc(n.pet.name) + '\'s nest</h2><canvas data-ic="npic" data-size="210" data-w="300" style="border-radius:14px;max-width:100%"></canvas><p class="dim">' + esc(u) + '\'s Glimmerkin' + (n.gen > 1 ? ', of the ' + esc(genName(n.gen).toLowerCase()) : '') + (who.length ? ', at home with ' + esc(who.length > 1 ? who.slice(0, -1).join(', ') + ' and ' + who[who.length - 1] : who[0]) : '') + '. ' + n.quests + (n.quests === 1 ? ' quest' : ' quests') + ' finished. ' + esc(S.pet.name) + ' came along with you.</p>' +
     '<h3>Leave something by the door</h3><div class="party">' + Object.keys(NBMARKS).map(pick).join('') + '</div><p class="dim">' + (me.marked ? 'You left ' + esc(NBMARKS[me.marked].name.toLowerCase()) + ' today. Leave another tomorrow.' : 'One a day. ' + esc(u) + ' finds it next time they play.') + '</p>' +
-    '<div class="btns"><button class="btn" data-do="back">Back</button><button class="btn main" data-do="gift"' + (me.gifted ? ' disabled' : '') + '>' + (me.gifted ? 'Gift sent today' : 'Send a berry') + '</button></div>', {
+    '<div class="btns"><button class="btn" data-do="back">Back</button><button class="btn main" data-do="gift"' + (me.gifted ? ' disabled' : '') + '>' + (me.gifted ? 'Gift sent today' : 'Send a gift') + '</button></div>', {
     back: openNeighbours, gift: () => openGiftPick(u),
     mark: x => { if (me.marked) return; nbAsk('POST', '/api/marks', { to: u, kind: x.k }).then(r => { if (!r) return; S.j.marks = (S.j.marks || 0) + 1; save(); sfx('tinkle'); toast(S.pet.name + ' leaves ' + NBMARKS[x.k].name.toLowerCase() + ' for ' + n.pet.name + '.', 3000); visitSheet(); }).catch(e => nbFail(e, 'Leaving something')); }
   });
 }
-/* Choosing a berry from the pantry to send. */
-function openGiftPick(u) {
-  const have = Object.keys(KINDS).filter(k => (S.pantry[k] || 0) > 0);
-  openSheet('<h2>A berry for ' + esc(u) + '</h2><p class="dim">One a day. It leaves your pantry and waits for them at their nest.</p>' + (have.length ? '<div class="party">' + have.map(k => '<button class="pick" data-do="send" data-k="' + k + '"><canvas data-ic="berry:' + k + '" data-size="40"></canvas>' + esc(BERRY[k]) + ' ×' + S.pantry[k] + '</button>').join('') + '</div>' : '<p>Your pantry has no berries to give. Quests bring them home.</p>') + '<div class="btns"><button class="btn" data-do="back">Back</button></div>', {
-    back: openNeighbours,
-    send: d => { if (!(S.pantry[d.k] > 0)) return; nbAsk('POST', '/api/gifts', { to: u, item: d.k }).then(r => { if (!r) return; S.pantry[d.k]--; S.j.sent = (S.j.sent || 0) + 1; save(); updateHud(); sfx('tinkle'); toast('You sent ' + nbBerry(d.k) + ' to ' + u + '.', 3200); openNeighbours(); }).catch(e => nbFail(e, 'Sending a gift')); }
+/* ---------- gifts worth sending ---------- */
+/* A gift is a berry, a seed for the garden, a spare tool or charm (one of each is always kept), or a copy of a picture
+   from the journal. What a neighbour's requests board asks for today is marked, and a gift that matches one of the
+   receiver's open requests fills it outright when opened, favours and all. */
+const NBGIFT_TABS = [['berry', 'Berries'], ['seed', 'Seeds'], ['spare', 'Spares'], ['pic', 'Pictures']];
+const nbA = w => (/^[aeiou]/i.test(w) ? 'an ' : 'a ') + w;
+function nbGiftName(item) {
+  if (KINDS[item]) return nbBerry(item);
+  const [k, a] = item.split(':');
+  if (k === 'seed') return nbA((FLOWERS[a] || FLOWERS.bloom).name + ' seed');
+  if (k === 'tool' && TOOLS[a]) return nbA(TOOLS[a].name.toLowerCase());
+  if (k === 'charm' && CHARMS[a]) return nbA(CHARMS[a].name.toLowerCase());
+  return item === 'pic' ? 'a picture' : 'a gift';
+}
+function nbGiftIcon(item) {
+  if (KINDS[item]) return 'berry:' + item;
+  const [k, a] = item.split(':');
+  if (k === 'seed' && FLOWERS[a]) return 'flower:' + a;
+  if ((k === 'tool' && TOOLS[a]) || (k === 'charm' && CHARMS[a])) return 'thing:' + item;
+  return 'present';
+}
+/* What the player has to give, by tab. */
+function nbGiftStock(tab) {
+  if (tab === 'berry') return Object.keys(KINDS).filter(k => (S.pantry[k] || 0) > 0).map(k => ({ item: k, n: S.pantry[k] }));
+  if (tab === 'seed') { const sd = unlocked('garden') ? ensureGarden().seeds : {}; return Object.keys(FLOWERS).filter(e => (sd[e] || 0) > 0).map(e => ({ item: 'seed:' + e, n: sd[e] })); }
+  if (tab === 'spare') return spares().map(x => ({ item: x.id, n: x.n }));
+  return S.pics.map((p, i) => ({ item: 'pic', i })).reverse();
+}
+/* Today's open requests that a neighbour could fill, as gift items. */
+function nbWants() {
+  const R = S.req, o = [];   // only a board already pinned up today: checking never rolls one
+  if (!unlocked('requests') || !R || R.day !== localDay() || !Array.isArray(R.list)) return [];
+  R.list.forEach((q, i) => { if (R.done[i]) return; const w = q.k === 'berry' ? q.el : q.k === 'seeds' ? 'seed:' + q.el : q.k === 'tool' ? 'tool:' + q.t : q.k === 'charm' ? 'charm:' + q.t : null; if (w && !o.includes(w)) o.push(w); });
+  return o;
+}
+function nbPostWants() {
+  if (!nbCan()) return; const w = nbWants(), key = localDay() + ':' + w.join(',');
+  if (NB.wants === key) return; NB.wants = key; ask('POST', '/api/neighbours/wants', { wants: w }).then(r => { if (!r.ok) NB.wants = null; }).catch(() => { NB.wants = null; });   // quietly: nothing to tell the player
+}
+function openGiftPick(u, tab) {
+  const n = (NB.data && NB.data.neighbours.find(x => x.username === u)) || {}, wants = Array.isArray(n.wants) ? n.wants : [];
+  tab = tab || 'berry';
+  const stock = nbGiftStock(tab), helps = it => wants.includes(it);
+  const tabs = '<div class="btns" style="margin:0 0 10px">' + NBGIFT_TABS.map(([t, nm]) => '<button class="btn' + (t === tab ? ' main' : '') + '" data-do="tab" data-t="' + t + '">' + nm + '</button>').join('') + '</div>';
+  const pick = x => x.item === 'pic'
+    ? '<button class="pick" data-do="send" data-k="pic" data-i="' + x.i + '"><canvas data-ic="pic:' + x.i + '" data-size="48" data-w="64"></canvas>' + esc(picDate(S.pics[x.i])) + '</button>'
+    : '<button class="pick" data-do="send" data-k="' + x.item + '"' + (helps(x.item) ? ' style="outline:3px solid #ffcf6b;outline-offset:-3px"' : '') + '><canvas data-ic="' + nbGiftIcon(x.item) + '" data-size="40"></canvas>' + esc(nbGiftName(x.item).replace(/^an? /, '')) + ' ×' + x.n + (helps(x.item) ? '<br><small>Helps their board</small>' : '') + '</button>';
+  const none = { berry: 'Your pantry has no berries to give. Quests bring them home.', seed: unlocked('garden') ? 'You have no seeds to give. Flowers in the garden drop them.' : 'Seeds come once the garden opens.', spare: 'You have no spares. A spare is a tool or charm beyond one of each, and you always keep one.', pic: 'Your journal has no pictures. Take one at the nest, and you can send a copy.' }[tab];
+  const asked = wants.length ? '<p class="dim">' + esc(u) + '\'s requests board asks for ' + esc(wants.map(nbGiftName).join(', ').replace(/, ([^,]*)$/, ' and $1')) + ' today. A gift like that fills the request.</p>' : '';
+  openSheet('<h2>A gift for ' + esc(u) + '</h2><p class="dim">One gift a day. ' + (tab === 'pic' ? 'They get a copy, and you keep yours.' : 'It leaves your things and waits for them at their nest.') + '</p>' + asked + tabs +
+    (stock.length ? '<div class="party">' + stock.map(pick).join('') + '</div>' : '<p>' + none + '</p>') + '<div class="btns"><button class="btn" data-do="back">Back</button></div>', {
+    back: openNeighbours, tab: d => openGiftPick(u, d.t),
+    send: d => nbSendGift(u, d.k, d.i === undefined ? -1 : +d.i)
   });
 }
-/* Gifts waiting: opening them puts the berries in the pantry. */
+/* Is it still there to give, and take it away once it has gone. A picture is only copied. */
+function nbGiftHave(item) {
+  if (KINDS[item]) return (S.pantry[item] || 0) > 0;
+  const [k, a] = item.split(':');
+  if (k === 'seed') return unlocked('garden') && (ensureGarden().seeds[a] || 0) > 0;
+  if (k === 'tool') return (S.tools[a] || 0) > 1;
+  if (k === 'charm') return (S.charms[a] || 0) > 1;
+  return false;
+}
+function nbGiftTake(item) {
+  if (KINDS[item]) { S.pantry[item]--; return; }
+  const [k, a] = item.split(':');
+  if (k === 'seed') ensureGarden().seeds[a]--; else if (k === 'tool') S.tools[a]--; else if (k === 'charm') S.charms[a]--;
+}
+function nbSendGift(u, item, i) {
+  const pic = item === 'pic' ? S.pics[i] : null;
+  if (item === 'pic' ? !pic : !nbGiftHave(item)) return;
+  const body = { to: u, item };
+  if (pic) body.data = { at: pic.at, h: pic.h, s: pic.s, z: !!pic.z, pet: pic.pet, ls: pic.ls.slice(0, 8) };
+  nbAsk('POST', '/api/gifts', body).then(r => {
+    if (!r) return; if (!pic) nbGiftTake(item); S.j.sent = (S.j.sent || 0) + 1; save(); updateHud(); sfx('tinkle');
+    toast('You sent ' + nbGiftName(item) + ' to ' + u + '.', 3200); openNeighbours();
+  }).catch(e => nbFail(e, 'Sending a gift'));
+}
+/* An open request of today's that this gift fills, if any. */
+function nbFills(item) {
+  if (!unlocked('requests')) return -1;
+  const R = todaysRequests(), [k, a] = item.split(':');   // opening is a tap, so the day's board can be pinned up now
+  return R.list.findIndex((q, i) => !R.done[i] && (KINDS[item] ? q.k === 'berry' && q.el === item : k === 'seed' ? q.k === 'seeds' && q.el === a : (k === 'tool' || k === 'charm') && q.k === k && q.t === a));
+}
+/* Opening one gift: it fills a request it matches, or goes where such things go. Returns the line to tell. */
+function nbOpenGift(g) {
+  const item = String(g.item || ''), from = g.from;
+  if (item === 'pic') {
+    const p = g.data; if (!p || !p.pet || !Array.isArray(p.ls)) return null;
+    S.pics.push(Object.assign({}, p, { from })); if (S.pics.length > PICS_MAX) S.pics.shift();
+    return from + ' sent a picture of ' + p.pet.name + '. It is in the journal.';
+  }
+  const [k, a] = item.split(':');
+  if (!(KINDS[item] || (k === 'seed' && FLOWERS[a]) || (k === 'tool' && TOOLS[a]) || (k === 'charm' && CHARMS[a]))) return null;
+  const f = nbFills(item);
+  if (f >= 0) {
+    const R = S.req, q = R.list[f]; R.done[f] = true; S.favours += q.fav; S.j.requests = (S.j.requests || 0) + 1; S.j.filled = (S.j.filled || 0) + 1;
+    return from + '\'s ' + nbGiftName(item).replace(/^an? /, '').toLowerCase() + ' was just what ' + q.who + ' asked for. ' + (q.fav > 1 ? q.fav + ' favours' : 'A favour') + ' for you.';
+  }
+  if (KINDS[item]) S.pantry[item] = (S.pantry[item] || 0) + 1;
+  else if (k === 'seed') ensureGarden().seeds[a] = (ensureGarden().seeds[a] || 0) + 1;
+  else giveThing(item);
+  return from + ' sent ' + nbGiftName(item) + (KINDS[item] ? ', now in your pantry.' : k === 'seed' ? ', now with your seeds.' : '.');
+}
+/* Gifts waiting: opening them all at once. */
 function openGifts() {
   const d = NB.data; if (!d || !d.gifts.length) return;
-  openSheet('<h2>Gifts from your neighbours</h2><div class="loot">' + d.gifts.map(g => '<span><canvas data-ic="berry:' + (KINDS[g.item] ? g.item : 'bloom') + '" data-size="26"></canvas>' + esc(g.from) + '</span>').join('') + '</div><div class="btns"><button class="btn main" data-do="open">Open ' + (d.gifts.length > 1 ? 'them' : 'it') + '</button></div>', {
+  openSheet('<h2>Gifts from your neighbours</h2><div class="loot">' + d.gifts.map(g => '<span><canvas data-ic="' + nbGiftIcon(String(g.item || '')) + '" data-size="26"></canvas>' + esc(g.from) + '</span>').join('') + '</div><div class="btns"><button class="btn main" data-do="open">Open ' + (d.gifts.length > 1 ? 'them' : 'it') + '</button></div>', {
     open: () => nbAsk('POST', '/api/gifts/open').then(r => {
-      if (!r) return; const got = r.gifts.filter(g => KINDS[g.item]);
-      got.forEach(g => { S.pantry[g.item] = (S.pantry[g.item] || 0) + 1; }); S.j.got = (S.j.got || 0) + got.length; if (NB.data) NB.data.gifts = [];
-      save(); updateHud(); sfx('tinkle'); closeSheet();
-      toast(got.length ? got.map(g => g.from + ' sent ' + nbBerry(g.item)).join('. ') + '. ' + (got.length > 1 ? 'They are' : 'It is') + ' in your pantry.' : 'Nothing was waiting after all.', 5200);
+      if (!r) return; const lines = r.gifts.map(nbOpenGift).filter(Boolean);
+      S.j.got = (S.j.got || 0) + lines.length; if (NB.data) NB.data.gifts = [];
+      save(); updateHud(); sfx('tinkle'); closeSheet(); nbPostWants();
+      toast(lines.length ? lines.join(' ') : 'Nothing was waiting after all.', 6000);
     }).catch(e => nbFail(e, 'Opening gifts'))
   });
 }

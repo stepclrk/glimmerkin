@@ -93,6 +93,7 @@ python3 test/path.py        # browser: grown-up paths: Adventurer, Player or Hom
 python3 test/neighbours.py  # browser: neighbours against a stand-in server: gifts waiting, codes, saying yes, visiting a nest, sending a berry
 python3 test/nbabout.py     # browser: neighbours out and about: entered in the fair and told their place, dropping by the nest
 python3 test/sleepover.py   # browser: sleepovers: asking, the yes, away for the night, home with a picture and a friend, a guest in the nest
+python3 test/nbgifts.py     # browser: gifts worth sending: berries, seeds, spares and pictures, what a neighbour's board asks for, filling it
 ( cd server && npm ci && npm run lint && npm test )    # server: type-check and tests (DATABASE_URL: see README)
 sh setup.sh && docker compose up -d --build && python3 test/hosted.py  # browser: the running stack on port 7777
 ```
