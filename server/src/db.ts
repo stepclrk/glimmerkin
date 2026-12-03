@@ -122,6 +122,27 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
     id: '006_fair_marks',
     sql: `CREATE UNIQUE INDEX marks_fair_one_a_day ON marks (from_id, to_id, day) WHERE kind = 'fair';`,
   },
+  {
+    // Sleepovers: one little at a time from a player's nest staying a night at a neighbour's. Asked, then staying once
+    // the neighbour says yes, until back_at; the row goes when the little is home. How the little looks, the friend it
+    // makes there and the neighbour's Glimmerkin are kept for drawing, and nothing else.
+    id: '007_sleepovers',
+    sql: `
+      CREATE TABLE sleepovers (
+        id bigserial PRIMARY KEY,
+        from_id uuid NOT NULL UNIQUE REFERENCES accounts (id) ON DELETE CASCADE,
+        to_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+        little jsonb NOT NULL,
+        tz integer NOT NULL DEFAULT 0,
+        state text NOT NULL DEFAULT 'asked' CHECK (state IN ('asked', 'staying')),
+        asked_at timestamptz NOT NULL DEFAULT now(),
+        back_at bigint,
+        friend jsonb,
+        host_pet jsonb
+      );
+      CREATE INDEX sleepovers_to_id ON sleepovers (to_id);
+    `,
+  },
 ];
 
 /** Bring the database up to date. Safe to run from several processes at once. */

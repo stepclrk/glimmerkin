@@ -26,7 +26,10 @@ function nbFail(e, what) { toast(e && e.code === 'unavailable' ? what + ' needs 
 async function nbAsk(method, path, body) {
   const r = await ask(method, path, body);
   if (!r.ok) { toast(r.data.message || 'That did not work. Try again in a moment.', 4200); return null; }
-  if (r.data.code) NB.data = r.data;
+  if (r.data.code) {   // a server from before a part was added leaves it out: nothing of that kind, and a sleepover left as it is
+    const d = r.data, knows = 'sleep' in d; for (const k of ['neighbours', 'asks', 'gifts', 'news', 'sleepAsks', 'guests']) d[k] = Array.isArray(d[k]) ? d[k] : [];
+    if (!knows) d.sleep = null; NB.data = d; if (knows) nbSleepSync(d);
+  }
   return r.data;
 }
 /* Once the account is ready, and again on coming back to the game after a while: say what neighbours left, the gifts
@@ -34,7 +37,8 @@ async function nbAsk(method, path, body) {
 async function nbCheck() {
   if (!nbCan() || NB.told) return; NB.told = true; NB.at = Date.now();
   let d; try { d = await nbAsk('GET', '/api/neighbours'); } catch (e) { return; } if (!d) return;
-  if ((d.news.length || d.gifts.length) && scene === 'home' && ui.sheet.hidden) openAway();
+  if ((d.news.length || d.gifts.length || d.sleepAsks.length) && scene === 'home' && ui.sheet.hidden) openAway();
+  else if (NB.home && scene === 'home' && ui.sheet.hidden) openSleepHome();
   else if (d.asks.length) toast(d.asks[0].username + (d.asks.length > 1 ? ' and others want' : ' wants') + ' to be neighbours. Open the journal, then Neighbours.', 5200);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && NB.told && Date.now() - NB.at > 15 * 60000) { NB.told = false; nbCheck(); } });
@@ -53,10 +57,11 @@ function openAway(keep) {
       (back ? (mk ? '<span class="tag">' + (mk === 'wave' ? 'Waved' : 'Left a mark') + '</span>' : '<button class="btn" style="flex:none;padding:0 14px" data-do="wave" data-u="' + esc(m.from) + '">Wave back</button>') : '') + '</div>';
   };
   const seen = new Set(), list = (NB.away || []).filter(m => !NBMARKS[m.kind] || !seen.has(m.from + m.kind) && seen.add(m.from + m.kind));
-  openSheet('<h2>While you were away</h2><p class="dim">' + (list.length ? 'Your neighbours came by.' : 'Your neighbours sent gifts.') + '</p><div class="list">' + list.map(m => row(m, NB.away.indexOf(m))).join('') +
+  openSheet('<h2>While you were away</h2><p class="dim">' + (list.length ? 'Your neighbours came by.' : d.gifts.length ? 'Your neighbours sent gifts.' : 'A neighbour asks something.') + '</p><div class="list">' + list.map(m => row(m, NB.away.indexOf(m))).join('') +
+    d.sleepAsks.map(a => nbSleepAskRow(a)).join('') +
     (d.gifts.length ? '<button class="card" data-do="gifts"><canvas data-ic="present" data-size="44"></canvas><span class="tx"><strong>' + (d.gifts.length > 1 ? d.gifts.length + ' gifts wait' : 'A gift waits') + ' for you</strong><small>From ' + esc([...new Set(d.gifts.map(g => g.from))].join(', ')) + '. Tap to open.</small></span><span class="tag">Open</span></button>' : '') +
     '</div><div class="btns"><button class="btn main" data-do="ok">Lovely</button></div>', {
-    ok: closeSheet, gifts: openGifts,
+    ok: () => { closeSheet(); if (NB.home) openSleepHome(); }, gifts: openGifts, syes: x => nbSleepAnswer(x.i, true, () => openAway(true)), sno: x => nbSleepAnswer(x.i, false, () => openAway(true)),
     wave: x => nbAsk('POST', '/api/marks', { to: x.u, kind: 'wave' }).then(r => { if (r) { sfx('tinkle'); toast(S.pet.name + ' waves to ' + x.u + '.', 2600); openAway(true); } }).catch(e => nbFail(e, 'Waving back'))
   });
 }
@@ -64,19 +69,22 @@ function openNeighbours() {
   if (!nbCan()) { openSheet('<h2>Neighbours</h2><p>Neighbours visit each other\'s nests and send a berry a day. They need an account, so your Glimmerkin can be found.</p><p class="dim">' + (HOSTED ? 'Sign in or make an account from the home page, then come back here.' : 'Play on glimmerkin.flokr.io with an account to have neighbours.') + '</p><div class="btns"><button class="btn main" data-do="ok">Close</button></div>', { ok: closeSheet }); return; }
   if (!NB.data) { openSheet('<h2>Neighbours</h2><p class="dim">Fetching your neighbours…</p>', {}); nbAsk('GET', '/api/neighbours').then(d => { if (d) openNeighbours(); else closeSheet(); }).catch(e => { closeSheet(); nbFail(e, 'Neighbours'); }); return; }
   const d = NB.data, them = d.neighbours.filter(n => n.mutual), waiting = d.neighbours.filter(n => !n.mutual);
-  const row = n => '<div class="card"><canvas data-ic="kin" data-size="44"></canvas><span class="tx"><strong>' + esc(n.creature || n.username) + '</strong><small>' + esc(n.username) + (n.form ? ' · ' + esc(n.form) : '') + '</small></span></div><div class="btns" style="margin:8px 0 14px"><button class="btn" data-do="visit" data-u="' + esc(n.username) + '">Visit</button><button class="btn" data-do="gift" data-u="' + esc(n.username) + '"' + (n.gifted ? ' disabled' : '') + '>' + (n.gifted ? 'Gift sent today' : 'Send a berry') + '</button><button class="btn" data-do="remove" data-u="' + esc(n.username) + '">Remove</button></div>';
+  const row = n => '<div class="card"><canvas data-ic="kin" data-size="44"></canvas><span class="tx"><strong>' + esc(n.creature || n.username) + '</strong><small>' + esc(n.username) + (n.form ? ' · ' + esc(n.form) : '') + '</small></span></div><div class="btns" style="margin:8px 0 14px"><button class="btn" data-do="visit" data-u="' + esc(n.username) + '">Visit</button><button class="btn" data-do="gift" data-u="' + esc(n.username) + '"' + (n.gifted ? ' disabled' : '') + '>' + (n.gifted ? 'Gift sent today' : 'Send a berry') + '</button>' + (S.sleep ? '' : '<button class="btn" data-do="sleep" data-u="' + esc(n.username) + '">Sleepover</button>') + '<button class="btn" data-do="remove" data-u="' + esc(n.username) + '">Remove</button></div>';
   openSheet('<h2>Neighbours</h2><p class="dim">Give your code to someone you know. When they type it in and you say yes, you can visit each other\'s nests and send a berry a day.</p>' +
     '<h3>Your code</h3><p style="font:800 26px Nunito,system-ui,sans-serif;letter-spacing:2px;margin:4px 0 10px;user-select:text;-webkit-user-select:text" id="nb-mine">' + esc(d.code) + '</p>' +
     '<div class="btns" style="margin:0 0 6px">' + (navigator.share ? '<button class="btn main" data-do="share">Share my code</button>' : '') + '<button class="btn' + (navigator.share ? '' : ' main') + '" data-do="copy">Copy my code</button><button class="btn" data-do="newcode">New code</button></div>' +
     '<h3>Add a neighbour</h3><form class="field" id="nb-form"><input id="nb-code" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="ABCD-2345" aria-label="Their code"><button class="btn main" style="flex:none;padding:0 18px" type="submit">Add</button></form>' +
     (d.news.length ? '<div class="list"><button class="card" data-do="away"><canvas data-ic="mark:heart" data-size="44"></canvas><span class="tx"><strong>' + (d.news.length > 1 ? d.news.length + ' things' : 'Something') + ' from your neighbours</strong><small>Tap to see who came by.</small></span></button></div>' : '') +
     (d.gifts.length ? '<div class="list"><button class="card" data-do="gifts"><canvas data-ic="present" data-size="44"></canvas><span class="tx"><strong>' + d.gifts.length + (d.gifts.length > 1 ? ' gifts wait' : ' gift waits') + ' for you</strong><small>Tap to open.</small></span></button></div>' : '') +
+    nbSleepSection(d) +
     (d.asks.length ? '<h3>Asking to be neighbours</h3>' + d.asks.map(a => '<div class="card"><span class="tx"><strong>' + esc(a.username) + '</strong><small>typed in your code</small></span></div><div class="btns" style="margin:8px 0 14px"><button class="btn main" data-do="yes" data-u="' + esc(a.username) + '">Say yes</button><button class="btn" data-do="remove" data-u="' + esc(a.username) + '">No thanks</button></div>').join('') : '') +
     '<h3>Your neighbours · ' + them.length + '</h3>' + (them.length ? them.map(row).join('') : '<p class="dim">None yet.</p>') +
     (waiting.length ? '<h3>Waiting for a yes</h3>' + waiting.map(n => '<div class="card"><span class="tx"><strong>' + esc(n.username) + '</strong><small>has your ask</small></span></div><div class="btns" style="margin:8px 0 14px"><button class="btn" data-do="remove" data-u="' + esc(n.username) + '">Take it back</button></div>').join('') : '') +
     '<div class="btns"><button class="btn main" data-do="ok">Close</button></div>', {
     ok: closeSheet, gifts: openGifts, away: () => openAway(), share: () => nbShare(d.code), copy: () => nbCopy(d.code), newcode: () => openNewCode(d.code),
-    visit: d2 => nbVisit(d2.u), gift: d2 => openGiftPick(d2.u),
+    visit: d2 => nbVisit(d2.u), gift: d2 => openGiftPick(d2.u), sleep: d2 => openSleepPick(d2.u),
+    syes: x => nbSleepAnswer(x.i, true, openNeighbours), sno: x => nbSleepAnswer(x.i, false, openNeighbours),
+    sback: () => nbAsk('POST', '/api/sleepovers/cancel', { id: S.sleep && S.sleep.id }).then(r => { if (r) { toast('Taken back. ' + ((S.sleep && S.sleep.name) || 'Your little') + ' stays at home.'); openNeighbours(); } }).catch(e => nbFail(e, 'Taking it back')),
     yes: d2 => nbAsk('POST', '/api/neighbours/accept', { username: d2.u }).then(r => { if (r) { toast('You and ' + d2.u + ' are neighbours now.'); openNeighbours(); } }).catch(e => nbFail(e, 'Saying yes')),
     remove: d2 => nbAsk('POST', '/api/neighbours/remove', { username: d2.u }).then(r => { if (r) openNeighbours(); }).catch(e => nbFail(e, 'Removing a neighbour'))
   });
@@ -185,4 +193,118 @@ function openDropBy() {
     visit: () => nbVisit(n.username),
     wave: () => nbAsk('POST', '/api/marks', { to: n.username, kind: 'wave' }).then(r => { if (r) { S.j.marks = (S.j.marks || 0) + 1; save(); sfx('tinkle'); toast(S.pet.name + ' waves to ' + n.username + '.', 2600); closeSheet(); } }).catch(e => nbFail(e, 'Waving'))
   });
+}
+
+/* ---------- sleepovers ---------- */
+/* One little at a time can stay a night with a neighbour. Asked from the Neighbours sheet; it stays at home until the
+   neighbour says yes, then leaves the nest (kept in S.sleep, like a little on an adventure) until 8 the next morning
+   in this player's time. Coming home brings a picture of it with the neighbour's Glimmerkin and the friend it made
+   there, which the little remembers (l.met). The neighbour sees it in their nest as a guest that needs nothing.
+   Removing each other sends it home at once. The server keeps the sleepover (server/src/routes/neighbours.ts). */
+const MET_MAX = 6;
+function nbLittleLook(q) {
+  const L = lookFor(q.kind, q.seed, q.kind2 && KINDS[q.kind2] ? q.kind2 : undefined), grown = littleLevel(q.xp || 0) >= GROWN_AT;
+  if (grown) L.grown = true; if (q.mark) L.marks = [q.mark]; if (q.rare) rareLook(L, q.kind, q.rare); if (q.path && grown) L.path = q.path; return L;
+}
+/* 'g0' a guest staying here, 'a0' an ask to have one to stay, 'm' this player's own little away. */
+function nbLittleRef(ref) {
+  const d = NB.data, i = +String(ref).slice(1), q = !d ? null : ref[0] === 'g' ? (d.guests[i] || {}).little : ref[0] === 'a' ? (d.sleepAsks[i] || {}).little : ref === 'm' && S.sleep ? S.sleep.l || petById(S.sleep.lid) : null;
+  return q && q.kind && KINDS[q.kind] && q.seed ? q : null;
+}
+const nbBy = back => { const d = new Date(back), h = d.getHours(); return (d.toDateString() === new Date().toDateString() ? 'today' : 'tomorrow') + ' at ' + (h % 12 || 12) + (h < 12 ? ' am' : ' pm'); };
+function nbSleepSection(d) {
+  let out = '';
+  if (S.sleep) { const n = S.sleep.name, w = S.sleep.to;
+    out += '<h3>Sleepover</h3><div class="card"><canvas data-ic="nblit:m" data-size="44"></canvas><span class="tx"><strong>' + esc(n) + (S.sleep.state === 'away' ? ' is staying with ' + esc(w) : ' is waiting for ' + esc(w) + '\'s yes') + '</strong><small>' + (S.sleep.state === 'away' ? 'Home ' + nbBy(S.sleep.back) + '.' : 'It stays at home until they say yes. An ask lasts a day.') + '</small></span></div>' +
+      (S.sleep.state === 'away' ? '' : '<div class="btns" style="margin:8px 0 14px"><button class="btn" data-do="sback">Take it back</button></div>'); }
+  if (d.sleepAsks.length) out += '<h3>Asking to stay the night</h3><div class="list">' + d.sleepAsks.map(a => nbSleepAskRow(a)).join('') + '</div>';
+  if (d.guests.length) out += '<h3>Staying the night</h3>' + d.guests.map((g, i) => '<div class="card"><canvas data-ic="nblit:g' + i + '" data-size="44"></canvas><span class="tx"><strong>' + esc(g.little.name || 'A little') + '</strong><small>from ' + esc(g.from) + '\'s nest, home ' + nbBy(g.back) + '</small></span></div>').join('');
+  return out;
+}
+function nbSleepAskRow(a) {
+  const i = NB.data.sleepAsks.indexOf(a);
+  return '<div class="card"><canvas data-ic="nblit:a' + i + '" data-size="44"></canvas><span class="tx"><strong>' + esc(a.from) + ' asks if ' + esc(a.little.name || 'their little') + ' can stay the night</strong><small>It plays with your littles and goes home in the morning. It needs nothing from you.</small></span></div>' +
+    '<div class="btns" style="margin:8px 0 14px"><button class="btn main" data-do="syes" data-i="' + i + '">Say yes</button><button class="btn" data-do="sno" data-i="' + i + '">No thanks</button></div>';
+}
+function nbSleepAnswer(i, yes, then) {
+  const a = NB.data && NB.data.sleepAsks[+i]; if (!a) return;
+  nbAsk('POST', yes ? '/api/sleepovers/accept' : '/api/sleepovers/cancel', { id: a.id }).then(r => { if (!r) return; if (yes) { sfx('tinkle'); toast((a.little.name || 'The little') + ' is staying the night. It is in your nest.', 3200); } then(); }).catch(e => nbFail(e, 'Answering'));
+}
+/* Choosing who goes. */
+function openSleepPick(u) {
+  const n = NB.data && NB.data.neighbours.find(x => x.username === u); if (!n || S.sleep) return;
+  const ls = S.littles.filter(l => l.kind && KINDS[l.kind]);
+  openSheet('<h2>A sleepover at ' + esc(n.creature || u) + '\'s</h2><p class="dim">One little can stay a night with a neighbour. It goes once ' + esc(u) + ' says yes, comes home the next morning with a picture, and may make a friend there.</p>' +
+    (ls.length > 1 ? '<div class="party">' + ls.map(l => '<button class="pick" data-do="go" data-id="' + l.id + '"><canvas data-ic="little:' + l.id + '" data-size="48"></canvas>' + esc(l.name) + '</button>').join('') + '</div><p class="dim">While it is away it cannot go on quests.</p>' : '<p>Your nest needs at least two littles, so one stays at home.</p>') +
+    '<div class="btns"><button class="btn" data-do="back">Not now</button></div>', {
+    back: openNeighbours,
+    go: x => { const l = petById(x.id) || petById(+x.id); if (!l || S.sleep) return;
+      const little = Object.assign({ name: l.name, kind: l.kind, seed: l.seed, xp: Math.round(l.xp || 0) }, l.kind2 ? { kind2: l.kind2 } : {}, l.rare ? { rare: l.rare } : {}, pathOf(l) ? { path: pathOf(l) } : {}, l.mark ? { mark: l.mark } : {});
+      nbAsk('POST', '/api/sleepovers', { to: u, little, tz: new Date().getTimezoneOffset() }).then(r => { if (!r || !r.sleep) return; S.sleep = { id: r.sleep.id, to: u, lid: l.id, name: l.name, state: 'asked' }; save(); sfx('pick'); toast('Asked. ' + l.name + ' goes once ' + u + ' says yes.', 3600); openNeighbours(); }).catch(e => nbFail(e, 'Asking'));
+    }
+  });
+}
+/* Keeps the save in step with the server: the little leaves once the yes comes, stays if the ask went, and comes home
+   in the morning, or at once if the sleepover ended early. */
+function nbSleepSync(d) {
+  const z = S.sleep, srv = d.sleep; if (!z) return;
+  if (z.state === 'asked') {
+    if (srv && srv.id === z.id && srv.state === 'staying') {
+      const l = petById(z.lid); if (!l) { S.sleep = null; save(); return; }
+      S.littles.splice(S.littles.indexOf(l), 1); S.party = S.party.filter(x => x !== l.id); partyLittles(); if (S.lwish && S.lwish.id === l.id) S.lwish = null; if (S.offer && S.offer.id === l.id) S.offer = null; if (S.gask && S.gask.id === l.id) S.gask = null;
+      S.sleep = { id: z.id, to: z.to, name: z.name, l, state: 'away', back: srv.back }; S.j.sleeps = (S.j.sleeps || 0) + 1; save(); if (scene === 'home') rebuildHome(); updateHud();
+      toast(z.name + ' has gone to stay at ' + z.to + '\'s nest. Home ' + nbBy(srv.back) + '.', 4200);
+    } else if (!srv || srv.id !== z.id) { S.sleep = null; save(); toast(z.to + ' can\'t have ' + z.name + ' to stay just now. It is at home.', 4200); }
+    return;
+  }
+  if (!srv || srv.id !== z.id) { nbSleepBack(null); return; }   // ended early: home at once, with no picture
+  if (Date.now() >= z.back && !NB.fetching) { NB.fetching = true; ask('POST', '/api/sleepovers/home').then(r => { NB.fetching = false; if (r.ok) nbSleepBack(r.data); }).catch(() => { NB.fetching = false; }); }
+}
+function nbSleepBack(got) {
+  const z = S.sleep; if (!z || !z.l) { S.sleep = null; return; } const l = z.l; S.sleep = null;
+  if (nestRoom() > 0 || burrowRoom() <= 0) S.littles.push(l); else S.burrow.littles.push(l);
+  NB.home = { name: l.name, id: l.id, to: z.to };
+  if (got && got.pet) {
+    const f = got.friend && got.friend.kind && KINDS[got.friend.kind] ? got.friend : null, d = new Date();
+    const mine = Object.assign({ kind: l.kind, seed: l.seed, name: l.name }, l.kind2 ? { kind2: l.kind2 } : {}, littleLevel(l.xp || 0) >= GROWN_AT ? { grown: 1, path: pathOf(l) } : {}, l.mark ? { mark: l.mark } : {}, l.rare ? { rare: l.rare } : {});
+    const them = f ? Object.assign({ kind: f.kind, seed: f.seed, name: f.name || '' }, f.kind2 && KINDS[f.kind2] ? { kind2: f.kind2 } : {}, littleLevel(f.xp || 0) >= GROWN_AT ? { grown: 1, path: f.path } : {}, f.mark ? { mark: f.mark } : {}, f.rare ? { rare: f.rare } : {}) : null;
+    const pic = { at: Date.now(), h: 8.5, s: seasonNow(), z: false, pet: Object.assign({ diet: {}, marks: [] }, got.pet), ls: them ? [mine, them] : [mine] };
+    S.pics.push(pic); if (S.pics.length > PICS_MAX) S.pics.shift();
+    if (them) { l.met = (l.met || []).filter(m => !(m.name === them.name && m.from === got.host)); l.met.unshift({ name: them.name, kind: them.kind, from: got.host }); l.met = l.met.slice(0, MET_MAX); }
+    NB.home = { name: l.name, id: l.id, to: got.host, pic, friend: them };
+  }
+  save(); if (scene === 'home') rebuildHome(); updateHud();
+  if (scene === 'home' && ui.sheet.hidden) openSleepHome();
+}
+function openSleepHome() {
+  const h = NB.home; if (!h) return; NB.home = null; sfx('tinkle');
+  if (!h.pic) { openSheet('<h2>' + esc(h.name) + ' is home</h2><p>' + esc(h.name) + ' has come home from ' + esc(h.to) + '\'s nest early, because you are not neighbours any more.</p><div class="btns"><button class="btn main" data-do="ok">Welcome home</button></div>', { ok: closeSheet }); return; }
+  const i = S.pics.indexOf(h.pic), keep = () => keepPicture((c, w, hh) => drawPic(c, h.pic, w, hh), 300, 210, h.name, h.pic.at);
+  openSheet('<h2>' + esc(h.name) + ' is home</h2><canvas data-ic="pic:' + i + '" data-size="200" data-w="300" style="border-radius:14px;max-width:100%"></canvas><p class="dim">' + esc(h.name) + ' stayed the night with ' + esc(h.pic.pet.name || 'their Glimmerkin') + ' at ' + esc(h.to) + '\'s nest, and brought home a picture. It is in the journal.</p>' +
+    (h.friend ? '<div class="card"><canvas data-ic="heart:1" data-size="40"></canvas><span class="tx"><strong>' + esc(h.name) + ' and ' + esc(h.friend.name) + ' got to know each other</strong><small>' + esc(h.friend.name) + ' is ' + esc(h.to) + '\'s ' + esc(KINDS[h.friend.kind].label) + ' little.</small></span></div>' : '') +
+    '<div class="btns">' + KEEP_BTN + '<button class="btn main" data-do="ok">Lovely</button></div>', { ok: closeSheet, keep });
+}
+/* On the little's own sheet: who it met on sleepovers. */
+function nbMetSection(l) {
+  if (!l.met || !l.met.length) return '';
+  return '<h3>Friends next door</h3><p class="dim">' + l.met.map(m => esc(m.name) + ' at ' + esc(m.from) + '\'s').join(', ') + '.</p>';
+}
+/* Guests: a neighbour's little staying the night, on a cloud over the isle. */
+function nbGuestEnts(c, H, ents) {
+  H.guests = []; const d = NB.data; if (!d || !nbCan() || !d.guests.length) return;
+  d.guests.slice(0, 2).forEach((g, i) => {
+    const q = nbLittleRef('g' + i); if (!q) return;
+    const s = H.baseS * 0.34, x = H.cx - H.rx * (0.3 - i * 0.6), y = H.gy - H.baseS * 1.22 + i * 6, L = H['gl' + i] && H['gl' + i].seed === q.seed ? H['gl' + i].L : (H['gl' + i] = { seed: q.seed, L: nbLittleLook(q) }).L;
+    H.guests.push({ x, y, s, i });
+    ents.push({ y: H.gy - 999 + i, draw: () => {
+      const bob = Math.sin(T * 1.1 + i) * 3, w = s * 0.9;
+      c.fillStyle = 'rgba(236,230,255,.85)'; for (const [dx, dy, r] of [[-0.5, 0.05, 0.34], [0.5, 0.05, 0.34], [0, -0.02, 0.44]]) { c.beginPath(); c.ellipse(x + dx * w, y + bob + dy * w, r * w, r * w * 0.5, 0, 0, TAU); c.fill(); }
+      drawCreature(c, L, x, y + bob - w * 0.05, s, T + i * 2, { mood: S.pet.asleep ? 'sleep' : 'happy', look: { x: 0.5, y: 0.1 }, noShadow: true, glow: 0.2 });
+    } });
+  });
+}
+function nbGuestAt(H, pt) { for (const g of H.guests || []) if (Math.abs(pt.x - g.x) < g.s * 0.6 && pt.y > g.y - g.s * 1.1 && pt.y < g.y + g.s * 0.3) return g.i; return -1; }
+function openGuest(i) {
+  const g = NB.data && NB.data.guests[i]; if (!g) return; sfx('chirp');
+  openSheet('<h2>' + esc(g.little.name || 'A little') + ' is staying the night</h2><div class="card"><canvas data-ic="nblit:g' + i + '" data-size="64"></canvas><div class="tx"><strong>From ' + esc(g.from) + '\'s nest</strong><small>It plays with your littles and sleeps here, then goes home ' + nbBy(g.back) + '. It needs nothing from you.</small></div></div><div class="btns"><button class="btn main" data-do="ok">Sleep well</button></div>', { ok: closeSheet });
 }

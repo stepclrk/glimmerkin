@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { browser, DATABASE_URL, freshApp, join, sampleSave } from './helpers.js';
+import { morningAfter } from '../dist/routes/neighbours.js';
 
 const skip = DATABASE_URL ? false : 'DATABASE_URL is not set';
 let app, db, clock, close;
@@ -11,7 +12,7 @@ const withNest = (name) => ({ ...sampleSave(name), littles: [{ id: 'l1', kind: '
 
 test('neighbours need a session', { skip }, async () => {
   const b = browser(app);
-  for (const [m, url] of [['get', '/api/neighbours'], ['post', '/api/neighbours'], ['post', '/api/neighbours/accept'], ['post', '/api/neighbours/remove'], ['get', '/api/neighbours/nest?username=x'], ['post', '/api/gifts'], ['post', '/api/gifts/open'], ['post', '/api/neighbours/code'], ['post', '/api/marks'], ['post', '/api/marks/seen']]) {
+  for (const [m, url] of [['get', '/api/neighbours'], ['post', '/api/neighbours'], ['post', '/api/neighbours/accept'], ['post', '/api/neighbours/remove'], ['get', '/api/neighbours/nest?username=x'], ['post', '/api/gifts'], ['post', '/api/gifts/open'], ['post', '/api/neighbours/code'], ['post', '/api/marks'], ['post', '/api/marks/seen'], ['post', '/api/sleepovers'], ['post', '/api/sleepovers/accept'], ['post', '/api/sleepovers/cancel'], ['post', '/api/sleepovers/home']]) {
     assert.equal((await b[m](url, m === 'get' ? undefined : {})).statusCode, 401, url);
   }
 });
@@ -210,4 +211,85 @@ test('a neighbour is told how their Glimmerkin did at the fair', { skip }, async
   assert.equal((await f.post('/api/marks', { to: 'gorsejay', kind: 'fair', item: '1' })).json().error, 'already_marked');
   assert.equal((await f.post('/api/marks', { to: 'gorsejay', kind: 'heart' })).statusCode, 200, 'a mark can still be left');
   assert.deepEqual((await g.get('/api/neighbours')).json().news.map((m) => [m.from, m.kind, m.item]), [['fernmoth', 'heart', null], ['fernmoth', 'fair', '2']]);
+});
+
+test('the morning after: 8 in the owner\'s time, at least eight hours on', () => {
+  const H = 3_600_000, day0 = Date.UTC(2026, 11, 3);
+  assert.equal(morningAfter(day0 + 20 * H, 0), day0 + 32 * H, '8 pm UTC: 8 the next morning');
+  assert.equal(morningAfter(day0 + 2 * H, 0), day0 + 32 * H, '2 am: not 8 the same morning, only six hours on');
+  assert.equal(morningAfter(day0 + 20 * H, 300), day0 + 37 * H, 'five hours behind UTC: 8 there is 13:00 UTC');
+  assert.equal(morningAfter(day0 + 20 * H, -60), day0 + 31 * H, 'an hour ahead');
+});
+
+test('sleepovers: asking, yes, staying the night, coming home', { skip }, async () => {
+  const h = await join(app, db, 'hazelmouse', { save: withNest('Hazel') });
+  const o = await join(app, db, 'oakstoat', { save: withNest('Oak') });
+  const x = await join(app, db, 'xyloteal');
+  await o.post('/api/neighbours', { code: (await h.get('/api/neighbours')).json().code });
+  const pip = { id: 'l9', name: 'Fino', kind: 'tide', seed: 55, xp: 12, pantry: 'no' };
+  assert.equal((await o.post('/api/sleepovers', { to: 'hazelmouse', little: pip, tz: 0 })).json().error, 'not_neighbours');
+  await h.post('/api/neighbours/accept', { username: 'oakstoat' });
+  assert.equal((await o.post('/api/sleepovers', { to: 'hazelmouse', little: { name: 'x' } })).json().error, 'bad_little');
+
+  const asked = (await o.post('/api/sleepovers', { to: 'hazelmouse', little: pip, tz: 0 })).json();
+  assert.deepEqual([asked.sleep.to, asked.sleep.state, asked.sleep.little.name, asked.sleep.back], ['hazelmouse', 'asked', 'Fino', null]);
+  assert.equal('pantry' in asked.sleep.little, false, 'only what drawing needs');
+  assert.equal((await o.post('/api/sleepovers', { to: 'hazelmouse', little: pip })).json().error, 'already_away', 'one at a time');
+  const hv = (await h.get('/api/neighbours')).json();
+  assert.deepEqual(hv.sleepAsks.map((a) => [a.from, a.little.name]), [['oakstoat', 'Fino']]);
+  assert.equal((await x.post('/api/sleepovers/accept', { id: hv.sleepAsks[0].id })).json().error, 'no_ask', 'only the neighbour asked');
+
+  // yes: staying until the morning after, with a friend from the host's littles
+  const yes = (await h.post('/api/sleepovers/accept', { id: hv.sleepAsks[0].id })).json();
+  assert.deepEqual(yes.sleepAsks, []);
+  assert.deepEqual(yes.guests.map((g) => [g.from, g.little.name]), [['oakstoat', 'Fino']]);
+  const away = (await o.get('/api/neighbours')).json().sleep;
+  assert.equal(away.state, 'staying');
+  assert.equal(away.back, morningAfter(clock.t, 0));
+  assert.equal((await o.post('/api/sleepovers/home')).json().error, 'not_yet');
+  clock.t = away.back;
+  const home = (await o.post('/api/sleepovers/home')).json();
+  assert.equal(home.host, 'hazelmouse');
+  assert.equal(home.pet.name, 'Hazel');
+  assert.equal(home.friend.name, 'Pip');
+  assert.equal(JSON.stringify(home).includes('pantry'), false);
+  assert.equal((await o.get('/api/neighbours')).json().sleep, null);
+  assert.deepEqual((await h.get('/api/neighbours')).json().guests, []);
+  assert.equal((await o.post('/api/sleepovers/home')).json().error, 'not_away');
+
+  // no thanks, and taking an ask back
+  let ask = (await o.post('/api/sleepovers', { to: 'hazelmouse', little: pip })).json().sleep;
+  await h.post('/api/sleepovers/cancel', { id: ask.id });
+  assert.equal((await o.get('/api/neighbours')).json().sleep, null, 'no thanks');
+  ask = (await o.post('/api/sleepovers', { to: 'hazelmouse', little: pip })).json().sleep;
+  await o.post('/api/sleepovers/cancel', { id: ask.id });
+  assert.deepEqual((await h.get('/api/neighbours')).json().sleepAsks, [], 'taken back');
+  // an ask not answered in a day goes
+  await o.post('/api/sleepovers', { to: 'hazelmouse', little: pip });
+  clock.t += 86_400_001;
+  assert.equal((await o.get('/api/neighbours')).json().sleep, null);
+
+  // removing a neighbour sends a little staying there home at once
+  ask = (await o.post('/api/sleepovers', { to: 'hazelmouse', little: pip })).json().sleep;
+  await h.post('/api/sleepovers/accept', { id: ask.id });
+  await h.post('/api/neighbours/remove', { username: 'oakstoat' });
+  assert.equal((await o.get('/api/neighbours')).json().sleep, null);
+  assert.deepEqual((await h.get('/api/neighbours')).json().guests, []);
+});
+
+test('at most two littles staying at once', { skip }, async () => {
+  const host = await join(app, db, 'hostwren', { save: withNest('Host') });
+  const code = (await host.get('/api/neighbours')).json().code;
+  const ids = [];
+  for (const u of ['gueston', 'guesttwo', 'guestri']) {
+    const g = await join(app, db, u, { save: withNest(u) });
+    await g.post('/api/neighbours', { code });
+    await host.post('/api/neighbours/accept', { username: u });
+    ids.push((await g.post('/api/sleepovers', { to: 'hostwren', little: { name: 'L', kind: 'gale', seed: 3 } })).json().sleep.id);
+  }
+  await host.post('/api/sleepovers/accept', { id: ids[0] });
+  await host.post('/api/sleepovers/accept', { id: ids[1] });
+  const full = await host.post('/api/sleepovers/accept', { id: ids[2] });
+  assert.equal(full.statusCode, 409);
+  assert.equal(full.json().error, 'nest_full');
 });
