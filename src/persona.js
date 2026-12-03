@@ -38,7 +38,7 @@ function persona(l) { return PERSONA_IDS[Math.floor(personaR(l).f() * PERSONA_ID
 function favWorld(l) { const r = personaR(l); r.f(); return BIOMES[Math.floor(r.f() * BIOMES.length)].id; }
 const clashes = (a, b) => CLASH.some(([x, y]) => (persona(a) === x && persona(b) === y) || (persona(a) === y && persona(b) === x));
 const fillLine = (s, l) => s.replace(/\{n\}/g, l.name).replace(/\{p\}/g, S.pet.name);
-const speciesOf = l => l.kind2 ? 'twin ' + KINDS[l.kind].label + ' and ' + KINDS[l.kind2].label + ' little' : KINDS[l.kind].species;
+const speciesOf = l => l.kind2 ? 'twin ' + KINDS[l.kind].label + ' and ' + KINDS[l.kind2].label + ' little' : rareName(l);
 function personaWord(l) { return PERSONAS[persona(l)].name.toLowerCase(); }
 
 /* One tap on a little: its name, who it is, and something it says. */

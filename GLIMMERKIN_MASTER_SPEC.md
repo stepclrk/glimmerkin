@@ -8,7 +8,7 @@ Docker port 7777, install by README command. 12 November 2026: the home screen (
 13 November 2026: a new generation (4.4.8), designed, then built the same day. 13 November 2026: sign-up opened
 to anyone, with no invite code (sections 2, 3, 5 and 8), and a guest sees a sign at the nest (section 5).
 14 November 2026: journey errands and each journey's own order of regions (4.4.2), so no two journeys ask the
-same things. 19 November 2026: using what you carry (4.4.10): a tool that would help glows, treasure vaults and locked worlds. 20 November 2026: every lock the only way through, the double moon gate, a card the first time each lock is met; two-step puzzles (the sunken chest and the dark cave); keepsakes at work (the chime door, the starfruit shrine, banners); more from what you carry (clover berries, the ember ring's courage, chime rest, decoration sets, starfruit for littles, selling spares). 20 November 2026: the story of the glooms (4.4.11), Glimmer village (4.4.12) and notes from the nest (section 5). 28 November 2026: fewer eggs and tools (4.4.6): about one quest in six finds an egg, down from one in two, and a chest seldom holds a tool the player already has three of. Both are rolled from numbers of their own, so the rest of every world is as it was. The requests board (4.4.13). The picnic basket (4.4.14). The hatchery (4.4.15). Big builds (4.4.16). 2 December 2026: rooms of the nest (4.3.7). Personalities for littles (4.3.8).
+same things. 19 November 2026: using what you carry (4.4.10): a tool that would help glows, treasure vaults and locked worlds. 20 November 2026: every lock the only way through, the double moon gate, a card the first time each lock is met; two-step puzzles (the sunken chest and the dark cave); keepsakes at work (the chime door, the starfruit shrine, banners); more from what you carry (clover berries, the ember ring's courage, chime rest, decoration sets, starfruit for littles, selling spares). 20 November 2026: the story of the glooms (4.4.11), Glimmer village (4.4.12) and notes from the nest (section 5). 28 November 2026: fewer eggs and tools (4.4.6): about one quest in six finds an egg, down from one in two, and a chest seldom holds a tool the player already has three of. Both are rolled from numbers of their own, so the rest of every world is as it was. The requests board (4.4.13). The picnic basket (4.4.14). The hatchery (4.4.15). Big builds (4.4.16). 2 December 2026: rooms of the nest (4.3.7). Personalities for littles (4.3.8). Hidden littles and the Littles book (4.3.9).
 
 ## 1. Overview
 
@@ -83,6 +83,7 @@ source parts below into `dist/index.html`.
 | `src/home.js` | The nest: care, feeding, decorations, nest music |
 | `src/play.js` | Nest play: the favourite spot and the other ways to be with the Glimmerkin and the littles |
 | `src/persona.js` | Personalities of littles: what they say, favourite worlds, squabbles and making up |
+| `src/rare.js` | Hidden littles: rare forms decided at hatching, how they look, and the Littles book |
 | `src/wishes.js` | The creature's daily wishes |
 | `src/intro.js` | The gentle start: what opens after how many quests, and the news for returning players |
 | `src/days.js` | Things that follow the calendar: today's world, the seasons, December's gifts |
@@ -674,6 +675,37 @@ once. None of it changes quests or balance.
 
 What's new (69) tells of it. `test/persona.py` checks the personalities, the tap line, the sheet, the line on coming
 home, a squabble and making up, and a reload during a squabble.
+
+### 4.3.9 Hidden littles and the Littles book
+
+Each kind of little has three rare forms, and any little may hatch shimmering (`src/rare.js`). A rare form is a look and
+a name only ("Frost Cinderkit"); it changes nothing in quests. Which form an egg hatches is decided as it hatches, by
+what is true at the nest then:
+
+| Kind | Under its own Mythic | Other forms |
+| --- | --- | --- |
+| Ember | Golden (Sunflare) | Coal at night, Frost in snow |
+| Tide | Crested (Tidecaller) | Moonlit at night, Rain in rain |
+| Stone | Crystal (Cairnheart) | Mossy in rain, Snowcap in snow |
+| Bloom | Crowned (Wildcrown) | Dewy in rain, Rainbow under a rainbow |
+| Gale | Sky (Skydancer) | Gusty in wind, Moonmoth at night |
+| Glow | Star (Starlantern) | Midnight at night, Prism under a rainbow |
+
+The weather is the nest's (4.3.5) and night is 9 pm to 5 am. When more than one is true, the Mythic's form wins, then
+rainbow, snow, rain, wind and night. With none true, about one egg in forty hatches shimmering, rolled from the new
+little's own seed, so nothing draws on `Math.random`. A twin takes the form of its main kind. A rare form has its own
+colour and something to wear: rays, embers, frost tips, a wave, a crescent moon, raindrops, crystals, moss, petals, a
+rainbow, orbiting stars or wind swirls; a shimmering one has the starfruit shimmer. The little keeps `rare`, and
+carries it on an adventure (`away`).
+
+The hatching sheet says "A rare one!" and whether it is new in the book. The journal's **Littles book** follows the
+Littles section: "The Littles book · n of 30", the plain and rare forms of each kind in turn. A form hatched shows its
+picture and name; one not yet hatched shows a dark silhouette, "?" and its riddle ("Hatches where it is coldest, though
+it is born of fire"). `j.book` keeps every form ever hatched, by `kind:form`; at load every little in the nest and the
+burrow is written in, so an older save starts with its plain kinds.
+
+What's new (70) tells of it. `test/rare.py` checks the rule for every kind and condition, the odds of shimmering,
+hatching plain and rare littles, the sheet, the book with its silhouettes and riddles, an older save and an adventure.
 
 ### 4.4 Quests and worlds
 

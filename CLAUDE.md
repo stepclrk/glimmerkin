@@ -87,6 +87,7 @@ python3 test/pond.py        # browser: the pond: frog spawn, tadpoles and frogs 
 python3 test/evening.py     # browser: evenings at the fire: a beat on open ground, the village singing along, a proper song lifting Joy once an evening
 python3 test/gcottage.py    # browser: the glooms' cottage: after the last chapter, calmed glooms outside, where each was met
 python3 test/persona.py     # browser: personalities: a line when tapped, the sheet, coming home, squabbles and making up
+python3 test/rare.py        # browser: hidden littles: rare forms by night, weather and Mythic, shimmering by luck, the Littles book
 ( cd server && npm ci && npm run lint && npm test )    # server: type-check and tests (DATABASE_URL: see README)
 sh setup.sh && docker compose up -d --build && python3 test/hosted.py  # browser: the running stack on port 7777
 ```
