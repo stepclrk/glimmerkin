@@ -612,7 +612,7 @@ function homeUp() {
   else if (k === 'heir') { if (S.heir.warm >= 100) askHatch(); else { toast('Rub the starlit egg to warm it.'); strokeHeir(); } }
   else if (k === 'elder') elderTap();
   else if (k === 'nbv') openDropBy();
-  else if (k === 'guest') openGuest(q.hit.i);
+  else if (k === 'guest') nbOpenGuest(q.hit.i);
   else if (k === 'lit' && H.copy) copyTap(q.hit.id);
   else if (k === 'lit' && p.asleep) snuggle(q.hit.id);
   else if (k === 'keep') keepStory(q.hit.i);
