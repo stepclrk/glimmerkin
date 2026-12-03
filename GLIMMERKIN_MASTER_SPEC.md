@@ -150,6 +150,22 @@ A press turns sound off or on and says so in a toast ("Sound off", "Sound on"). 
 already playing is cut short; on starts it again and chirps. The choice is part of the save, so it holds in the home
 screen app, offline, after a reload and on another device with the same account. New saves start with sound on.
 
+### 4.1.2 Sheets
+
+Menus, lists and messages rise from the bottom as a sheet (`openSheet` in `src/game.js`), at most 78% of the screen
+tall, over a dimmed screen. Tapping outside the sheet closes it.
+
+**The title bar.** A sheet that opens with a title keeps it in a bar at the top while the sheet scrolls, with a round
+close button (✕) on the right that does what tapping outside does. The sound button floats above, in the screen's own
+corner, so the two never meet.
+
+**The bottom row.** A sheet's last row of buttons (Done, Got it, Back to the nest and the like) stays pinned to the bottom
+of the sheet over a soft fade, so it is in reach without scrolling to the end.
+
+**Toasts.** A toast shown while a sheet is open sits just above the sheet's top edge, never over its title.
+
+Decided 3 December 2026, from a review of every menu and text screen at phone sizes.
+
 ### 4.2 The Glimmerkin and its care
 
 The player has one Glimmerkin at a time, with three needs, each 0 to 100. There is no way to lose it. A Glimmerkin
@@ -2561,7 +2577,8 @@ This is a design position. It is not legal advice.
 
 ## 9. Screens
 
-The game's own screens are the game as built (section 4) and are not redesigned.
+The game's own screens are the game as built (section 4). Their menus and text screens were rearranged for phones on
+3 December 2026 (4.1.2 and the sections each change names); the game's look and play were not changed.
 
 The pages around the game are approved designs in the Flokr Design System:
 [Glimmerkin screens](https://claude.ai/artifact/Pcg8zAG6uEWKsRahgF6P3q).
