@@ -1,7 +1,7 @@
 # Drives neighbours in a phone-sized headless browser. The built page is served as if from the hosted site, and every
 # request is answered here by a small stand-in for the server's neighbour routes (server/test/neighbours.test.js
 # checks the real ones): gifts waiting at start-up, the Neighbours sheet, saying yes, a wrong code, visiting a nest,
-# sharing and copying your code, sending a berry, removing a neighbour, a guest, and the game from a file.
+# sharing and copying your code, sending a gift, removing a neighbour, a guest, and the game from a file.
 import os, pathlib, tempfile, json, asyncio, copy, time
 from urllib.parse import urlparse, parse_qs
 from playwright.async_api import async_playwright
@@ -120,6 +120,7 @@ async def main():
         await page.wait_for_function("document.querySelector('#sheet h2').textContent === 'Gifts from your neighbours'")
         rec('gifts sheet', await ev("document.querySelector('#sheet').textContent"))
         await page.screenshot(path=SHOTS + '/n1_gifts.png')
+        await ev("S.req = { day: localDay(), list: [{ k: 'dust', n: 30, who: 'Wren', why: 'for the lamp fund', fav: 1 }], done: [true] }")   # no request to fill: the berries go to the pantry
         await page.click('#sheet [data-do="open"]')
         await page.wait_for_function("ui.sheet.hidden")
         rec('opened', await ev("({ bloom: S.pantry.bloom, glow: S.pantry.glow, got: S.j.got, toast: %s })" % TOAST))
@@ -173,7 +174,7 @@ async def main():
         rec('left heart', {'marks': STATE.get('marks'), 'toast': await ev(TOAST), 'j': await ev("S.j.marks")})
         # sending a berry from the visit
         await page.click('#sheet [data-do="gift"]')
-        await page.wait_for_function("document.querySelector('#sheet h2').textContent === 'A berry for bobadger'")
+        await page.wait_for_function("document.querySelector('#sheet h2').textContent === 'A gift for bobadger'")
         before = await ev("S.pantry.bloom")
         await page.click('#sheet [data-do="send"][data-k="bloom"]')
         await page.wait_for_function("document.querySelector('#sheet h2').textContent === 'Neighbours'")

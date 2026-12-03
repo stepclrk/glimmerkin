@@ -143,6 +143,15 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
       CREATE INDEX sleepovers_to_id ON sleepovers (to_id);
     `,
   },
+  {
+    // Gifts worth sending: a picture travels as the data to draw it. And what each player's requests board asks for
+    // today, so a neighbour choosing a gift can see what would help.
+    id: '008_gift_data',
+    sql: `
+      ALTER TABLE gifts ADD COLUMN data jsonb;
+      ALTER TABLE neighbour_codes ADD COLUMN wants jsonb, ADD COLUMN wants_day integer;
+    `,
+  },
 ];
 
 /** Bring the database up to date. Safe to run from several processes at once. */

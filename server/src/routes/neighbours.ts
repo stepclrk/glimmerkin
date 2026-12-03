@@ -11,6 +11,19 @@ import { creatureForm } from '../saves.js';
  */
 export const NEIGHBOURS_MAX = 24;
 export const GIFT_ITEMS = ['ember', 'tide', 'stone', 'bloom', 'gale', 'glow'] as const;
+/** What else can be given: a seed for the garden, a spare tool or charm, or a picture from the journal. */
+const GIFT_OTHER = /^(seed:(ember|tide|stone|bloom|gale|glow)|tool:(seed|lantern|key|bell)|charm:[a-z]{2,12}|pic)$/;
+export const giftOk = (item: unknown): item is string => typeof item === 'string' && ((GIFT_ITEMS as readonly string[]).includes(item) || GIFT_OTHER.test(item));
+/** A picture from the journal, as drawing needs it: the hour, the season, the Glimmerkin and up to eight littles. */
+export function giftPicture(v: unknown): object | null {
+  if (!isObject(v)) return null;
+  const nest = nestPicture({ pet: v.pet, littles: v.ls });
+  if (!nest) return null;
+  const n = nest as { pet: object; littles: Record<string, unknown>[] }, src = (Array.isArray(v.ls) ? v.ls : []).filter(isObject);
+  const ls = n.littles.map((l, i) => (src[i]?.grown === 1 ? { ...l, grown: 1 } : l)).filter((l) => l.kind);
+  const h = num(v.h), at = num(v.at);
+  return { at: at ?? 0, h: h !== undefined && h >= 0 && h < 24 ? h : 12, s: str(v.s, 8) ?? 'spring', z: v.z === true, pet: n.pet, ls };
+}
 /** What can be left on a visit, one a day to each neighbour. A thank-you ('thanks') is sent only by opening a gift. */
 export const MARKS = ['wave', 'heart', 'flower', 'star'] as const;
 const MARKS_SHOWN = 30;
@@ -100,7 +113,8 @@ async function overview(ctx: Context, account: Account): Promise<object> {
             EXISTS (SELECT 1 FROM neighbours r WHERE r.account_id = n.other_id AND r.other_id = n.account_id) AS mutual,
             EXISTS (SELECT 1 FROM gifts g WHERE g.from_id = n.account_id AND g.to_id = n.other_id AND g.day = $2) AS gifted,
             (SELECT m.kind FROM marks m WHERE m.from_id = n.account_id AND m.to_id = n.other_id AND m.day = $2 AND m.kind IN ('wave', 'heart', 'flower', 'star') LIMIT 1) AS marked,
-            s.doc -> 'pet' AS pet
+            s.doc -> 'pet' AS pet,
+            (SELECT c.wants FROM neighbour_codes c WHERE c.account_id = n.other_id AND c.wants_day = $2) AS wants
        FROM neighbours n JOIN accounts a ON a.id = n.other_id LEFT JOIN saves s ON s.account_id = n.other_id
       WHERE n.account_id = $1 ORDER BY n.created_at`,
     [account.id, day],
@@ -139,7 +153,7 @@ async function overview(ctx: Context, account: Account): Promise<object> {
     sleepAsks: hosting.filter((r) => r.state === 'asked').map((r) => ({ id: Number(r.id), from: r.from, little: r.little })),
     guests: hosting.filter((r) => r.state === 'staying').map((r) => ({ id: Number(r.id), from: r.from, little: r.little, back: Number(r.back_at) })),
     code: await codeFor(ctx, account),
-    neighbours: mine.map((r) => ({ username: r.username, creature: r.mutual ? r.creature : null, form: r.mutual && r.xp !== null ? creatureForm(Number(r.xp) || 0) : null, mutual: r.mutual, gifted: r.gifted, marked: r.mutual ? r.marked : null, pet: r.mutual ? (nestPicture({ pet: r.pet }) as { pet: object } | null)?.pet ?? null : null })),
+    neighbours: mine.map((r) => ({ username: r.username, creature: r.mutual ? r.creature : null, form: r.mutual && r.xp !== null ? creatureForm(Number(r.xp) || 0) : null, mutual: r.mutual, gifted: r.gifted, marked: r.mutual ? r.marked : null, pet: r.mutual ? (nestPicture({ pet: r.pet }) as { pet: object } | null)?.pet ?? null : null, wants: r.mutual && Array.isArray(r.wants) ? r.wants : [] })),
     asks: asks.map((r) => ({ username: r.username })),
     gifts: gifts.map((r) => ({ id: Number(r.id), from: r.from, item: r.item })),
     news: news.map((r) => {
@@ -265,12 +279,14 @@ export function neighbourRoutes(app: FastifyInstance, ctx: Context): void {
     const account = await requireAccount(ctx, request, reply);
     if (!account) return reply;
     const body = isObject(request.body) ? request.body : {};
-    if (!GIFT_ITEMS.includes(body.item as (typeof GIFT_ITEMS)[number])) return refuse(reply, 400, 'bad_gift', 'A gift is one berry. Choose a berry and try again.');
+    if (!giftOk(body.item)) return refuse(reply, 400, 'bad_gift', 'A gift is a berry, a seed, a spare tool or charm, or a picture. Choose one and try again.');
+    const pic = body.item === 'pic' ? giftPicture(body.data) : null;
+    if (body.item === 'pic' && !pic) return refuse(reply, 400, 'bad_gift', 'That picture could not be sent. Choose another and try again.');
     const other = await neighbour(ctx, account, body.to);
     if (!other) return refuse(reply, 404, 'not_neighbours', 'You can only send a gift to a neighbour who has added you back.');
     const sent = (await ctx.db.query(
-      'INSERT INTO gifts (from_id, to_id, item, day) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING id',
-      [account.id, other.id, body.item, dayOf(ctx.now())],
+      'INSERT INTO gifts (from_id, to_id, item, day, data) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING id',
+      [account.id, other.id, body.item, dayOf(ctx.now()), pic ? JSON.stringify(pic) : null],
     )).rows[0];
     if (!sent) return refuse(reply, 409, 'already_gifted', `You have already sent ${other.username} a gift today. Send another tomorrow.`);
     return reply.send(await overview(ctx, account));
@@ -283,7 +299,7 @@ export function neighbourRoutes(app: FastifyInstance, ctx: Context): void {
     const rows = (await ctx.db.query(
       `UPDATE gifts g SET opened_at = now() FROM accounts a
         WHERE g.to_id = $1 AND g.opened_at IS NULL AND a.id = g.from_id
-        RETURNING g.id, a.username AS "from", g.item`,
+        RETURNING g.id, a.username AS "from", g.item, g.data`,
       [account.id],
     )).rows;
     // a thank-you goes back for each, by itself
@@ -293,7 +309,18 @@ export function neighbourRoutes(app: FastifyInstance, ctx: Context): void {
         [account.id, r.id, dayOf(ctx.now())],
       );
     }
-    return reply.send({ gifts: rows.map((r) => ({ id: Number(r.id), from: r.from, item: r.item })).sort((x, y) => x.id - y.id) });
+    return reply.send({ gifts: rows.map((r) => ({ id: Number(r.id), from: r.from, item: r.item, ...(r.data ? { data: r.data } : {}) })).sort((x, y) => x.id - y.id) });
+  });
+
+  // What this player's requests board asks for today that a neighbour could give: berries, seeds, tools or charms.
+  app.post('/api/neighbours/wants', async (request, reply) => {
+    const account = await requireAccount(ctx, request, reply);
+    if (!account) return reply;
+    const body = isObject(request.body) ? request.body : {};
+    const wants = Array.isArray(body.wants) ? [...new Set(body.wants.filter((w) => giftOk(w) && w !== 'pic'))].slice(0, 3) : [];
+    await codeFor(ctx, account);
+    await ctx.db.query('UPDATE neighbour_codes SET wants = $2, wants_day = $3 WHERE account_id = $1', [account.id, JSON.stringify(wants), dayOf(ctx.now())]);
+    return reply.send({ wants });
   });
 
   // Leaving a mark on a visit: one a day to each neighbour.

@@ -95,7 +95,7 @@ function reqGive(i) {
   else if (q.k === 'charm') S.charms[q.t] -= q.n; else if (q.k === 'star') S.pantry.star -= 1; else if (q.k === 'frost') S.pantry.frost -= 2;
   else if (q.k === 'seeds') ensureGarden().seeds[q.el] -= q.n;
   else if (q.k === 'egg') { if (S.burrow && S.burrow.eggs.length) S.burrow.eggs.pop(); else { let k = 0; S.eggs.forEach((e, j) => { if ((e.warm || 0) < (S.eggs[k].warm || 0)) k = j; }); S.eggs.splice(k, 1); if (scene === 'home') rebuildHome(); } }
-  R.done[i] = true; S.favours += q.fav; S.j.requests = (S.j.requests || 0) + 1; sfx('buy'); save(); updateHud();
+  R.done[i] = true; S.favours += q.fav; S.j.requests = (S.j.requests || 0) + 1; sfx('buy'); save(); updateHud(); nbPostWants();
   toast(q.who + ' is delighted. ' + (q.fav > 1 ? q.fav + ' favours' : 'A favour') + ' for you.', 3200);
 }
 function favourBuy(id) {
