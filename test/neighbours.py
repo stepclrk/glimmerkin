@@ -1,7 +1,7 @@
 # Drives neighbours in a phone-sized headless browser. The built page is served as if from the hosted site, and every
 # request is answered here by a small stand-in for the server's neighbour routes (server/test/neighbours.test.js
 # checks the real ones): gifts waiting at start-up, the Neighbours sheet, saying yes, a wrong code, visiting a nest,
-# sending a berry, removing a neighbour, a guest, and the game from a file.
+# sharing and copying your code, sending a berry, removing a neighbour, a guest, and the game from a file.
 import os, pathlib, tempfile, json, asyncio, copy
 from urllib.parse import urlparse, parse_qs
 from playwright.async_api import async_playwright
@@ -85,7 +85,7 @@ async def main():
     errs = []
     async with async_playwright() as p:
         b = await p.chromium.launch(**LAUNCH)
-        ctx = await b.new_context(viewport={'width': 390, 'height': 760}, device_scale_factor=2, has_touch=True, service_workers='block')
+        ctx = await b.new_context(viewport={'width': 390, 'height': 760}, device_scale_factor=2, has_touch=True, service_workers='block', permissions=['clipboard-read', 'clipboard-write'])
         page = await ctx.new_page()
         page.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'ERR_TUNNEL' not in m.text and 'Failed to load resource' not in m.text else None)
         page.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
@@ -101,13 +101,20 @@ async def main():
         await page.click('#sheet [data-do="open"]')
         await page.wait_for_function("ui.sheet.hidden")
         rec('opened', await ev("({ bloom: S.pantry.bloom, glow: S.pantry.glow, got: S.j.got, toast: %s })" % TOAST))
-        # the journal's Neighbours button
+        # the journal's Neighbours button (with a stand-in share sheet, as on a phone)
+        await ev("navigator.share = d => { window.shared = d; return Promise.resolve(); }")
         await ev("openJournal()")
         rec('button', await ev("!!document.querySelector('#sheet [data-do=\"nb\"]')"))
         await page.click('#sheet [data-do="nb"]')
         await page.wait_for_function("!ui.sheet.hidden && document.querySelector('#sheet h2').textContent === 'Neighbours'")
         rec('sheet', await ev("document.querySelector('#sheet').textContent"))
         await page.screenshot(path=SHOTS + '/n2_sheet.png')
+        # giving the code: the share sheet, a copy, and the code itself selectable by hand
+        await page.click('#sheet [data-do="share"]')
+        await page.wait_for_function("!!window.shared")
+        await page.click('#sheet [data-do="copy"]')
+        await page.wait_for_function("document.getElementById('toast').textContent.includes('Copied')")
+        rec('give', await ev("(async () => ({ shared: window.shared, clip: await navigator.clipboard.readText(), toast: %s, select: getComputedStyle(document.getElementById('nb-mine')).userSelect }))()" % TOAST))
         # saying yes to an ask
         await page.click('#sheet [data-do="yes"][data-u="cyowl"]')
         await page.wait_for_function("document.querySelector('#sheet').textContent.includes('Your neighbours · 2')")
@@ -158,6 +165,9 @@ async def main():
         ('opened into the pantry', R['opened']['bloom'] == 3 and R['opened']['glow'] == 1 and R['opened']['got'] == 2 and 'in your pantry' in R['opened']['toast']),
         ('journal button', R['button']),
         ('sheet', 'KM7Q-3XPA' in R['sheet'] and 'Asking to be neighbours' in R['sheet'] and 'cyowl' in R['sheet'] and 'Tuft' in R['sheet'] and 'Your neighbours · 1' in R['sheet']),
+        ('share sheet', 'KM7Q-3XPA' in R['give']['shared']['text'] and SITE + '/play' in R['give']['shared']['text']),
+        ('copied', R['give']['clip'] == 'KM7Q-3XPA' and 'Copied KM7Q-3XPA' in R['give']['toast']),
+        ('code selectable', R['give']['select'] == 'text'),
         ('saying yes', 'neighbours now' in R['yes']['toast'] and R['yes']['asks'] == 0),
         ('asking by code', R['asked']['sheet'] and 'Asked.' in R['asked']['toast']),
         ('visit drawn', R['visit']['lit'] > 5000 and "bobadger's Glimmerkin" in R['visit']['text'] and 'Pip and Wren' in R['visit']['text'] and '41 quests' in R['visit']['text'] and R['visit']['visits'] == 1),

@@ -2310,6 +2310,11 @@ there is still no chat, no trading and no leaderboard.
   neighbour. They see "Asking to be neighbours" with Say yes and No thanks; until they say yes the asker sees "Waiting
   for a yes" and can take it back. Two players who have both said yes are neighbours. A player has at most 24
   (asks they have made count). Removing a neighbour, saying no, or taking an ask back ends it both ways.
+- **Giving the code.** Under the code, "Share my code" opens the phone's own share sheet (messages, WhatsApp, email
+  and so on) with a short invitation: the code, the address of `/play`, and where to type it in. It shows only where
+  the browser can share (phones, the home screen app, the Google Play app, most computers). "Copy my code" is always
+  there and puts the bare code on the clipboard; where neither works, the code itself can be pressed and selected by
+  hand. If the share sheet fails to open, the code is copied instead. Added 3 December 2026.
 - **What a neighbour sees.** Their username and their creature's name and form, only once both have said yes. An ask
   shows only the asker's username, to a player who gave out their code. Nothing else.
 - **Visiting.** Visit draws the neighbour's nest as a picture, the way the album draws a kept picture (4.3.1): the sky
