@@ -14,7 +14,7 @@ function drawMark(c, kind, m, s) {
 }
 /* A neighbour's creature to draw, from what the server sends (`nestPicture`'s pet): 'a3' is the fourth mark waiting. */
 function nbPet(ref) {
-  const i = +String(ref).slice(1), P = ref && ref[0] === 'a' && NB.away ? (NB.away[i] || {}).pet : null;
+  const i = +String(ref).slice(1), P = ref && ref[0] === 'a' && NB.away ? (NB.away[i] || {}).pet : ref && ref[0] === 'n' && NB.data ? (NB.data.neighbours[i] || {}).pet : null;
   return P && P.seed ? Object.assign({}, P, { diet: P.diet || {}, marks: P.marks || [] }) : null;
 }
 function nbWhen(at) {
@@ -45,13 +45,14 @@ function nbOpenAway(keep) {
   if (!keep) { NB.away = d.news.slice(); if (d.news.length) nbAsk('POST', '/api/marks/seen').catch(() => { }); }
   const nb = u => d.neighbours.find(n => n.username === u) || {};
   const row = (m, i) => {
-    const t = m.kind === 'thanks' ? { ic: 'berry:' + (KINDS[m.item] ? m.item : 'bloom'), what: esc(m.from) + ' says thank you', sub: 'for the ' + esc(BERRY[m.item] || 'berry') + ' you sent' }
+    const pl = m.kind === 'fair' && ROSETTE[+m.item] ? +m.item : 0;
+    const t = pl ? { ic: 'rosette:' + pl, what: esc(S.pet.name) + (pl < 4 ? ' came ' + ROSETTE[pl].place : ' took part') + ' at ' + esc(m.from) + '\'s fair', sub: esc(ROSETTE[pl].name) + ' · ' + nbWhen(m.at) } : m.kind === 'thanks' ? { ic: 'berry:' + (KINDS[m.item] ? m.item : 'bloom'), what: esc(m.from) + ' says thank you', sub: 'for the ' + esc(BERRY[m.item] || 'berry') + ' you sent' }
       : { ic: m.pet ? 'nbpet:a' + i : 'mark:' + m.kind, what: esc(m.creature || m.from) + ' ' + (NBMARKS[m.kind] || NBMARKS.wave).did, sub: esc(m.from) + ' · ' + nbWhen(m.at) };
-    const mk = nb(m.from).marked, back = m.kind !== 'thanks' && nb(m.from).mutual;
+    const mk = nb(m.from).marked, back = NBMARKS[m.kind] && nb(m.from).mutual;
     return '<div class="card"><canvas data-ic="' + t.ic + '" data-size="44"></canvas><span class="tx"><strong>' + t.what + '</strong><small>' + t.sub + '</small></span>' +
       (back ? (mk ? '<span class="tag">' + (mk === 'wave' ? 'Waved' : 'Left a mark') + '</span>' : '<button class="btn" style="flex:none;padding:0 14px" data-do="wave" data-u="' + esc(m.from) + '">Wave back</button>') : '') + '</div>';
   };
-  const seen = new Set(), list = (NB.away || []).filter(m => m.kind === 'thanks' || !seen.has(m.from + m.kind) && seen.add(m.from + m.kind));
+  const seen = new Set(), list = (NB.away || []).filter(m => !NBMARKS[m.kind] || !seen.has(m.from + m.kind) && seen.add(m.from + m.kind));
   openSheet('<h2>While you were away</h2><p class="dim">' + (list.length ? 'Your neighbours came by.' : 'Your neighbours sent gifts.') + '</p><div class="list">' + list.map(m => row(m, NB.away.indexOf(m))).join('') +
     (d.gifts.length ? '<button class="card" data-do="gifts"><canvas data-ic="present" data-size="44"></canvas><span class="tx"><strong>' + (d.gifts.length > 1 ? d.gifts.length + ' gifts wait' : 'A gift waits') + ' for you</strong><small>From ' + esc([...new Set(d.gifts.map(g => g.from))].join(', ')) + '. Tap to open.</small></span><span class="tag">Open</span></button>' : '') +
     '</div><div class="btns"><button class="btn main" data-do="ok">Lovely</button></div>', {
@@ -141,5 +142,47 @@ function openGifts() {
       save(); updateHud(); sfx('tinkle'); closeSheet();
       toast(got.length ? got.map(g => g.from + ' sent ' + nbBerry(g.item)).join('. ') + '. ' + (got.length > 1 ? 'They are' : 'It is') + ' in your pantry.' : 'Nothing was waiting after all.', 5200);
     }).catch(e => nbFail(e, 'Opening gifts'))
+  });
+}
+
+/* ---------- neighbours out and about ---------- */
+/* Neighbours whose Glimmerkin can be drawn: neighbours both ways, with a nest saved. */
+const nbAbout = () => NB.data && nbCan() ? NB.data.neighbours.map((n, i) => Object.assign({ i }, n)).filter(n => n.mutual && n.pet && n.pet.seed) : [];
+/* The Saturday fair (4.4.24): in a best-dressed weekend, up to three neighbours' Glimmerkins are entered as they are
+   dressed now, in place of villagers. */
+function nbFairEntrants() { return nbAbout().sort((a, b) => a.username < b.username ? -1 : 1).slice(0, FAIR_RIVALS).map(n => ({ name: n.pet.name || n.username, score: dressScore(n.pet), nb: n.username, i: n.i })); }
+/* Each neighbour entered hears the place their Glimmerkin came, in While you were away. */
+function nbFairTell(riv, mine) {
+  const all = riv.map(r => r.score).concat([mine]);
+  for (const r of riv) if (r.nb) nbAsk('POST', '/api/marks', { to: r.nb, kind: 'fair', item: String(1 + all.filter(x => x > r.score).length) }).catch(() => { });
+}
+/* Dropping by: now and then one neighbour's Glimmerkin comes over to the nest and stays for the two hours, sitting on
+   the left of the isle (the elder sits on the right). Rolled from the two hours and the nest, so it stays put. */
+const DROP = { CHANCE: 0.4, SPAN: 7200000 };
+function nbDropper() {
+  const list = nbAbout(); if (!list.length || S.pet.asleep) return null;
+  const r = RNG((Math.floor(Date.now() / DROP.SPAN) * 2654435761 ^ (S.pet.seed | 0)) >>> 0);
+  return r.f() < DROP.CHANCE ? list.sort((a, b) => a.username < b.username ? -1 : 1)[r.int(0, list.length - 1)] : null;
+}
+function nbDropEnt(c, H, dt) {
+  const n = nbDropper(); if (!n) { H.nbv = null; return null; }
+  const want = { x: Math.max(H.cx - H.rx * 0.74, H.petS * 0.4), y: H.gy - H.baseS * 0.62 };
+  const V = H.nbv && H.nbv.u === n.username ? H.nbv : (H.nbv = { u: n.username, look: petLook(Object.assign({ diet: {}, marks: [] }, n.pet)), x: want.x, y: want.y, hop: 0, hopV: 0, t: rnd(2, 5) });
+  V.s = H.petS * 0.62; V.x = want.x; V.y = want.y; V.t -= dt; V.hopV -= 900 * dt; V.hop = Math.max(0, V.hop + V.hopV * dt);
+  if (V.t <= 0) { V.t = rnd(3, 7); V.hopV = 220; }
+  return { y: V.y, draw: () => {
+    glow(c, V.x, V.y - V.s * 0.4, V.s * 0.9, 300, 70, 80, 0.16);
+    c.fillStyle = 'rgba(30,60,50,.35)'; c.beginPath(); c.ellipse(V.x, V.y + 2, V.s * 0.34, V.s * 0.08, 0, 0, TAU); c.fill();
+    drawCreature(c, V.look, V.x, V.y, V.s, T + 7, { lift: V.hop, mood: 'happy', look: { x: 0.6, y: 0.1 }, noShadow: true });
+  } };
+}
+function nbDropAt(H, pt) { const V = H.nbv; return V && Math.abs(pt.x - V.x) < V.s * 0.45 && pt.y > V.y - V.s * 1.05 && pt.y < V.y + V.s * 0.15; }
+function openDropBy() {
+  const V = home.nbv, n = V && NB.data && NB.data.neighbours.find(x => x.username === V.u); if (!n) return;
+  sfx('chirp'); const i = NB.data.neighbours.indexOf(n);
+  openSheet('<h2>' + esc(n.pet.name) + ' has come over</h2><div class="card"><canvas data-ic="nbpet:n' + i + '" data-size="64"></canvas><div class="tx"><strong>From ' + esc(n.username) + '\'s nest</strong><small>It plays with ' + esc(S.pet.name) + ' for a while, then goes home.</small></div></div>' +
+    '<div class="btns"><button class="btn" data-do="wave"' + (n.marked ? ' disabled' : '') + '>' + (n.marked ? 'Left something today' : 'Leave a wave') + '</button><button class="btn main" data-do="visit">Visit back</button></div>', {
+    visit: () => nbVisit(n.username),
+    wave: () => nbAsk('POST', '/api/marks', { to: n.username, kind: 'wave' }).then(r => { if (r) { S.j.marks = (S.j.marks || 0) + 1; save(); sfx('tinkle'); toast(S.pet.name + ' waves to ' + n.username + '.', 2600); closeSheet(); } }).catch(e => nbFail(e, 'Waving'))
   });
 }

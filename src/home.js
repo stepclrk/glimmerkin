@@ -174,7 +174,7 @@ function drawHome(dt) {
   }
   const pose = touchPose(petPose(dt), dt);
   ents.push({ y: ny, draw: () => { const tilt = pa.tilt + pose.tilt + (pa.wiggle > 0 ? Math.sin(T * 26) * 0.07 * pa.wiggle : 0), sy = pose.sy || 1, dx = pose.dx || 0, pv = ny - (pose.pivot || 0); c.save(); if (tilt || pose.sx !== 1 || sy !== 1 || dx) { c.translate(cx + dx, pv); c.rotate(tilt); c.scale(pose.sx, sy); c.translate(-cx, -pv); } drawCreature(c, H.look, cx, ny + ps * 0.02, ps, T, { mood: pose.mood || mood, look: pose.look || look, squash: pa.squash + pose.squash, lift: pa.hopY + (pose.lift || 0), glow: 0.42 + (pose.glow || 0) }); c.restore(); } });
-  const ee = elderEnt(c, H, dt), he = heirEnt(c, H); if (ee) ents.push(ee); if (he) ents.push(he);
+  const ee = elderEnt(c, H, dt), he = heirEnt(c, H), ne = nbDropEnt(c, H, dt); if (ee) ents.push(ee); if (he) ents.push(he); if (ne) ents.push(ne);
   // toys
   if (S.toys.ball) { const b = H.ball; b.x += b.vx * dt; if (b.x < 0.14) { b.x = 0.14; b.vx = Math.abs(b.vx); } if (b.x > 0.8) { b.x = 0.8; b.vx = -Math.abs(b.vx); } b.spin += b.vx * dt * 14; b.vx *= Math.pow(0.35, dt); b.hopY += b.hopV * dt; b.hopV -= 700 * dt; if (b.hopY <= 0) { b.hopY = 0; b.hopV = b.hopV < -90 ? -b.hopV * 0.5 : 0; } b.px = cx + b.x * rx; b.py = gy + ry * 0.84 * Math.sqrt(1 - b.x * b.x); ents.push({ y: b.py, draw: () => { c.fillStyle = 'rgba(8,4,20,.3)'; c.beginPath(); c.ellipse(b.px, b.py + 1, bs * 0.08, bs * 0.025, 0, 0, TAU); c.fill(); drawBall(c, b.px, b.py - bs * 0.085 - b.hopY, bs * 0.085, b.spin); } }); }
   if (S.toys.musicbox) { H.box = { x: cx - rx * 0.62, y: gy + ry * 0.5 }; ents.push({ y: H.box.y, draw: () => drawMusicBox(c, H.box.x, H.box.y, bs * 0.22, Math.min(1, H.boxT * 2), T) }); }
@@ -578,6 +578,7 @@ function homeHit(pt) {
   const of = S.offer && litOf(S.offer.id); if (of && Math.hypot(pt.x - of.x, pt.y - (of.y - H.baseS * 0.25)) < H.baseS * 0.3) return { k: 'lit', id: of.l.id };   // the little holding up a keepsake
   if (near(H.vasePos, 22)) return { k: 'vase' };
   if (elderAt(H, pt) && !(Math.abs(pt.x - H.cx) < H.petS * 0.4)) return { k: 'elder' };
+  if (nbDropAt(H, pt) && !(Math.abs(pt.x - H.cx) < H.petS * 0.4)) return { k: 'nbv' };   // a neighbour's Glimmerkin dropping by
   if (Math.abs(pt.x - H.cx - touchDx()) < H.petS * 0.58 && pt.y > H.gy - H.petS * 1.25 && pt.y < H.gy + H.petS * 0.12) return { k: 'pet' };
   if (H.balloon && Math.abs(pt.x - H.balloon.x) < H.balloon.s * 0.7 && Math.abs(pt.y - H.balloon.y - H.balloon.s * 0.1) < H.balloon.s * 0.95) return { k: 'trader' };
   for (let i = 0; i < 8; i++) if (near(H.stonePos[i], 30)) return { k: 'stone', i };   // a moving target: a little more room
@@ -609,6 +610,7 @@ function homeUp() {
   else if (k === 'egg') { const e = S.eggs[q.hit.i]; toast(eggChoosable(e) ? 'Rub the egg to warm it. To choose what hatches, open Littles.' : 'Rub the egg to warm it.'); strokeEgg(q.hit.i); }
   else if (k === 'heir') { if (S.heir.warm >= 100) askHatch(); else { toast('Rub the starlit egg to warm it.'); strokeHeir(); } }
   else if (k === 'elder') elderTap();
+  else if (k === 'nbv') openDropBy();
   else if (k === 'lit' && H.copy) copyTap(q.hit.id);
   else if (k === 'lit' && p.asleep) snuggle(q.hit.id);
   else if (k === 'keep') keepStory(q.hit.i);

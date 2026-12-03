@@ -42,7 +42,9 @@ function ensureFair() { const f = S.fair = S.fair && typeof S.fair === 'object' 
 /* The villagers' entries this weekend: a name and a score from 0 to 1 each, the same all weekend. */
 function fairRivals() {
   const r = RNG((fairKey() * 7919 + FAIR_CONTESTS.indexOf(fairContest()) * 131) >>> 0), names = S.elders.map(e => e.name);
-  const out = []; for (let i = 0; i < FAIR_RIVALS; i++) out.push({ name: names[i] || makeName(r), score: 0.25 + r.f() * 0.6 }); return out;
+  const out = []; for (let i = 0; i < FAIR_RIVALS; i++) out.push({ name: names[i] || makeName(r), score: 0.25 + r.f() * 0.6 });
+  if (fairContest() === 'dressed') nbFairEntrants().forEach((n, i) => { out[FAIR_RIVALS - 1 - i] = n; });   // neighbours (4.4.29) take made-up villagers' places first
+  return out;
 }
 /* How the Glimmerkin is dressed, from 0 to 1: each thing worn 1, 2 for one in its season, 1 more for head, neck and face. */
 function dressScore(cr) {
@@ -62,12 +64,14 @@ function openFair() {
   if (!fairOn()) { toast('The fair is on Saturdays and Sundays. Come back then.'); return; }
   const f = ensureFair(), id = fairContest(), C = FAIR[id], riv = fairRivals(), next = FAIR[FAIR_CONTESTS[(FAIR_CONTESTS.indexOf(id) + 1) % FAIR_CONTESTS.length]].name.toLowerCase();
   const head = '<h2>The Saturday fair</h2><p class="dim">This weekend: ' + esc(C.name.toLowerCase()) + '. ' + esc(C.text) + ' Every entry gets a rosette.</p>';
-  const field = '<p class="dim">Also entered: ' + riv.map(r => esc(r.name)).join(', ') + '.</p>';
+  const nbs = riv.filter(r => r.nb), vil = riv.filter(r => !r.nb);
+  const field = nbs.length ? '<h3>Also entered</h3><div class="list">' + nbs.map(r => '<div class="card"><canvas data-ic="nbpet:n' + r.i + '" data-size="48"></canvas><span class="tx"><strong>' + esc(r.name) + '</strong><small>' + esc(r.nb) + '\'s Glimmerkin, as it is dressed today</small></span><span class="tag">Neighbour</span></div>').join('') + '</div>' + (vil.length ? '<p class="dim">And from the village: ' + vil.map(r => esc(r.name)).join(', ') + '.</p>' : '')
+    : '<p class="dim">Also entered: ' + riv.map(r => esc(r.name)).join(', ') + '.</p>';
   if (f.place) { openSheet(head + '<div class="card"><canvas data-ic="rosette:' + f.place + '" data-size="56"></canvas><div class="tx"><strong>You came ' + ROSETTE[f.place].place + '</strong><small>' + esc(fairWon(f.place)) + ' Next weekend: ' + esc(next) + '.</small></div></div>' + rosetteRow() + '<div class="btns"><button class="btn main" data-do="ok">Close</button></div>', { ok: closeSheet }); return; }
   if (id === 'dressed') {
     openSheet(head + '<div style="display:flex;justify-content:center"><canvas data-ic="kin" data-size="110"></canvas></div>' + field + rosetteRow() + '<div class="btns"><button class="btn" data-do="wear">Wardrobe first</button><button class="btn main" data-do="go">Enter ' + esc(S.pet.name) + '</button></div>', {
       wear: () => openWardrobe('pet'),
-      go: () => { const p = fairEnter(dressScore(S.pet)); sfx('win'); openFairResult(p, S.pet.name + ' parades past the judges.'); }
+      go: () => { const sc = dressScore(S.pet), p = fairEnter(sc); nbFairTell(riv, sc); sfx('win'); openFairResult(p, S.pet.name + ' parades past the judges.'); }
     });
     return;
   }

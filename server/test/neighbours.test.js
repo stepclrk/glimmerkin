@@ -33,7 +33,7 @@ test('a code, asking, saying yes, visiting and gifts', { skip }, async () => {
 
   // Bo types Ann's code in lower case with a space: Bo has asked, Ann sees the ask; nothing to visit yet
   const b1 = (await bo.post('/api/neighbours', { code: ' ' + a0.code.toLowerCase().replace('-', ' ') })).json();
-  assert.deepEqual(b1.neighbours, [{ username: 'annfox', creature: null, form: null, mutual: false, gifted: false, marked: null }]);
+  assert.deepEqual(b1.neighbours, [{ username: 'annfox', creature: null, form: null, mutual: false, gifted: false, marked: null, pet: null }]);
   assert.deepEqual((await ann.get('/api/neighbours')).json().asks, [{ username: 'bobadger' }]);
   assert.equal((await bo.get('/api/neighbours/nest?username=annfox')).json().error, 'not_neighbours');
   assert.equal((await bo.post('/api/gifts', { to: 'annfox', item: 'ember' })).json().error, 'not_neighbours');
@@ -42,7 +42,9 @@ test('a code, asking, saying yes, visiting and gifts', { skip }, async () => {
   assert.equal((await ann.post('/api/neighbours/accept', { username: 'cyowl' })).json().error, 'no_ask');
   const a1 = (await ann.post('/api/neighbours/accept', { username: 'BoBadger' })).json();
   assert.deepEqual(a1.asks, []);
-  assert.deepEqual(a1.neighbours, [{ username: 'bobadger', creature: 'Tuft', form: 'Hatchling', mutual: true, gifted: false, marked: null }]);
+  assert.deepEqual(a1.neighbours.map(({ pet, ...n }) => n), [{ username: 'bobadger', creature: 'Tuft', form: 'Hatchling', mutual: true, gifted: false, marked: null }]);
+  assert.equal(a1.neighbours[0].pet.name, 'Tuft', 'their creature, to draw at the fair and dropping by');
+  assert.deepEqual(Object.keys(a1.neighbours[0].pet).filter((k) => !['name', 'seed', 'xp', 'diet', 'marks', 'form', 'wear', 'hue0', 'asleep'].includes(k)), []);
 
   // visiting shows the creature and littles, and nothing else from the save
   const visit = (await bo.get('/api/neighbours/nest?username=annfox')).json();
@@ -194,4 +196,18 @@ test('marks: one a day, waiting until seen, and thank-yous for gifts', { skip },
   await u.post('/api/marks', { to: 'violetowl', kind: 'star' });
   await u.post('/api/neighbours/remove', { username: 'violetowl' });
   assert.deepEqual((await v.get('/api/neighbours')).json().news, []);
+});
+
+test('a neighbour is told how their Glimmerkin did at the fair', { skip }, async () => {
+  const f = await join(app, db, 'fernmoth', { save: withNest('Fern') });
+  const g = await join(app, db, 'gorsejay', { save: withNest('Gorse') });
+  await g.post('/api/neighbours', { code: (await f.get('/api/neighbours')).json().code });
+  await f.post('/api/neighbours/accept', { username: 'gorsejay' });
+  assert.equal((await f.post('/api/marks', { to: 'gorsejay', kind: 'fair', item: '7' })).json().error, 'bad_mark');
+  const told = await f.post('/api/marks', { to: 'gorsejay', kind: 'fair', item: '2' });
+  assert.equal(told.statusCode, 200);
+  assert.equal(told.json().neighbours[0].marked, null, 'the fair is not the day\'s mark');
+  assert.equal((await f.post('/api/marks', { to: 'gorsejay', kind: 'fair', item: '1' })).json().error, 'already_marked');
+  assert.equal((await f.post('/api/marks', { to: 'gorsejay', kind: 'heart' })).statusCode, 200, 'a mark can still be left');
+  assert.deepEqual((await g.get('/api/neighbours')).json().news.map((m) => [m.from, m.kind, m.item]), [['fernmoth', 'heart', null], ['fernmoth', 'fair', '2']]);
 });

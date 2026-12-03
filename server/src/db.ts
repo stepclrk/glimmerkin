@@ -117,6 +117,11 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
       CREATE INDEX marks_unseen ON marks (to_id) WHERE seen_at IS NULL;
     `,
   },
+  {
+    // A neighbour's Glimmerkin entered in someone's Saturday fair: the place it came, told to its owner once a day.
+    id: '006_fair_marks',
+    sql: `CREATE UNIQUE INDEX marks_fair_one_a_day ON marks (from_id, to_id, day) WHERE kind = 'fair';`,
+  },
 ];
 
 /** Bring the database up to date. Safe to run from several processes at once. */
