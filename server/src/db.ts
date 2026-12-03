@@ -97,6 +97,26 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
       );
     `,
   },
+  {
+    // Marks: what neighbours leave each other with no words. A wave, heart, flower or sparkle left on a visit, at most
+    // one a day from one neighbour to another, and a thank-you sent by itself when a gift is opened. Each waits until
+    // the player it was left for has seen it.
+    id: '005_marks',
+    sql: `
+      CREATE TABLE marks (
+        id bigserial PRIMARY KEY,
+        from_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+        to_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+        kind text NOT NULL,
+        item text,
+        day integer NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        seen_at timestamptz
+      );
+      CREATE UNIQUE INDEX marks_one_a_day ON marks (from_id, to_id, day) WHERE kind IN ('wave', 'heart', 'flower', 'star');
+      CREATE INDEX marks_unseen ON marks (to_id) WHERE seen_at IS NULL;
+    `,
+  },
 ];
 
 /** Bring the database up to date. Safe to run from several processes at once. */

@@ -2327,14 +2327,24 @@ there is still no chat, no trading and no leaderboard.
   paths. The server builds what it sends from their save and sends only what drawing needs (`nestPicture`), never
   the pantry, stardust or anything else. The journal counts `j.visits`.
 - **Gifts.** One berry a day to each neighbour, chosen from the pantry and taken from it once the server takes the
-  gift. A day is a day on the server's clock (UTC). Gifts wait on the server until the neighbour opens them: when the
-  game starts signed in and gifts are waiting, "Gifts from your neighbours" names who sent each, and Open puts them
-  in the pantry. Otherwise, asks waiting get a toast. The journal counts `j.sent` and `j.got`.
+  gift. A day is a day on the server's clock (UTC). Gifts wait on the server until the neighbour opens them:
+  "Gifts from your neighbours" names who sent each, and Open puts them in the pantry. Opening a gift sends the sender
+  a thank-you by itself. The journal counts `j.sent` and `j.got`.
+- **Leaving a mark.** Your Glimmerkin comes along on a visit, drawn beside theirs. Under the picture, "Leave something
+  by the door" offers four marks: a wave, a heart, a flower or a sparkle. One a day to each neighbour (UTC day, like
+  gifts); once left, the four wait until tomorrow and the sheet says which was left. There are no words, and a
+  thank-you cannot be sent by hand. The journal counts `j.marks`.
+- **While you were away.** When the game starts signed in, and again on coming back to it after 15 minutes or more,
+  marks and thank-yous left since the player last looked, and gifts waiting, open "While you were away": each mark
+  with the neighbour's creature, what they left and when, and Wave back, which is that day's mark for them. Gifts
+  waiting are a row that opens them. Shown is seen: the server marks them seen when the sheet opens. Marks from a
+  player who is no longer a neighbour are not shown. With nothing to show, asks waiting get a toast. The Neighbours
+  sheet has a row for marks still waiting. Added 3 December 2026.
 - **Every refusal says what to do**: a code that cannot be one, nobody with that code, one's own code, said no
   thanks before, 24 already, not neighbours yet, already sent today, no connection.
 
 What's new (73, hosted only) tells of it. `server/test/neighbours.test.js` checks codes, asking, saying yes, what a
-visit carries, gifts once a day, removing, the limit, an account removed, a new code and no thanks. `test/neighbours.py` drives the game
+visit carries, gifts once a day, removing, the limit, an account removed, a new code, no thanks, and marks. `test/neighbours.py` drives the game
 against a stand-in for the server.
 
 ### 4.6 The save document
@@ -2591,9 +2601,10 @@ All bodies are JSON. All routes except sign-up and sign-in need a session.
 | `neighbours` | `account_id`, `other_id`, `created_at`: one row per ask; both ways makes neighbours |
 | `gifts` | `id`, `from_id`, `to_id`, `item` (a berry), `day` (UTC day, one gift a day per pair), `created_at`, `opened_at` |
 | `neighbour_blocks` | `account_id`, `other_id`, `created_at`: `account_id` said no thanks to an ask from `other_id` |
+| `marks` | `id`, `from_id`, `to_id`, `kind` (wave, heart, flower, star, or thanks), `item` (the berry a thank-you is for), `day` (one wave, heart, flower or sparkle a day per pair), `created_at`, `seen_at` |
 
 Removing an account removes its sessions, its save, its code, its neighbours and asks, its no thanks either way,
-and gifts sent or waiting.
+gifts sent or waiting, and marks left either way.
 
 ## 7. Integrations
 
