@@ -55,6 +55,36 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
     id: '002_save_rev',
     sql: `ALTER TABLE saves ADD COLUMN rev integer NOT NULL DEFAULT 1;`,
   },
+  {
+    // Neighbours: each account's code to share, who has asked to be whose neighbour (both ways makes them
+    // neighbours), and the gifts they send, at most one a day from one neighbour to another.
+    id: '003_neighbours',
+    sql: `
+      CREATE TABLE neighbour_codes (
+        account_id uuid PRIMARY KEY REFERENCES accounts (id) ON DELETE CASCADE,
+        code text NOT NULL UNIQUE
+      );
+      CREATE TABLE neighbours (
+        account_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+        other_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (account_id, other_id),
+        CHECK (account_id <> other_id)
+      );
+      CREATE INDEX neighbours_other_id ON neighbours (other_id);
+      CREATE TABLE gifts (
+        id bigserial PRIMARY KEY,
+        from_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+        to_id uuid NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+        item text NOT NULL,
+        day integer NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        opened_at timestamptz
+      );
+      CREATE UNIQUE INDEX gifts_one_a_day ON gifts (from_id, to_id, day);
+      CREATE INDEX gifts_waiting ON gifts (to_id) WHERE opened_at IS NULL;
+    `,
+  },
 ];
 
 /** Bring the database up to date. Safe to run from several processes at once. */

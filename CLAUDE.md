@@ -90,6 +90,7 @@ python3 test/persona.py     # browser: personalities: a line when tapped, the sh
 python3 test/rare.py        # browser: hidden littles: rare forms by night, weather and Mythic, shimmering by luck, the Littles book
 python3 test/song.py        # browser: the nest's song: each kind's line, twins, echoes, the Mythic's tune, Sing in Littles, playing by itself
 python3 test/path.py        # browser: grown-up paths: Adventurer, Player or Homebody by what a little did, what each wears and brings
+python3 test/neighbours.py  # browser: neighbours against a stand-in server: gifts waiting, codes, saying yes, visiting a nest, sending a berry
 ( cd server && npm ci && npm run lint && npm test )    # server: type-check and tests (DATABASE_URL: see README)
 sh setup.sh && docker compose up -d --build && python3 test/hosted.py  # browser: the running stack on port 7777
 ```
