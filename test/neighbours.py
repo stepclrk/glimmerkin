@@ -120,7 +120,7 @@ async def main():
         await page.wait_for_function("document.querySelector('#sheet h2').textContent === 'Gifts from your neighbours'")
         rec('gifts sheet', await ev("document.querySelector('#sheet').textContent"))
         await page.screenshot(path=SHOTS + '/n1_gifts.png')
-        await ev("S.req = { day: localDay(), list: [], done: [] }")   # no request to fill: the berries go to the pantry
+        await ev("S.req = { day: localDay(), list: [{ k: 'dust', n: 30, who: 'Wren', why: 'for the lamp fund', fav: 1 }], done: [true] }")   # no request to fill: the berries go to the pantry
         await page.click('#sheet [data-do="open"]')
         await page.wait_for_function("ui.sheet.hidden")
         rec('opened', await ev("({ bloom: S.pantry.bloom, glow: S.pantry.glow, got: S.j.got, toast: %s })" % TOAST))
