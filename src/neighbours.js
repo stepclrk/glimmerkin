@@ -27,20 +27,27 @@ function openNeighbours() {
   const row = n => '<div class="card"><canvas data-ic="kin" data-size="44"></canvas><span class="tx"><strong>' + esc(n.creature || n.username) + '</strong><small>' + esc(n.username) + (n.form ? ' · ' + esc(n.form) : '') + '</small></span></div><div class="btns" style="margin:8px 0 14px"><button class="btn" data-do="visit" data-u="' + esc(n.username) + '">Visit</button><button class="btn" data-do="gift" data-u="' + esc(n.username) + '"' + (n.gifted ? ' disabled' : '') + '>' + (n.gifted ? 'Gift sent today' : 'Send a berry') + '</button><button class="btn" data-do="remove" data-u="' + esc(n.username) + '">Remove</button></div>';
   openSheet('<h2>Neighbours</h2><p class="dim">Give your code to someone you know. When they type it in and you say yes, you can visit each other\'s nests and send a berry a day.</p>' +
     '<h3>Your code</h3><p style="font:800 26px Nunito,system-ui,sans-serif;letter-spacing:2px;margin:4px 0 10px;user-select:text;-webkit-user-select:text" id="nb-mine">' + esc(d.code) + '</p>' +
-    '<div class="btns" style="margin:0 0 6px">' + (navigator.share ? '<button class="btn main" data-do="share">Share my code</button>' : '') + '<button class="btn' + (navigator.share ? '' : ' main') + '" data-do="copy">Copy my code</button></div>' +
+    '<div class="btns" style="margin:0 0 6px">' + (navigator.share ? '<button class="btn main" data-do="share">Share my code</button>' : '') + '<button class="btn' + (navigator.share ? '' : ' main') + '" data-do="copy">Copy my code</button><button class="btn" data-do="newcode">New code</button></div>' +
     '<h3>Add a neighbour</h3><form class="field" id="nb-form"><input id="nb-code" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="ABCD-2345" aria-label="Their code"><button class="btn main" style="flex:none;padding:0 18px" type="submit">Add</button></form>' +
     (d.gifts.length ? '<div class="list"><button class="card" data-do="gifts"><canvas data-ic="present" data-size="44"></canvas><span class="tx"><strong>' + d.gifts.length + (d.gifts.length > 1 ? ' gifts wait' : ' gift waits') + ' for you</strong><small>Tap to open.</small></span></button></div>' : '') +
     (d.asks.length ? '<h3>Asking to be neighbours</h3>' + d.asks.map(a => '<div class="card"><span class="tx"><strong>' + esc(a.username) + '</strong><small>typed in your code</small></span></div><div class="btns" style="margin:8px 0 14px"><button class="btn main" data-do="yes" data-u="' + esc(a.username) + '">Say yes</button><button class="btn" data-do="remove" data-u="' + esc(a.username) + '">No thanks</button></div>').join('') : '') +
     '<h3>Your neighbours · ' + them.length + '</h3>' + (them.length ? them.map(row).join('') : '<p class="dim">None yet.</p>') +
     (waiting.length ? '<h3>Waiting for a yes</h3>' + waiting.map(n => '<div class="card"><span class="tx"><strong>' + esc(n.username) + '</strong><small>has your ask</small></span></div><div class="btns" style="margin:8px 0 14px"><button class="btn" data-do="remove" data-u="' + esc(n.username) + '">Take it back</button></div>').join('') : '') +
     '<div class="btns"><button class="btn main" data-do="ok">Close</button></div>', {
-    ok: closeSheet, gifts: openGifts, share: () => nbShare(d.code), copy: () => nbCopy(d.code),
+    ok: closeSheet, gifts: openGifts, share: () => nbShare(d.code), copy: () => nbCopy(d.code), newcode: () => openNewCode(d.code),
     visit: d2 => nbVisit(d2.u), gift: d2 => openGiftPick(d2.u),
     yes: d2 => nbAsk('POST', '/api/neighbours/accept', { username: d2.u }).then(r => { if (r) { toast('You and ' + d2.u + ' are neighbours now.'); openNeighbours(); } }).catch(e => nbFail(e, 'Saying yes')),
     remove: d2 => nbAsk('POST', '/api/neighbours/remove', { username: d2.u }).then(r => { if (r) openNeighbours(); }).catch(e => nbFail(e, 'Removing a neighbour'))
   });
   const f = document.getElementById('nb-form');
   if (f) f.addEventListener('submit', ev => { ev.preventDefault(); ev.stopPropagation(); const code = document.getElementById('nb-code').value; nbAsk('POST', '/api/neighbours', { code }).then(r => { if (r) { toast('Asked. When they say yes, they appear under your neighbours.', 3600); openNeighbours(); } }).catch(e => nbFail(e, 'Adding a neighbour')); });
+}
+/* A new code, for when the old one went further than it should: it stops working at once, and neighbours stay. */
+function openNewCode(code) {
+  openSheet('<h2>A new code</h2><p>Your code ' + esc(code) + ' will stop working at once. Nobody can ask to be your neighbour with it any more.</p><p class="dim">Your neighbours stay your neighbours. Anyone you still want to ask you needs the new code.</p><div class="btns"><button class="btn" data-do="back">Keep this code</button><button class="btn main" data-do="go">Get a new code</button></div>', {
+    back: openNeighbours,
+    go: () => nbAsk('POST', '/api/neighbours/code').then(r => { if (r) { toast('Your new code is ' + r.code + '. The old one no longer works.', 4200); openNeighbours(); } }).catch(e => nbFail(e, 'A new code'))
+  });
 }
 /* Giving the code: the phone's own share sheet where there is one (messages, WhatsApp, email and so on), and a plain
    copy everywhere. Both run straight from the tap, because the share sheet and the clipboard need one. */

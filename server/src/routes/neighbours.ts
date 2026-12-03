@@ -131,10 +131,27 @@ export function neighbourRoutes(app: FastifyInstance, ctx: Context): void {
     const other = (await ctx.db.query('SELECT account_id FROM neighbour_codes WHERE code = $1', [code])).rows[0];
     if (!other) return refuse(reply, 404, 'no_such_code', 'Nobody has that code. Check it with whoever gave it to you.');
     if (other.account_id === account.id) return refuse(reply, 400, 'own_code', 'That is your own code. Give it to someone else so they can add you.');
+    const blocked = (await ctx.db.query('SELECT 1 FROM neighbour_blocks WHERE account_id = $1 AND other_id = $2', [other.account_id, account.id])).rows[0];
+    if (blocked) return refuse(reply, 403, 'said_no', 'That player said no thanks, so you cannot ask again. They can still ask you.');
     const count = (await ctx.db.query('SELECT count(*)::int AS n FROM neighbours WHERE account_id = $1', [account.id])).rows[0].n;
     const already = (await ctx.db.query('SELECT 1 FROM neighbours WHERE account_id = $1 AND other_id = $2', [account.id, other.account_id])).rows[0];
     if (!already && count >= NEIGHBOURS_MAX) return refuse(reply, 409, 'too_many', `You have ${NEIGHBOURS_MAX} neighbours, the most there can be. Remove one first.`);
     await ctx.db.query('INSERT INTO neighbours (account_id, other_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [account.id, other.account_id]);
+    await ctx.db.query('DELETE FROM neighbour_blocks WHERE account_id = $1 AND other_id = $2', [account.id, other.account_id]);   // asking them lifts a no
+    return reply.send(await overview(ctx, account));
+  });
+
+  // A new code: the old one stops working at once. Neighbours stay neighbours.
+  app.post('/api/neighbours/code', async (request, reply) => {
+    const account = await requireAccount(ctx, request, reply);
+    if (!account) return reply;
+    await codeFor(ctx, account);
+    for (;;) {
+      const row = (await ctx.db.query(
+        `UPDATE neighbour_codes SET code = $2 WHERE account_id = $1 AND NOT EXISTS (SELECT 1 FROM neighbour_codes WHERE code = $2) RETURNING code`, [account.id, newCode()],
+      ).catch(() => ({ rows: [] }))).rows[0];
+      if (row) break;
+    }
     return reply.send(await overview(ctx, account));
   });
 
@@ -154,12 +171,20 @@ export function neighbourRoutes(app: FastifyInstance, ctx: Context): void {
     return reply.send(await overview(ctx, account));
   });
 
-  // Removing a neighbour, or saying no to one who asked, ends it both ways.
+  // Removing a neighbour, or saying no to one who asked, ends it both ways. Saying no to an ask also stops that player
+  // asking again.
   app.post('/api/neighbours/remove', async (request, reply) => {
     const account = await requireAccount(ctx, request, reply);
     if (!account) return reply;
     const body = isObject(request.body) ? request.body : {};
     if (typeof body.username === 'string') {
+      await ctx.db.query(
+        `INSERT INTO neighbour_blocks (account_id, other_id)
+           SELECT $1, a.id FROM accounts a JOIN neighbours n ON n.account_id = a.id AND n.other_id = $1
+            WHERE lower(a.username) = lower($2) AND NOT EXISTS (SELECT 1 FROM neighbours r WHERE r.account_id = $1 AND r.other_id = a.id)
+         ON CONFLICT DO NOTHING`,
+        [account.id, body.username],
+      );
       await ctx.db.query(
         `DELETE FROM neighbours n USING accounts a
           WHERE lower(a.username) = lower($2) AND ((n.account_id = $1 AND n.other_id = a.id) OR (n.account_id = a.id AND n.other_id = $1))`,

@@ -105,3 +105,42 @@ test('an account removed takes its neighbours and gifts with it', { skip }, asyn
   assert.deepEqual((await x.get('/api/neighbours')).json().neighbours, []);
   assert.deepEqual((await x.get('/api/neighbours')).json().gifts, []);
 });
+
+test('a new code stops the old one, and neighbours stay', { skip }, async () => {
+  const p = await join(app, db, 'pinefinch', { save: withNest('Pine') });
+  const q = await join(app, db, 'quillmole');
+  const r = await join(app, db, 'reedlark');
+  const old = (await p.get('/api/neighbours')).json().code;
+  await q.post('/api/neighbours', { code: old });
+  await p.post('/api/neighbours/accept', { username: 'quillmole' });
+  const fresh = (await p.post('/api/neighbours/code')).json();
+  assert.notEqual(fresh.code, old);
+  assert.match(fresh.code, /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
+  assert.equal((await p.get('/api/neighbours')).json().code, fresh.code, 'the new code is kept');
+  assert.equal((await r.post('/api/neighbours', { code: old })).json().error, 'no_such_code', 'the old code no longer works');
+  assert.equal((await r.post('/api/neighbours', { code: fresh.code })).statusCode, 200, 'the new one does');
+  assert.deepEqual(fresh.neighbours.map((n) => [n.username, n.mutual]), [['quillmole', true]]);
+  assert.equal((await p.post('/api/neighbours/code', {})).statusCode, 200);
+  assert.equal((await browser(app).post('/api/neighbours/code', {})).statusCode, 401);
+});
+
+test('no thanks stops the same player asking again, until they are asked', { skip }, async () => {
+  const s = await join(app, db, 'sedgewren');
+  const t = await join(app, db, 'tansyhare');
+  const sCode = (await s.get('/api/neighbours')).json().code;
+  const tCode = (await t.get('/api/neighbours')).json().code;
+  await t.post('/api/neighbours', { code: sCode });
+  assert.deepEqual((await s.post('/api/neighbours/remove', { username: 'tansyhare' })).json().asks, []);
+  const again = await t.post('/api/neighbours', { code: sCode });
+  assert.equal(again.statusCode, 403);
+  assert.equal(again.json().error, 'said_no');
+  assert.ok(again.json().message);
+  assert.deepEqual((await s.get('/api/neighbours')).json().asks, [], 'no ask arrives');
+  // the player who said no can still ask, and that lifts it
+  await s.post('/api/neighbours', { code: tCode });
+  await t.post('/api/neighbours/accept', { username: 'sedgewren' });
+  assert.equal((await s.get('/api/neighbours')).json().neighbours[0].mutual, true);
+  // removing a neighbour (not saying no to an ask) does not stop them asking again
+  await s.post('/api/neighbours/remove', { username: 'tansyhare' });
+  assert.equal((await t.post('/api/neighbours', { code: sCode })).statusCode, 200);
+});
