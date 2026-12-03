@@ -119,7 +119,7 @@ async def main():
         ('only the calmed kind visits the garden', all(ok == mine for g, ok, mine in R['visitors'])),
         ('its visitor line says where it was calmed', 'the gloom you calmed in' in R['visitor line']),
         ('the journal keeps the story, the count and every chapter', R['journal'] == {'story': True, 'count': True, 'met': True, 'chapters': 4}),
-        ('a chapter reads again from the journal, and goes back to it', R['reread']['h2'] == 'Where the light went' and R['reread keeps count'] == 4 and R['back to journal'] == 'Journal'),
+        ('a chapter reads again from the journal, and goes back to its page', R['reread']['h2'] == 'Where the light went' and R['reread keeps count'] == 4 and R['back to journal'] == 'The journey and the story'),
         ('an elder tells the story once there is one', R['elder tells']),
         ('the story survives a reload', R['reload'] == {'told': 4, 'calmed': 1}),
         ('a save from before the story starts at nothing told', R['old save'] == {'told': 0, 'calmed': 0, 'calm': False}),
