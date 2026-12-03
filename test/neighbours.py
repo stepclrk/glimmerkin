@@ -2,7 +2,7 @@
 # request is answered here by a small stand-in for the server's neighbour routes (server/test/neighbours.test.js
 # checks the real ones): gifts waiting at start-up, the Neighbours sheet, saying yes, a wrong code, visiting a nest,
 # sharing and copying your code, sending a berry, removing a neighbour, a guest, and the game from a file.
-import os, pathlib, tempfile, json, asyncio, copy
+import os, pathlib, tempfile, json, asyncio, copy, time
 from urllib.parse import urlparse, parse_qs
 from playwright.async_api import async_playwright
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -26,8 +26,10 @@ NEST = {'pet': {'name': 'Tuft', 'seed': 99, 'xp': 900, 'diet': {'bloom': 2}, 'ma
 STATE = {}
 def reset(signed_in=True):
     STATE.clear(); STATE.update({'signed_in': signed_in, 'save': None, 'rev': 0, 'calls': [],
-        'nb': {'code': 'KM7Q-3XPA', 'neighbours': [{'username': 'bobadger', 'creature': 'Tuft', 'form': 'Mythic', 'mutual': True, 'gifted': False}],
-               'asks': [{'username': 'cyowl'}], 'gifts': [{'id': 1, 'from': 'bobadger', 'item': 'bloom'}, {'id': 2, 'from': 'cyowl', 'item': 'glow'}], 'max': 24}})
+        'nb': {'code': 'KM7Q-3XPA', 'neighbours': [{'username': 'bobadger', 'creature': 'Tuft', 'form': 'Mythic', 'mutual': True, 'gifted': False, 'marked': None}],
+               'asks': [{'username': 'cyowl'}], 'gifts': [{'id': 1, 'from': 'bobadger', 'item': 'bloom'}, {'id': 2, 'from': 'cyowl', 'item': 'glow'}], 'max': 24,
+               'news': [{'id': 5, 'from': 'bobadger', 'kind': 'heart', 'item': None, 'at': int(time.time() * 1000) - 600000, 'creature': 'Tuft', 'pet': NEST['pet']},
+                        {'id': 4, 'from': 'bobadger', 'kind': 'thanks', 'item': 'tide', 'at': int(time.time() * 1000) - 90000000, 'creature': 'Tuft', 'pet': NEST['pet']}]}})
 
 def reply(route, status, body):
     return route.fulfill(status=status, content_type='application/json', body=json.dumps(body))
@@ -56,6 +58,14 @@ async def serve(route):
         if path == '/api/neighbours/accept':
             nb['asks'] = [a for a in nb['asks'] if a['username'] != body.get('username')]
             nb['neighbours'].append({'username': body.get('username'), 'creature': 'Hoot', 'form': 'Hatchling', 'mutual': True, 'gifted': False})
+            return await reply(route, 200, nb)
+        if path == '/api/marks/seen':
+            STATE['seen'] = True; nb['news'] = []
+            return await reply(route, 200, nb)
+        if path == '/api/marks':
+            STATE.setdefault('marks', []).append(body)
+            for n in nb['neighbours']:
+                if n['username'] == body.get('to'): n['marked'] = body.get('kind')
             return await reply(route, 200, nb)
         if path == '/api/neighbours/code':
             nb['code'] = 'NEWC-QDE2'
@@ -98,7 +108,16 @@ async def main():
         reset(True)
         await page.goto(SITE + '/play'); await page.wait_for_function("typeof cloudReady !== 'undefined' && cloudReady", timeout=10000)
         await ev(PREP)
-        await page.wait_for_function("!ui.sheet.hidden && document.querySelector('#sheet h2').textContent === 'Gifts from your neighbours'", timeout=10000)
+        await page.wait_for_function("!ui.sheet.hidden && document.querySelector('#sheet h2').textContent === 'While you were away'", timeout=10000)
+        await page.wait_for_timeout(300)
+        rec('away', await ev("({ text: document.querySelector('#sheet').textContent, seen: true })"))
+        rec('away seen', STATE.get('seen'))
+        await page.screenshot(path=SHOTS + '/n0_away.png')
+        await page.click('#sheet [data-do="wave"][data-u="bobadger"]')
+        await page.wait_for_function("document.querySelector('#sheet').textContent.includes('Waved')")
+        rec('waved', {'marks': list(STATE.get('marks') or []), 'toast': await ev(TOAST)})
+        await page.click('#sheet [data-do="gifts"]')
+        await page.wait_for_function("document.querySelector('#sheet h2').textContent === 'Gifts from your neighbours'")
         rec('gifts sheet', await ev("document.querySelector('#sheet').textContent"))
         await page.screenshot(path=SHOTS + '/n1_gifts.png')
         await page.click('#sheet [data-do="open"]')
@@ -145,6 +164,13 @@ async def main():
         rec('visit', await ev("""(() => { const k = document.querySelector('#sheet canvas[data-ic="npic"]'), d = k.getContext('2d').getImageData(0, 0, k.width, k.height).data; let lit = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) lit++;
           return { text: document.querySelector('#sheet p').textContent, lit, pic: NB.pic.ls.map(l => [l.name, l.rare || null, l.path || null]), visits: S.j.visits }; })()"""))
         await page.screenshot(path=SHOTS + '/n3_visit.png')
+        # the wave left from While you were away is today's mark for bobadger, so the marks wait for tomorrow
+        rec('marked already', await ev("({ dis: document.querySelectorAll('#sheet [data-do=\"mark\"][disabled]').length, text: document.querySelector('#sheet').textContent, el: !!NB.pic.el })"))
+        nb = STATE['nb']; nb['neighbours'][0]['marked'] = None
+        await ev("NB.data.neighbours[0].marked = null; visitSheet()")
+        await page.click('#sheet [data-do="mark"][data-k="heart"]')
+        await page.wait_for_function("document.querySelector('#sheet').textContent.includes('You left a heart today')")
+        rec('left heart', {'marks': STATE.get('marks'), 'toast': await ev(TOAST), 'j': await ev("S.j.marks")})
         # sending a berry from the visit
         await page.click('#sheet [data-do="gift"]')
         await page.wait_for_function("document.querySelector('#sheet h2').textContent === 'A berry for bobadger'")
@@ -174,6 +200,10 @@ async def main():
         await b.close()
     R = RESULTS
     finish([
+        ('away at start-up', "Tuft left a heartbobadger · just now" in R['away']['text'] and 'bobadger says thank you' in R['away']['text'] and 'Tideplum' in R['away']['text'] and '2 gifts wait' in R['away']['text'] and R['away seen']),
+        ('wave back', R['waved']['marks'] == [{'to': 'bobadger', 'kind': 'wave'}] and 'waves to bobadger' in R['waved']['toast']),
+        ('marks wait a day', R['marked already']['dis'] == 4 and 'Leave another tomorrow' in R['marked already']['text'] and 'came along' in R['marked already']['text'] and R['marked already']['el']),
+        ('heart left', R['left heart']['marks'][-1] == {'to': 'bobadger', 'kind': 'heart'} and 'leaves a heart for Tuft' in R['left heart']['toast'] and R['left heart']['j'] == 1),
         ('gifts at start-up', 'bobadger' in R['gifts sheet'] and 'cyowl' in R['gifts sheet']),
         ('opened into the pantry', R['opened']['bloom'] == 3 and R['opened']['glow'] == 1 and R['opened']['got'] == 2 and 'in your pantry' in R['opened']['toast']),
         ('journal button', R['button']),

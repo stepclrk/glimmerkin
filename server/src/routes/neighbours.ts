@@ -11,6 +11,9 @@ import { creatureForm } from '../saves.js';
  */
 export const NEIGHBOURS_MAX = 24;
 export const GIFT_ITEMS = ['ember', 'tide', 'stone', 'bloom', 'gale', 'glow'] as const;
+/** What can be left on a visit, one a day to each neighbour. A thank-you ('thanks') is sent only by opening a gift. */
+export const MARKS = ['wave', 'heart', 'flower', 'star'] as const;
+const MARKS_SHOWN = 30;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0, O, 1 or I to mix up
 
 function newCode(): string {
@@ -77,7 +80,8 @@ async function overview(ctx: Context, account: Account): Promise<object> {
   const mine = (await ctx.db.query(
     `SELECT a.username, s.doc #>> '{pet,name}' AS creature, s.doc #>> '{pet,xp}' AS xp,
             EXISTS (SELECT 1 FROM neighbours r WHERE r.account_id = n.other_id AND r.other_id = n.account_id) AS mutual,
-            EXISTS (SELECT 1 FROM gifts g WHERE g.from_id = n.account_id AND g.to_id = n.other_id AND g.day = $2) AS gifted
+            EXISTS (SELECT 1 FROM gifts g WHERE g.from_id = n.account_id AND g.to_id = n.other_id AND g.day = $2) AS gifted,
+            (SELECT m.kind FROM marks m WHERE m.from_id = n.account_id AND m.to_id = n.other_id AND m.day = $2 AND m.kind <> 'thanks' LIMIT 1) AS marked
        FROM neighbours n JOIN accounts a ON a.id = n.other_id LEFT JOIN saves s ON s.account_id = n.other_id
       WHERE n.account_id = $1 ORDER BY n.created_at`,
     [account.id, day],
@@ -93,11 +97,25 @@ async function overview(ctx: Context, account: Account): Promise<object> {
       WHERE g.to_id = $1 AND g.opened_at IS NULL ORDER BY g.id`,
     [account.id],
   )).rows;
+  // Marks left since the player last looked, from neighbours who are still neighbours, newest first.
+  const news = (await ctx.db.query(
+    `SELECT m.id, a.username AS "from", m.kind, m.item, m.created_at, s.doc AS doc FROM marks m
+       JOIN accounts a ON a.id = m.from_id LEFT JOIN saves s ON s.account_id = m.from_id
+      WHERE m.to_id = $1 AND m.seen_at IS NULL
+        AND EXISTS (SELECT 1 FROM neighbours n WHERE n.account_id = $1 AND n.other_id = m.from_id)
+        AND EXISTS (SELECT 1 FROM neighbours r WHERE r.account_id = m.from_id AND r.other_id = $1)
+      ORDER BY m.id DESC LIMIT ${MARKS_SHOWN}`,
+    [account.id],
+  )).rows;
   return {
     code: await codeFor(ctx, account),
-    neighbours: mine.map((r) => ({ username: r.username, creature: r.mutual ? r.creature : null, form: r.mutual && r.xp !== null ? creatureForm(Number(r.xp) || 0) : null, mutual: r.mutual, gifted: r.gifted })),
+    neighbours: mine.map((r) => ({ username: r.username, creature: r.mutual ? r.creature : null, form: r.mutual && r.xp !== null ? creatureForm(Number(r.xp) || 0) : null, mutual: r.mutual, gifted: r.gifted, marked: r.mutual ? r.marked : null })),
     asks: asks.map((r) => ({ username: r.username })),
     gifts: gifts.map((r) => ({ id: Number(r.id), from: r.from, item: r.item })),
+    news: news.map((r) => {
+      const pic = nestPicture(r.doc) as { pet: { name?: string } } | null;
+      return { id: Number(r.id), from: r.from, kind: r.kind, item: r.item, at: new Date(r.created_at).getTime(), creature: pic?.pet.name ?? null, pet: pic?.pet ?? null };
+    }),
     max: NEIGHBOURS_MAX,
   };
 }
@@ -233,6 +251,37 @@ export function neighbourRoutes(app: FastifyInstance, ctx: Context): void {
         RETURNING g.id, a.username AS "from", g.item`,
       [account.id],
     )).rows;
+    // a thank-you goes back for each, by itself
+    for (const r of rows) {
+      await ctx.db.query(
+        `INSERT INTO marks (from_id, to_id, kind, item, day) SELECT $1, g.from_id, 'thanks', g.item, $3 FROM gifts g WHERE g.id = $2`,
+        [account.id, r.id, dayOf(ctx.now())],
+      );
+    }
     return reply.send({ gifts: rows.map((r) => ({ id: Number(r.id), from: r.from, item: r.item })).sort((x, y) => x.id - y.id) });
+  });
+
+  // Leaving a mark on a visit: one a day to each neighbour.
+  app.post('/api/marks', async (request, reply) => {
+    const account = await requireAccount(ctx, request, reply);
+    if (!account) return reply;
+    const body = isObject(request.body) ? request.body : {};
+    if (!MARKS.includes(body.kind as (typeof MARKS)[number])) return refuse(reply, 400, 'bad_mark', 'Leave a wave, a heart, a flower or a sparkle.');
+    const other = await neighbour(ctx, account, body.to);
+    if (!other) return refuse(reply, 404, 'not_neighbours', 'You can only leave something for a neighbour who has added you back.');
+    const left = (await ctx.db.query(
+      'INSERT INTO marks (from_id, to_id, kind, day) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING id',
+      [account.id, other.id, body.kind, dayOf(ctx.now())],
+    )).rows[0];
+    if (!left) return refuse(reply, 409, 'already_marked', `You have already left ${other.username} something today. Leave another tomorrow.`);
+    return reply.send(await overview(ctx, account));
+  });
+
+  // Everything waiting has been seen.
+  app.post('/api/marks/seen', async (request, reply) => {
+    const account = await requireAccount(ctx, request, reply);
+    if (!account) return reply;
+    await ctx.db.query('UPDATE marks SET seen_at = now() WHERE to_id = $1 AND seen_at IS NULL', [account.id]);
+    return reply.send(await overview(ctx, account));
   });
 }
