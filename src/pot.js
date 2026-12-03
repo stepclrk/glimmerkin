@@ -23,13 +23,14 @@ function openPot(msg) {
   if (have.length) {
     h += '<h3>Treats</h3>' + have.map(id => { const R = RECIPES[id] || MUSH; return '<div class="card"><canvas data-ic="treat:' + id + '" data-size="44"></canvas><div class="tx"><strong>' + esc(R.name) + ' ×' + P.treats[id] + '</strong><small>' + esc(R.does) + '</small></div><button class="btn" data-do="eat" data-id="' + id + '">Eat</button></div>'; }).join('');
   }
-  h += '<h3>Recipes</h3>' + RECIPE_IDS.map(id => {
-    const R = RECIPES[id], k = P.known.includes(id), B = BIOMES.find(b => b.id === R.home);
-    return '<div class="card' + (k ? '' : ' off') + '"><span class="rrow potmix">' + R.mix.map(el => berrySlot(k ? el : null, k ? '' : ' aria-label="Not known yet"')).join('') + '</span><div class="tx"><strong>' + (k ? esc(R.name) : 'A recipe not found yet') + '</strong><small>' + (k ? esc(R.does) : 'Found after a quest in ' + esc(B.name) + ', or by cooking the right three berries.') + '</small></div></div>';
-  }).join('');
   if (P.next.spark || P.next.dust) h += '<p class="dim">For the next quest: ' + [P.next.spark ? 'every little carries one more spark' : '', P.next.dust ? P.next.dust + ' more stardust home' : ''].filter(Boolean).join(' and ') + '.</p>';
   h += '<h3>In the pot</h3><div class="rrow">' + [0, 1, 2].map(i => berrySlot(P.sel[i], P.sel[i] ? ' data-do="un" data-i="' + i + '" role="button" aria-label="Take out ' + BERRY[P.sel[i]] + '"' : '')).join('') + '<small>' + (P.sel.length < 3 ? 'Add ' + ['three berries', 'two more', 'one more'][P.sel.length] + '.' : 'Ready to cook.') + '</small></div>';
   h += '<div class="rpick">' + ELS.map(el => '<button class="rslot f" data-do="pick" data-k="' + el + '"' + (left(el) <= 0 || P.sel.length >= 3 ? ' disabled' : '') + ' aria-label="' + BERRY[el] + ', ' + Math.max(0, left(el)) + ' left"><canvas data-ic="berry:' + el + '" data-size="38"></canvas><em class="rn">×' + Math.max(0, left(el)) + '</em></button>').join('') + '</div>';
+  const known = RECIPE_IDS.filter(id => P.known.includes(id)), lost = RECIPE_IDS.filter(id => !P.known.includes(id));
+  h += '<h3>Recipes · ' + known.length + ' of ' + RECIPE_IDS.length + '</h3>' + known.map(id => {
+    const R = RECIPES[id];
+    return '<div class="card"><span class="rrow potmix">' + R.mix.map(el => berrySlot(el, '')).join('') + '</span><div class="tx"><strong>' + esc(R.name) + '</strong><small>' + esc(R.does) + '</small></div></div>';
+  }).join('') + (lost.length ? '<p class="dim" style="margin-top:8px">Still to find: ' + lost.length + ', one after a quest in each of these, or by cooking the right three berries:</p><div class="chips">' + lost.map(id => '<span>' + esc(BIOMES.find(b => b.id === RECIPES[id].home).name) + '</span>').join('') + '</div>' : '');
   h += '<div class="btns"><button class="btn" data-do="empty"' + (P.sel.length ? '' : ' disabled') + '>Empty it</button><button class="btn main" data-do="cook"' + (P.sel.length === 3 ? '' : ' disabled') + '>Cook it</button></div></div>';
   openSheet(h, {
     pick: d => { if (P.sel.length < 3 && left(d.k) > 0) { P.sel.push(d.k); sfx('pick'); } openPot(); },
