@@ -35,7 +35,9 @@ async def main():
 
         # five quests: the basket shows; pack a tide berry twice and a bloom berry, then take one out and put it back
         await ev("() => { S.quests = 5; S.pantry = { tide: 2, bloom: 1, ember: 0 }; S.basket = []; openQuestSheet(); }")
-        rec('empty', await ev("() => ({ title: [...ui.sheet.querySelectorAll('h3')].map(h => h.textContent).find(t => t.startsWith('Picnic')), offer: [...ui.sheet.querySelectorAll('[data-do=\"pack\"]')].map(b => b.dataset.el) })"))
+        rec('empty', await ev("() => ({ title: ui.sheet.querySelector('[data-f=\"basket\"] strong').textContent, folded: ui.sheet.querySelector('[data-f=\"basket\"] + .wbody').hidden, offer: [...ui.sheet.querySelectorAll('[data-do=\"pack\"]')].map(b => b.dataset.el) })"))
+        await ev("() => ui.sheet.querySelector('[data-f=\"basket\"]').click()")
+        rec('opened', await ev("() => !ui.sheet.querySelector('[data-f=\"basket\"] + .wbody').hidden"))
         await ev("() => ui.sheet.querySelector('[data-do=\"pack\"][data-el=\"tide\"]').click()")
         await ev("() => ui.sheet.querySelector('[data-do=\"pack\"][data-el=\"tide\"]').click()")
         rec('tide gone', await ev("() => ({ basket: S.basket.slice(), offer: [...ui.sheet.querySelectorAll('[data-do=\"pack\"]')].map(b => b.dataset.el) })"))
@@ -81,6 +83,7 @@ async def main():
     finish([
         ('before treats open there is no basket', R['shut'] is False),
         ('Where to? shows an empty basket and the berries the pantry holds', R['empty']['title'] == 'Picnic basket · 0 of 3' and sorted(R['empty']['offer']) == ['bloom', 'tide']),
+        ('the basket is one folded row in Where to?, opened with a tap', R['empty']['folded'] is True and R['opened'] is True),
         ('a berry is offered only while the pantry has one not packed', R['tide gone']['basket'] == ['tide', 'tide'] and R['tide gone']['offer'] == ['bloom']),
         ('the basket holds three, and nothing leaves the pantry while packing', R['full'] == {'basket': ['tide', 'tide', 'bloom'], 'offer': 0, 'pantry': 2}),
         ('a berry can be taken out again', R['unpacked'] == ['tide', 'tide']),

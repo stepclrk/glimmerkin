@@ -26,10 +26,6 @@ const roleOf = i => (S.village && S.village.roles[i]) || null;
 const elderWith = role => { const k = Object.keys((S.village && S.village.roles) || {}).find(i => S.village.roles[i] === role); return k === undefined ? -1 : +k; };
 function villageStoryteller() { return S.village ? elderWith('storyteller') : -1; }
 
-function villageCard() {
-  const n = S.elders.length, roles = Object.values(ensureVillage().roles).length;
-  return '<button class="card" data-do="village"><canvas data-ic="elder:' + (n - 1) + '" data-size="44"></canvas><span class="tx"><strong>Glimmer village</strong><small>' + n + (n === 1 ? ' elder lives' : ' elders live') + ' there' + (roles ? ', ' + roles + ' with a role.' : '. Tap an elder to give it a role.') + '</small></span><span class="tag">Walk over</span></button>';
-}
 
 function enterVillage() {
   if (!villageOpen()) return; closeSheet(); ui.tray.hidden = true; ensureVillage();

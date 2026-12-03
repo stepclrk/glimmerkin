@@ -63,11 +63,6 @@ function growBeds(now) {
   for (const [Z, k] of kept) Z.pairs = k;
   return { helped, bloomed, crossed, rained };
 }
-function gardenCard() {
-  const n = inBloom(), w = toTend(), g = ensureGarden(), planted = allBeds().length;
-  const line = !g.gift ? 'A place of your own to walk round and plant. A gift of seeds is waiting.' : !planted ? 'Nothing is planted yet. Tap a patch of soil to plant a seed.' : (n ? n + ' in bloom' : 'Nothing in bloom yet') + (w ? ' · ' + w + ' waiting to be tended' : '') + '.';
-  return '<button class="card" data-do="garden"><canvas data-ic="flower:bloom" data-size="44"></canvas><span class="tx"><strong>The garden</strong><small>' + esc(line) + '</small></span><span class="tag">Walk in</span></button>';
-}
 /* Sets the Glimmerkin and its party down in quarter q: at its gate, or below its far gate when coming back from
    the quarter beyond. The map is a copy, because finding a hidden place opens a way through it. */
 function walkQuarter(q, fromFar) {

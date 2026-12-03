@@ -135,6 +135,15 @@ button.card:active{transform:scale(.985)}
 .party{display:flex;gap:8px;flex-wrap:wrap}
 .pick{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 8px;border-radius:14px;border:1px solid var(--edge);font-size:12px;font-weight:800;min-width:64px;min-height:44px}
 .pick.in{background:rgba(134,232,200,.16);border-color:var(--mint)}
+.party.strip{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:2px 16px 4px;scrollbar-width:none}.party.strip .pick{flex:none}
+.wfold{margin-top:10px;border:1px solid var(--edge);border-radius:16px;background:rgba(255,255,255,.04)}.wfold.open{border-color:rgba(255,207,107,.45)}
+.wrow{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 12px;text-align:left}.wrow canvas{flex:none}
+.wrow .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.wrow strong{font-size:15px;font-weight:800}.wrow small{font-size:13px;color:var(--mute);line-height:1.35}
+.chev{flex:none;color:var(--mute);font-size:18px;font-weight:800}
+.wbody{padding:0 12px 12px}.wbody .card.fbox{margin-top:0;border:0;background:none;padding:0}.wbody .fbox .fhead{display:none}
+.places{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.place{display:flex;align-items:center;gap:8px;min-height:56px;padding:10px;border-radius:14px;border:1px solid var(--edge);background:rgba(255,255,255,.04);text-align:left}.place canvas{flex:none}
+.place span{min-width:0;display:flex;flex-direction:column;gap:2px}.place strong{font-size:14px;font-weight:800;line-height:1.2}.place small{font-size:12px;color:var(--mute);line-height:1.25}
 .pick{position:relative}
 .pick .hrt{position:absolute;top:4px;right:5px}
 .pick small{font-size:11px;font-weight:700;opacity:.75}
