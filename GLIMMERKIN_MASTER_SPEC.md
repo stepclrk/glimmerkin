@@ -8,7 +8,7 @@ Docker port 7777, install by README command. 12 November 2026: the home screen (
 13 November 2026: a new generation (4.4.8), designed, then built the same day. 13 November 2026: sign-up opened
 to anyone, with no invite code (sections 2, 3, 5 and 8), and a guest sees a sign at the nest (section 5).
 14 November 2026: journey errands and each journey's own order of regions (4.4.2), so no two journeys ask the
-same things. 19 November 2026: using what you carry (4.4.10): a tool that would help glows, treasure vaults and locked worlds. 20 November 2026: every lock the only way through, the double moon gate, a card the first time each lock is met; two-step puzzles (the sunken chest and the dark cave); keepsakes at work (the chime door, the starfruit shrine, banners); more from what you carry (clover berries, the ember ring's courage, chime rest, decoration sets, starfruit for littles, selling spares). 20 November 2026: the story of the glooms (4.4.11), Glimmer village (4.4.12) and notes from the nest (section 5). 28 November 2026: fewer eggs and tools (4.4.6): about one quest in six finds an egg, down from one in two, and a chest seldom holds a tool the player already has three of. Both are rolled from numbers of their own, so the rest of every world is as it was. The requests board (4.4.13). The picnic basket (4.4.14). The hatchery (4.4.15). Big builds (4.4.16). 2 December 2026: rooms of the nest (4.3.7). Personalities for littles (4.3.8). Hidden littles and the Littles book (4.3.9).
+same things. 19 November 2026: using what you carry (4.4.10): a tool that would help glows, treasure vaults and locked worlds. 20 November 2026: every lock the only way through, the double moon gate, a card the first time each lock is met; two-step puzzles (the sunken chest and the dark cave); keepsakes at work (the chime door, the starfruit shrine, banners); more from what you carry (clover berries, the ember ring's courage, chime rest, decoration sets, starfruit for littles, selling spares). 20 November 2026: the story of the glooms (4.4.11), Glimmer village (4.4.12) and notes from the nest (section 5). 28 November 2026: fewer eggs and tools (4.4.6): about one quest in six finds an egg, down from one in two, and a chest seldom holds a tool the player already has three of. Both are rolled from numbers of their own, so the rest of every world is as it was. The requests board (4.4.13). The picnic basket (4.4.14). The hatchery (4.4.15). Big builds (4.4.16). 2 December 2026: rooms of the nest (4.3.7). Personalities for littles (4.3.8). Hidden littles and the Littles book (4.3.9). The nest's song (4.3.10).
 
 ## 1. Overview
 
@@ -84,6 +84,7 @@ source parts below into `dist/index.html`.
 | `src/play.js` | Nest play: the favourite spot and the other ways to be with the Glimmerkin and the littles |
 | `src/persona.js` | Personalities of littles: what they say, favourite worlds, squabbles and making up |
 | `src/rare.js` | Hidden littles: rare forms decided at hatching, how they look, and the Littles book |
+| `src/song.js` | The nest's song: each kind's line, who sings, when it plays |
 | `src/wishes.js` | The creature's daily wishes |
 | `src/intro.js` | The gentle start: what opens after how many quests, and the news for returning players |
 | `src/days.js` | Things that follow the calendar: today's world, the seasons, December's gifts |
@@ -706,6 +707,34 @@ burrow is written in, so an older save starts with its plain kinds.
 
 What's new (70) tells of it. `test/rare.py` checks the rule for every kind and condition, the odds of shimmering,
 hatching plain and rare littles, the sheet, the book with its silhouettes and riddles, an older save and an adventure.
+
+### 4.3.10 The nest's song
+
+Every kind of little hums a line of its own, all in one key over four bars of C, A minor, F and G at 0.3 seconds a
+step, about ten seconds in all (`src/song.js`, made by the sound code like every other sound):
+
+| Kind | Its line |
+| --- | --- |
+| Stone | A soft drum, three beats a bar |
+| Ember | A bouncing bass on the chord's root and fifth |
+| Tide | A rippling arpeggio, every step |
+| Bloom | Two-note chords off the beat |
+| Gale | One long high note a bar |
+| Glow | Sparkles high up, more in the second and fourth bars |
+
+The nest sings what the littles at home can make: each kind once, however many of it there are, from the littles in
+the nest (not the burrow). A twin hums both its kinds. A kind with a grown-up little adds an echo an octave up, half a
+step behind (not the drum). A Mythic Glimmerkin carries a tune on top. As each line plays, its singers bob and send up
+a note.
+
+On its own the song plays once six seconds after the nest shows, then every three minutes while the player stays, and
+only while sound is on and playing, the nest is in view, no sheet is open and the Glimmerkin is awake. Littles has a
+card, "The nest's song · n of 6 lines", whose Sing plays it at once, silently when sound is off. Nobody at home: "Nobody
+is home to sing." The journal counts `j.songs`. Nothing else is saved, and the notes the littles send up draw on the
+nest's own numbers, not `Math.random`.
+
+What's new (71) tells of it. `test/song.py` checks who sings which line, twins, echoes, the Mythic's tune, the card,
+Sing, the song starting by itself only when it can be heard, asleep, and nobody home.
 
 ### 4.4 Quests and worlds
 
