@@ -125,10 +125,16 @@ const NEWS = [
   { v: 1, icon: 'shard', title: 'Sparks at a glance', text: 'When you send a little, each portrait shows how many sparks it has left.' }
 ];
 const NEWS_V = NEWS.reduce((m, n) => Math.max(m, n.v), 0);
+/* What's new: up to three of the newest the player has not seen in full under Lately (the newest one when all were
+   seen), then Earlier as a list of titles, each opening its words in place with a tap. */
 function openNews(all) {
   const items = NEWS.filter(n => (all || n.v > (S.news || 0)) && unlocked(n.need) && (!n.hosted || HOSTED)).sort((a, b) => b.v - a.v);   // newest first
+  const unseen = items.filter(n => n.v > (S.news || 0)).length, lately = Math.max(1, Math.min(3, unseen));
   S.news = NEWS_V; items.forEach(n => { if (n.need && !S.seen.includes(n.need)) S.seen.push(n.need); }); save();   // told of here, so no unlock sheet later
-  openSheet('<h2>What\'s new</h2><p class="dim">Things that have come to Glimmerkin lately.</p><div class="list">' + items.map(n => '<div class="card"><canvas data-ic="' + n.icon + '" data-size="52"></canvas><div class="tx"><strong>' + esc(n.title) + '</strong><small>' + esc(n.text) + '</small></div></div>').join('') + '</div><div class="btns"><button class="btn main" data-do="ok">Lovely</button></div>', { ok: closeSheet });
+  const full = items.slice(0, lately), more = items.slice(lately);
+  openSheet('<h2>What\'s new</h2><h3 style="margin-top:4px">Lately</h3><div class="list">' + full.map(n => '<div class="card"><canvas data-ic="' + n.icon + '" data-size="52"></canvas><div class="tx"><strong>' + esc(n.title) + '</strong><small>' + esc(n.text) + '</small></div></div>').join('') + '</div>' +
+    (more.length ? '<h3>Earlier · ' + more.length + '</h3><div class="older">' + more.map(n => '<div><button class="wrow" data-do="more" aria-expanded="false"><canvas data-ic="' + n.icon + '" data-size="28"></canvas><span class="tx"><strong>' + esc(n.title) + '</strong></span><span class="chev" aria-hidden="true">⌄</span></button><p hidden>' + esc(n.text) + '</p></div>').join('') + '</div>' : '') +
+    '<div class="btns"><button class="btn main" data-do="ok">Lovely</button></div>', { ok: closeSheet, more: (d, el) => { const t = el.nextElementSibling, open = t.hidden; t.hidden = !open; el.setAttribute('aria-expanded', String(open)); el.querySelector('.chev').textContent = open ? '⌃' : '⌄'; } });
 }
 /* Saves from before the gentle start: what they have already reached counts as shown, and they get the news. */
 function ensureIntro() {

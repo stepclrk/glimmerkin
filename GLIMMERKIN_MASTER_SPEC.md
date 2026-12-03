@@ -949,6 +949,17 @@ sheet has a "What's new" button that shows every entry. A save from before the g
 already reached as shown, and gets the news only if it has finished a quest. Being told of something in the news
 counts as its unlock being shown.
 
+The sheet shows up to three of the newest entries the player had not yet seen in full, under "Lately" (the newest one
+when every entry was seen before), then "Earlier · N" as a list of titles with their icons; a tap on a title opens its
+words in place, and another closes them. Rearranged on 3 December 2026 (every entry had been shown in full, over 20
+screens when opened from the "?" sheet).
+
+**How it works.** The "?" sheet holds the game's tips in six topics, each a row naming the tips inside: Looking after
+your Glimmerkin, Quests, Littles, The nest, Out and about, and Collecting. One is open at a time, the first to begin
+with; a tap opens another and closes the one before, or closes the open one. A tip that matches no topic goes under the
+last. Got it, What's new, Keep a copy and (on the hosted site) Notes stay pinned at the bottom. Rearranged on
+3 December 2026 (the tips had been one list of about ten screens).
+
 ### 4.4.4 Today's world
 
 Once a player has finished a quest, Where to? has one extra portal at the top of the list: today's world. It is
