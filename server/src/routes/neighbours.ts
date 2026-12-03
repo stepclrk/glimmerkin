@@ -14,6 +14,18 @@ export const GIFT_ITEMS = ['ember', 'tide', 'stone', 'bloom', 'gale', 'glow'] as
 /** What can be left on a visit, one a day to each neighbour. A thank-you ('thanks') is sent only by opening a gift. */
 export const MARKS = ['wave', 'heart', 'flower', 'star'] as const;
 const MARKS_SHOWN = 30;
+/** Sleepovers: how many guests a nest can have at once, how long an ask waits, and the earliest a little comes home. */
+export const GUESTS_MAX = 2;
+const ASK_WAITS = 86_400_000;
+const NIGHT_AT_LEAST = 8 * 3_600_000;
+/** The next 8 in the morning, in the owner's time (tz = minutes behind UTC, as a browser's getTimezoneOffset), at least
+ *  eight hours from t. */
+export function morningAfter(t: number, tz: number): number {
+  const local = t - tz * 60_000, day = Math.floor(local / 86_400_000) * 86_400_000;
+  let at = day + 8 * 3_600_000 + tz * 60_000;
+  while (at < t + NIGHT_AT_LEAST) at += 86_400_000;
+  return at;
+}
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0, O, 1 or I to mix up
 
 function newCode(): string {
@@ -45,6 +57,12 @@ function strMap(v: unknown): Record<string, string> | undefined {
   const out: Record<string, string> = {};
   for (const [k, x] of Object.entries(v).slice(0, 6)) if (k.length <= 12 && typeof x === 'string' && x.length <= 20) out[k] = x;
   return out;
+}
+
+/** A little as drawing needs it, and nothing else. */
+export function littlePicture(l: unknown): object | null {
+  if (!isObject(l) || typeof l.kind !== 'string' || typeof l.seed !== 'number') return null;
+  return { name: str(l.name), kind: str(l.kind, 12), kind2: str(l.kind2, 12), seed: num(l.seed), xp: num(l.xp), rare: str(l.rare, 12), path: str(l.path, 12), mark: str(l.mark, 20) };
 }
 
 /**
@@ -108,7 +126,18 @@ async function overview(ctx: Context, account: Account): Promise<object> {
       ORDER BY m.id DESC LIMIT ${MARKS_SHOWN}`,
     [account.id],
   )).rows;
+  // Sleepovers: this player's little away or asked for, asks to have a little to stay, and guests staying here
+  await ctx.db.query(`DELETE FROM sleepovers WHERE state = 'asked' AND asked_at < $1`, [new Date(ctx.now() - ASK_WAITS)]);
+  const sleep = (await ctx.db.query(
+    `SELECT z.id, a.username AS "to", z.state, z.back_at, z.little FROM sleepovers z JOIN accounts a ON a.id = z.to_id WHERE z.from_id = $1`, [account.id],
+  )).rows[0];
+  const hosting = (await ctx.db.query(
+    `SELECT z.id, a.username AS "from", z.state, z.back_at, z.little FROM sleepovers z JOIN accounts a ON a.id = z.from_id WHERE z.to_id = $1 ORDER BY z.id`, [account.id],
+  )).rows;
   return {
+    sleep: sleep ? { id: Number(sleep.id), to: sleep.to, state: sleep.state, back: sleep.back_at === null ? null : Number(sleep.back_at), little: sleep.little } : null,
+    sleepAsks: hosting.filter((r) => r.state === 'asked').map((r) => ({ id: Number(r.id), from: r.from, little: r.little })),
+    guests: hosting.filter((r) => r.state === 'staying').map((r) => ({ id: Number(r.id), from: r.from, little: r.little, back: Number(r.back_at) })),
     code: await codeFor(ctx, account),
     neighbours: mine.map((r) => ({ username: r.username, creature: r.mutual ? r.creature : null, form: r.mutual && r.xp !== null ? creatureForm(Number(r.xp) || 0) : null, mutual: r.mutual, gifted: r.gifted, marked: r.mutual ? r.marked : null, pet: r.mutual ? (nestPicture({ pet: r.pet }) as { pet: object } | null)?.pet ?? null : null })),
     asks: asks.map((r) => ({ username: r.username })),
@@ -205,6 +234,11 @@ export function neighbourRoutes(app: FastifyInstance, ctx: Context): void {
         [account.id, body.username],
       );
       await ctx.db.query(
+        `DELETE FROM sleepovers z USING accounts a
+          WHERE lower(a.username) = lower($2) AND ((z.from_id = $1 AND z.to_id = a.id) OR (z.from_id = a.id AND z.to_id = $1))`,
+        [account.id, body.username],
+      );
+      await ctx.db.query(
         `DELETE FROM neighbours n USING accounts a
           WHERE lower(a.username) = lower($2) AND ((n.account_id = $1 AND n.other_id = a.id) OR (n.account_id = a.id AND n.other_id = $1))`,
         [account.id, body.username],
@@ -278,6 +312,67 @@ export function neighbourRoutes(app: FastifyInstance, ctx: Context): void {
     )).rows[0];
     if (!left) return refuse(reply, 409, 'already_marked', fair ? `${other.username} has already heard about today's fair.` : `You have already left ${other.username} something today. Leave another tomorrow.`);
     return reply.send(await overview(ctx, account));
+  });
+
+  // Asking a neighbour to have one of this player's littles to stay the night.
+  app.post('/api/sleepovers', async (request, reply) => {
+    const account = await requireAccount(ctx, request, reply);
+    if (!account) return reply;
+    const body = isObject(request.body) ? request.body : {};
+    const little = littlePicture(body.little);
+    if (!little) return refuse(reply, 400, 'bad_little', 'Choose a little to go and try again.');
+    const other = await neighbour(ctx, account, body.to);
+    if (!other) return refuse(reply, 404, 'not_neighbours', 'A little can only stay with a neighbour who has added you back.');
+    const tz = typeof body.tz === 'number' && Number.isInteger(body.tz) && Math.abs(body.tz) <= 900 ? body.tz : 0;
+    await ctx.db.query(`DELETE FROM sleepovers WHERE from_id = $1 AND state = 'asked' AND asked_at < $2`, [account.id, new Date(ctx.now() - ASK_WAITS)]);
+    const made = (await ctx.db.query(
+      'INSERT INTO sleepovers (from_id, to_id, little, tz, asked_at) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING id',
+      [account.id, other.id, JSON.stringify(little), tz, new Date(ctx.now())],
+    )).rows[0];
+    if (!made) return refuse(reply, 409, 'already_away', 'One of your littles is already asked for or away. One sleepover at a time.');
+    return reply.send(await overview(ctx, account));
+  });
+
+  // The neighbour says yes: the little is staying, and comes home the next morning.
+  app.post('/api/sleepovers/accept', async (request, reply) => {
+    const account = await requireAccount(ctx, request, reply);
+    if (!account) return reply;
+    const body = isObject(request.body) ? request.body : {};
+    const ask = (await ctx.db.query(`SELECT id, tz FROM sleepovers WHERE id = $1 AND to_id = $2 AND state = 'asked'`, [Number(body.id) || 0, account.id])).rows[0];
+    if (!ask) return refuse(reply, 404, 'no_ask', 'That ask has gone. It may have been taken back.');
+    const staying = (await ctx.db.query(`SELECT count(*)::int AS n FROM sleepovers WHERE to_id = $1 AND state = 'staying'`, [account.id])).rows[0].n;
+    if (staying >= GUESTS_MAX) return refuse(reply, 409, 'nest_full', `You have ${GUESTS_MAX} littles staying already. Say yes after one has gone home.`);
+    const mine = (await ctx.db.query('SELECT doc FROM saves WHERE account_id = $1', [account.id])).rows[0];
+    const pic = mine ? nestPicture(mine.doc) as { pet: object; littles: object[] } | null : null;
+    const friend = pic && pic.littles.length ? pic.littles[randomInt(pic.littles.length)] : null;
+    await ctx.db.query(
+      `UPDATE sleepovers SET state = 'staying', back_at = $2, friend = $3, host_pet = $4 WHERE id = $1`,
+      [ask.id, morningAfter(ctx.now(), ask.tz), friend ? JSON.stringify(friend) : null, pic ? JSON.stringify(pic.pet) : null],
+    );
+    return reply.send(await overview(ctx, account));
+  });
+
+  // No thanks from the neighbour, or the owner taking an ask back: only while it is still an ask.
+  app.post('/api/sleepovers/cancel', async (request, reply) => {
+    const account = await requireAccount(ctx, request, reply);
+    if (!account) return reply;
+    const body = isObject(request.body) ? request.body : {};
+    await ctx.db.query(`DELETE FROM sleepovers WHERE id = $1 AND state = 'asked' AND (to_id = $2 OR from_id = $2)`, [Number(body.id) || 0, account.id]);
+    return reply.send(await overview(ctx, account));
+  });
+
+  // Home: once the morning comes, the owner's game brings the little home, with who it met and whose nest it was.
+  app.post('/api/sleepovers/home', async (request, reply) => {
+    const account = await requireAccount(ctx, request, reply);
+    if (!account) return reply;
+    const row = (await ctx.db.query(
+      `SELECT z.id, z.back_at, z.friend, z.host_pet, a.username AS host FROM sleepovers z JOIN accounts a ON a.id = z.to_id
+        WHERE z.from_id = $1 AND z.state = 'staying'`, [account.id],
+    )).rows[0];
+    if (!row) return refuse(reply, 404, 'not_away', 'No little of yours is away on a sleepover.');
+    if (ctx.now() < Number(row.back_at)) return refuse(reply, 409, 'not_yet', 'It is not morning yet. Your little comes home after a night away.');
+    await ctx.db.query('DELETE FROM sleepovers WHERE id = $1', [row.id]);
+    return reply.send({ host: row.host, friend: row.friend, pet: row.host_pet });
   });
 
   // Everything waiting has been seen.

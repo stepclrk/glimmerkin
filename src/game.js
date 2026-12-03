@@ -327,6 +327,7 @@ function paintIcons(root) {
     else if (kind === 'kind') drawCreature(c, lookFor(a, 4000 + Object.keys(KINDS).indexOf(a) * 17), m, size * 0.93, size * 0.54, 0, { still: true, noShadow: true, glow: 0.2 });
     else if (kind === 'npic') { if (NB.pic) drawPic(c, NB.pic, wd, size); }
     else if (kind === 'mark') drawMark(c, a, m, size);
+    else if (kind === 'nblit') { const q = nbLittleRef(a); if (q) drawCreature(c, nbLittleLook(q), m, size * 0.93, size * 0.54, 0, { still: true, noShadow: true, glow: 0.2 }); }
     else if (kind === 'nbpet') { const P = nbPet(a); if (P) drawCreature(c, petLook(P), m, size * 0.93, size * 0.56, 0, { still: true, noShadow: true, glow: 0.2 }); }
     else if (kind === 'lbook') drawBookIcon(c, a, b, b2 === '1', m, size);
     else if (kind === 'book') { c.fillStyle = '#ffcf6b'; c.strokeStyle = '#3b230c'; c.lineWidth = Math.max(1, size * 0.06); c.lineJoin = 'round'; for (const sd of [-1, 1]) { c.beginPath(); c.moveTo(m, size * 0.28); c.quadraticCurveTo(m + sd * size * 0.2, size * 0.16, m + sd * size * 0.4, size * 0.24); c.lineTo(m + sd * size * 0.4, size * 0.76); c.quadraticCurveTo(m + sd * size * 0.2, size * 0.68, m, size * 0.8); c.closePath(); c.fill(); c.stroke(); } }
