@@ -34,13 +34,13 @@ async function nbAsk(method, path, body) {
 async function nbCheck() {
   if (!nbCan() || NB.told) return; NB.told = true; NB.at = Date.now();
   let d; try { d = await nbAsk('GET', '/api/neighbours'); } catch (e) { return; } if (!d) return;
-  if ((d.news.length || d.gifts.length) && scene === 'home' && ui.sheet.hidden) openAway();
+  if ((d.news.length || d.gifts.length) && scene === 'home' && ui.sheet.hidden) nbOpenAway();
   else if (d.asks.length) toast(d.asks[0].username + (d.asks.length > 1 ? ' and others want' : ' wants') + ' to be neighbours. Open the journal, then Neighbours.', 5200);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && NB.told && Date.now() - NB.at > 15 * 60000) { NB.told = false; nbCheck(); } });
 /* While you were away: every mark left since the player last looked, newest first, and the gifts waiting. Seen once
    shown; Wave back leaves today's mark for that neighbour. */
-function openAway(keep) {
+function nbOpenAway(keep) {
   const d = NB.data; if (!d) return;
   if (!keep) { NB.away = d.news.slice(); if (d.news.length) nbAsk('POST', '/api/marks/seen').catch(() => { }); }
   const nb = u => d.neighbours.find(n => n.username === u) || {};
@@ -57,7 +57,7 @@ function openAway(keep) {
     (d.gifts.length ? '<button class="card" data-do="gifts"><canvas data-ic="present" data-size="44"></canvas><span class="tx"><strong>' + (d.gifts.length > 1 ? d.gifts.length + ' gifts wait' : 'A gift waits') + ' for you</strong><small>From ' + esc([...new Set(d.gifts.map(g => g.from))].join(', ')) + '. Tap to open.</small></span><span class="tag">Open</span></button>' : '') +
     '</div><div class="btns"><button class="btn main" data-do="ok">Lovely</button></div>', {
     ok: closeSheet, gifts: openGifts,
-    wave: x => nbAsk('POST', '/api/marks', { to: x.u, kind: 'wave' }).then(r => { if (r) { sfx('tinkle'); toast(S.pet.name + ' waves to ' + x.u + '.', 2600); openAway(true); } }).catch(e => nbFail(e, 'Waving back'))
+    wave: x => nbAsk('POST', '/api/marks', { to: x.u, kind: 'wave' }).then(r => { if (r) { sfx('tinkle'); toast(S.pet.name + ' waves to ' + x.u + '.', 2600); nbOpenAway(true); } }).catch(e => nbFail(e, 'Waving back'))
   });
 }
 function openNeighbours() {
@@ -75,7 +75,7 @@ function openNeighbours() {
     '<h3>Your neighbours · ' + them.length + '</h3>' + (them.length ? them.map(row).join('') : '<p class="dim">None yet.</p>') +
     (waiting.length ? '<h3>Waiting for a yes</h3>' + waiting.map(n => '<div class="card"><span class="tx"><strong>' + esc(n.username) + '</strong><small>has your ask</small></span></div><div class="btns" style="margin:8px 0 14px"><button class="btn" data-do="remove" data-u="' + esc(n.username) + '">Take it back</button></div>').join('') : '') +
     '<div class="btns"><button class="btn main" data-do="ok">Close</button></div>', {
-    ok: closeSheet, gifts: openGifts, away: () => openAway(), share: () => nbShare(d.code), copy: () => nbCopy(d.code), newcode: () => openNewCode(d.code),
+    ok: closeSheet, gifts: openGifts, away: () => nbOpenAway(), share: () => nbShare(d.code), copy: () => nbCopy(d.code), newcode: () => openNewCode(d.code),
     visit: d2 => nbVisit(d2.u), gift: d2 => openGiftPick(d2.u),
     yes: d2 => nbAsk('POST', '/api/neighbours/accept', { username: d2.u }).then(r => { if (r) { toast('You and ' + d2.u + ' are neighbours now.'); openNeighbours(); } }).catch(e => nbFail(e, 'Saying yes')),
     remove: d2 => nbAsk('POST', '/api/neighbours/remove', { username: d2.u }).then(r => { if (r) openNeighbours(); }).catch(e => nbFail(e, 'Removing a neighbour'))
