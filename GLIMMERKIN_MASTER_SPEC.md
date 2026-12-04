@@ -4,7 +4,7 @@ This file is the sole canonical spec for Glimmerkin. Decisions made in chat, on 
 pull request are folded back into it the same day.
 
 Status: draft for review, 11 November 2026. Decisions folded in the same day: Cloudflare Tunnel in front,
-Docker port 7777, install by README command. 12 November 2026: the home screen (section 5, Pages). 14 November 2026: new builds reach a copy left open.
+Docker port 7777, install by README command. 4 December 2026: a shut Neighbours button is greyed out and says why when tapped (4.4.29). 12 November 2026: the home screen (section 5, Pages). 14 November 2026: new builds reach a copy left open.
 13 November 2026: a new generation (4.4.8), designed, then built the same day. 13 November 2026: sign-up opened
 to anyone, with no invite code (sections 2, 3, 5 and 8), and a guest sees a sign at the nest (section 5).
 14 November 2026: journey errands and each journey's own order of regions (4.4.2), so no two journeys ask the
@@ -2351,8 +2351,9 @@ there is still no chat, no trading and no leaderboard.
   did anything for the other (a visit, a mark, a gift, a thank-you, a fair place, a sleepover said yes to) counts once,
   the same both ways. 1, 3, 10 and 25 days make one to four hearts: New, Good, Great and Best neighbours ("Just met"
   before the first). Each neighbour's row, and the visit sheet, show the hearts and the days to the next level.
-  Sleepovers open at two hearts: below that the row shows "Sleepovers at 2 hearts", and the server refuses with
-  `not_close`. Going up a level from two is told once in a toast; hearts first seen are kept quietly. At four, the
+  Sleepovers open at two hearts: below that the row shows "Sleepovers at 2 hearts", greyed out, and the server
+  refuses with `not_close`. Tapping it says why in a toast ("Sleepovers open at 2 hearts. 1 more day of visits or
+  gifts with bobadger gets you there.") and opens nothing (4 December 2026; it had done nothing at all). Going up a level from two is told once in a toast; hearts first seen are kept quietly. At four, the
   player is given the neighbour's neckerchief (neck, red with white spots and a heart at the knot), so best
   neighbours wear a matching one. `nbh` keeps the hearts last told for each neighbour. A server from before hearts
   sends none, and then nothing is shown or shut.
@@ -2389,6 +2390,11 @@ there is still no chat, no trading and no leaderboard.
   the guest on a cloud over their isle (two at most), and tapping it says whose it is and when it goes home; it
   needs nothing. Removing each other ends a sleepover and sends the little home at once, with no picture. The
   journal counts `j.sleeps`. Added 3 December 2026.
+- **A shut button says why.** A Neighbours button that cannot be used yet is greyed out (`.btn.locked`, made by
+  `lockedAttrs` in `src/game.js`) but still answers a tap with a toast saying why, instead of doing nothing: the
+  sleepover below two hearts, "Gift sent today" ("You sent bobadger a gift today. Send another tomorrow.") on a
+  neighbour's row and on a visit, and "Left something today" when a neighbour drops by ("You left something for
+  bobadger today. Leave another tomorrow."). Added 4 December 2026.
 - **Every refusal says what to do**: a code that cannot be one, nobody with that code, one's own code, said no
   thanks before, 24 already, not neighbours yet, already sent today, no connection.
 

@@ -1,5 +1,6 @@
 # Neighbour hearts (spec 4.4.29) in a phone-sized headless browser, against a stand-in for the server's neighbour
-# routes: the hearts and days to the next on each neighbour's row and on a visit, sleepovers shut below two hearts,
+# routes: the hearts and days to the next on each neighbour's row and on a visit, sleepovers shut below two hearts
+# (greyed out, and a tap says why),
 # going up a level told once, the neighbour's neckerchief at four, worn and drawn, and an older save.
 import os, pathlib, tempfile, json, asyncio
 from urllib.parse import urlparse
@@ -75,8 +76,14 @@ async def main():
 
         # the sheet: hearts and days to go, a sleepover shut below two hearts
         await ev("() => openNeighbours()"); await page.wait_for_timeout(200)
-        rec('rows', await ev("() => ({ text: ui.sheet.textContent, sleep: [...ui.sheet.querySelectorAll('[data-do=sleep]')].map(b => b.dataset.u), shut: [...ui.sheet.querySelectorAll('button[disabled]')].map(b => b.textContent) })"))
+        rec('rows', await ev("() => ({ text: ui.sheet.textContent, sleep: [...ui.sheet.querySelectorAll('[data-do=sleep]:not(.locked)')].map(b => b.dataset.u), shut: [...ui.sheet.querySelectorAll('button.locked')].map(b => b.textContent), grey: [...ui.sheet.querySelectorAll('button.locked')].map(b => getComputedStyle(b).opacity) })"))
         await page.screenshot(path=os.path.join(SHOTS, 'nbhearts-1-sheet.png'))
+        # tapping the shut one says why, and nothing opens
+        await ev("document.querySelector('#sheet button.locked[data-do=sleep]').scrollIntoView({block: 'center'})")   # force skips scrolling
+        await page.click('#sheet button.locked[data-do=sleep]', force=True)   # aria-disabled: Playwright would wait for it to be enabled
+        await page.wait_for_function("document.getElementById('toast').textContent.startsWith('Sleepovers open')")
+        await page.screenshot(path=os.path.join(SHOTS, 'nbhearts-1b-shut-tap.png'))
+        rec('shut tap', await ev("() => ({ toast: " + TOAST + ", h2: ui.sheet.querySelector('h2').textContent })"))
 
         # a visit shows them too
         await ev("() => nbVisit('bobadger')"); await page.wait_for_function("!ui.sheet.hidden && ui.sheet.querySelector('h2').textContent === 'Tuft\\'s nest'")
@@ -116,6 +123,8 @@ async def main():
         ('hearts first seen are kept quietly', R['first']['nbh'] == {'bobadger': 1, 'cyowl': 3} and 'neighbours now' not in R['first']['toast']),
         ('each row shows its hearts and the days to the next', 'New neighbours · 1 more day to good neighbours' in R['rows']['text'] and 'Great neighbours · 13 more days to best neighbours' in R['rows']['text']),
         ('a sleepover is shut below two hearts', R['rows']['sleep'] == ['cyowl'] and 'Sleepovers at 2 hearts' in R['rows']['shut']),
+        ('the shut sleepover is greyed out', R['rows']['grey'] and all(float(o) < 0.6 for o in R['rows']['grey'])),
+        ('tapping it says why, and how far off', R['shut tap']['toast'] == 'Sleepovers open at 2 hearts. 1 more day of visits or gifts with bobadger gets you there.' and R['shut tap']['h2'] == 'Neighbours'),
         ('a visit shows the hearts', R['visit']),
         ('going up a level is told, with the sleepover', 'You and bobadger are good neighbours now. A little can go for a sleepover.' in R['up']['toast'] and R['up']['nbh'] == 2),
         ('and told once', 'good neighbours now' not in R['once']),

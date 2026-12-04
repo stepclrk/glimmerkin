@@ -178,7 +178,7 @@ async def main():
         before = await ev("S.pantry.bloom")
         await page.click('#sheet [data-do="send"][data-k="bloom"]')
         await page.wait_for_function("document.querySelector('#sheet h2').textContent === 'Neighbours'")
-        rec('sent', await ev("({ bloom: S.pantry.bloom, before: %d, toast: %s, sentDone: !!document.querySelector('#sheet [data-do=\"gift\"][data-u=\"bobadger\"][disabled]'), j: S.j.sent })" % (before, TOAST)))
+        rec('sent', await ev("({ bloom: S.pantry.bloom, before: %d, toast: %s, sentDone: !!document.querySelector('#sheet [data-do=\"gift\"][data-u=\"bobadger\"].locked'), j: S.j.sent })" % (before, TOAST)))
         rec('gift body', STATE.get('gift'))
         # removing
         await page.click('#sheet [data-do="remove"][data-u="cyowl"]')
