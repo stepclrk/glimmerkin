@@ -4,7 +4,7 @@ This file is the sole canonical spec for Glimmerkin. Decisions made in chat, on 
 pull request are folded back into it the same day.
 
 Status: draft for review, 11 November 2026. Decisions folded in the same day: Cloudflare Tunnel in front,
-Docker port 7777, install by README command. 4 December 2026: a shut Neighbours button is greyed out and says why when tapped (4.4.29). 12 November 2026: the home screen (section 5, Pages). 14 November 2026: new builds reach a copy left open.
+Docker port 7777, install by README command. 4 December 2026: a shut Neighbours button is greyed out and says why when tapped (4.4.29), and then every switched-off sheet button (4.1.2). 12 November 2026: the home screen (section 5, Pages). 14 November 2026: new builds reach a copy left open.
 13 November 2026: a new generation (4.4.8), designed, then built the same day. 13 November 2026: sign-up opened
 to anyone, with no invite code (sections 2, 3, 5 and 8), and a guest sees a sign at the nest (section 5).
 14 November 2026: journey errands and each journey's own order of regions (4.4.2), so no two journeys ask the
@@ -163,6 +163,15 @@ corner, so the two never meet.
 of the sheet over a soft fade, so it is in reach without scrolling to the end.
 
 **Toasts.** A toast shown while a sheet is open sits just above the sheet's top edge, never over its title.
+
+**Buttons that cannot be used yet.** Every switched-off button on a sheet is greyed out (`.btn:disabled`,
+`.pick:disabled`, and the cards' `.off`). Where the reason is not already written beside it, the button stays tappable
+and a tap says why in a toast instead of doing nothing (`btnAttrs` and `lockedAttrs`, `.btn.locked`): Cook it in the
+cooking pot ("Put three berries in the pot first. 2 more to go."), Enter at the flower show, Set the berries in the
+hatchery, Play copy me ("Copy me needs two littles on the nest."), a village build or a bakery treat that costs more
+stardust than there is ("The well costs ✦ 100, and you have ✦ 40."), each trial's try button (three runes or berries
+first, or no way to the arch yet), and the Neighbours buttons (4.4.29). Buttons that only wait a moment, such as Undo,
+Start again and Empty it, are greyed out without a toast. Added 4 December 2026.
 
 Decided 3 December 2026, from a review of every menu and text screen at phone sizes.
 

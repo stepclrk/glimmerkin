@@ -16,7 +16,7 @@ def finish(checks):
     print('FAILED: ' + ', '.join(failed) if failed else 'ALL CHECKS PASSED')
     raise SystemExit(1 if failed else 0)
 from playwright.async_api import async_playwright
-CLICK = "sel => { const b = ui.sheet.querySelector(sel); if (!b || b.disabled) return false; b.click(); return true; }"
+CLICK = "sel => { const b = ui.sheet.querySelector(sel); if (!b || b.matches(':disabled,.locked')) return false; b.click(); return true; }"
 
 async def main():
     errs = []
@@ -33,11 +33,13 @@ async def main():
         # the button in Feed opens the pot, with Glowdrop jelly known
         await ev("() => { buildTray(); ui.tray.hidden = false; }")
         await page.click('#tray [data-pot]')
-        rec('sheet', await ev("() => ({ h2: ui.sheet.querySelector('h2').textContent, known: S.pot.known, cook: ui.sheet.querySelector('[data-do=cook]').disabled, tray: ui.tray.hidden })"))
+        rec('sheet', await ev("() => ({ h2: ui.sheet.querySelector('h2').textContent, known: S.pot.known, cook: ui.sheet.querySelector('[data-do=cook]').matches(':disabled,.locked'), tray: ui.tray.hidden })"))
+        # an empty pot: Cook it is greyed out and a tap says why
+        rec('cook shut', await ev("() => { document.getElementById('toast').textContent = ''; const b = ui.sheet.querySelector('[data-do=cook]'); b.click(); return { toast: document.getElementById('toast').textContent, opacity: getComputedStyle(b).opacity, known: S.pot.known.length, open: !ui.sheet.hidden }; }"))
         # cook the jelly: tide, glow, glow
         for k in ['tide', 'glow', 'glow']:
             await ev(CLICK, '[data-do=pick][data-k=' + k + ']')
-        rec('three in', await ev("() => ({ sel: S.pot.sel.slice(), glowLeft: ui.sheet.querySelector('[data-do=pick][data-k=glow] .rn').textContent, cook: ui.sheet.querySelector('[data-do=cook]').disabled })"))
+        rec('three in', await ev("() => ({ sel: S.pot.sel.slice(), glowLeft: ui.sheet.querySelector('[data-do=pick][data-k=glow] .rn').textContent, cook: ui.sheet.querySelector('[data-do=cook]').matches(':disabled,.locked') })"))
         await page.screenshot(path=os.path.join(SHOTS, 'pot-1.png'))
         await ev(CLICK, '[data-do=cook]')
         rec('jelly', await ev("() => ({ treats: S.pot.treats.jelly, tide: S.pantry.tide, glow: S.pantry.glow, note: ui.sheet.querySelector('.note').textContent })"))
@@ -86,6 +88,7 @@ async def main():
         ('the pot is shut before the fifteenth quest', R['shut'] == {'open': False, 'button': False}),
         ('the unlock sheet tells of the pot', 'The cooking pot' in R['unlock']),
         ('Feed has a Cooking pot button that opens it, with Glowdrop jelly known', R['sheet']['h2'] == 'The cooking pot' and R['sheet']['known'] == ['jelly'] and R['sheet']['cook'] and R['sheet']['tray']),
+        ('Cook it is greyed out until three are in, and a tap says why', R['cook shut']['toast'] == 'Put three berries in the pot first. 3 more to go.' and float(R['cook shut']['opacity']) < 0.6 and R['cook shut']['open']),
         ('three berries go in, counted against the pantry', R['three in']['sel'] == ['tide', 'glow', 'glow'] and R['three in']['glowLeft'] == '×2' and not R['three in']['cook']),
         ('cooking a known recipe spends its berries and makes the treat', R['jelly']['treats'] == 1 and R['jelly']['tide'] == 3 and R['jelly']['glow'] == 2 and 'Glowdrop jelly is ready' in R['jelly']['note']),
         ('a wrong mix makes mush, and spends the berries', R['mush']['mush'] == 1 and R['mush']['ember'] == 3 and 'mush' in R['mush']['note']),

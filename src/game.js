@@ -386,7 +386,9 @@ function sheetHead() {
   x.addEventListener('click', () => { if (!ui.sheet.dataset.lock) closeSheet(); }); bar.appendChild(x);
 }
 /* A button on a sheet that cannot be used yet: greyed out, and a tap says why in a toast instead of doing nothing. */
-const lockedAttrs = why => ' class="btn locked" aria-disabled="true" data-why="' + esc(why) + '"';
+const lockedAttrs = (why, cls) => ' class="btn' + (cls ? ' ' + cls : '') + ' locked" aria-disabled="true" data-why="' + esc(why) + '"';
+/* A sheet button's class: shut with a reason when there is one, open otherwise. */
+const btnAttrs = (cls, why) => why ? lockedAttrs(why, cls) : ' class="btn' + (cls ? ' ' + cls : '') + '"';
 // A tap on the canvas that opens a sheet ends on pointerup, and on a touch screen the browser then sends a click to
 // whatever is under the finger. Above the sheet that is the scrim, which would close the sheet at once, so a click
 // on the scrim that soon after a sheet opened is that same tap, not a new one.

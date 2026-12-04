@@ -17,7 +17,7 @@ def finish(checks):
     raise SystemExit(1 if failed else 0)
 from playwright.async_api import async_playwright
 ELDER = "(name, seed, form) => ({ name, seed, xp: 99999, diet: { [form]: 3 }, marks: [], form, tricks: [], born: 1, done: 2, quests: 40 })"
-CLICK = "sel => { const b = ui.sheet.querySelector(sel); if (!b || b.disabled) return false; b.click(); return true; }"
+CLICK = "sel => { const b = ui.sheet.querySelector(sel); if (!b || b.matches(':disabled,.locked')) return false; b.click(); return true; }"
 # a weekend whose contest is the one asked for: fairKey and localDay moved together, keeping the day of the week
 WEEK = "([dow, id]) => { window.fairDow = () => dow; const base = 7 * 3000 + 5; let k = base; while (FAIR_CONTESTS[Math.floor(k / 7) % FAIR_CONTESTS.length] !== id) k += 7; const day = k + (dow + 1) % 7; window.localDay = () => day; return fairKey(); }"
 

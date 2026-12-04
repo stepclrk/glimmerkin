@@ -16,7 +16,7 @@ def finish(checks):
     raise SystemExit(1 if failed else 0)
 from playwright.async_api import async_playwright
 ELDER = "(name, seed, form) => ({ name, seed, xp: 99999, diet: { [form]: 3 }, marks: [], form, tricks: [], born: 1, done: 2, quests: 40 })"
-CLICK = "sel => { const b = ui.sheet.querySelector(sel); if (!b || b.disabled) return false; b.click(); return true; }"
+CLICK = "sel => { const b = ui.sheet.querySelector(sel); if (!b || b.matches(':disabled,.locked')) return false; b.click(); return true; }"
 # a Saturday whose fair is the flower show with the theme asked for
 SHOW = "th => { window.fairDow = () => 6; let k = 7 * 3000 + 5; while (FAIR_CONTESTS[Math.floor(k / 7) % 3] !== 'flowers' || SHOW_IDS[Math.floor(k / 21) % SHOW_IDS.length] !== th) k += 7; window.localDay = () => k; return { contest: fairContest(), theme: showTheme() }; }"
 
@@ -39,21 +39,21 @@ async def main():
         rec('set warm', await ev(SHOW, 'warm'))
         await ev("() => { const g = ensureGarden(); g.beds = {}; g.more = {}; enterVillage(); }"); await page.wait_for_timeout(300)
         await page.click('#bar-village [data-v="fair"]')
-        rec('empty', await ev("() => ({ h2: ui.sheet.querySelector('h2').textContent, grow: ui.sheet.textContent.includes('Nothing is in bloom'), go: ui.sheet.querySelector('[data-do=go]').disabled })"))
+        rec('empty', await ev("() => ({ h2: ui.sheet.querySelector('h2').textContent, grow: ui.sheet.textContent.includes('Nothing is in bloom'), go: ui.sheet.querySelector('[data-do=go]').matches(':disabled,.locked') })"))
         await ev("() => closeSheet()")
 
         # blooms in two quarters: warm ones, a cool one, and one that glimmers
         await ev("""() => { const g = ensureGarden(); g.beds = { 0: { el: 'ember', st: 3, t: 0, w: 0, gl: true }, 1: { el: 'tide', st: 3, t: 0, w: 0, gl: false }, 2: { el: 'glow', st: 3, t: 0, w: 0, gl: false }, 3: { el: 'bloom', st: 1, t: 0, w: 0, gl: true } };
           g.more = { 1: { beds: { 0: { el: 'bloom', st: 3, t: 0, w: 0, gl: false } } } }; }""")
         await page.click('#bar-village [data-v="fair"]')
-        rec('blooms', await ev("() => ({ theme: ui.sheet.textContent.includes('something warm'), n: ui.sheet.querySelectorAll('.showgrid [data-do=pick]').length, go: ui.sheet.querySelector('[data-do=go]').disabled })"))
+        rec('blooms', await ev("() => ({ theme: ui.sheet.textContent.includes('something warm'), n: ui.sheet.querySelectorAll('.showgrid [data-do=pick]').length, go: ui.sheet.querySelector('[data-do=go]').matches(':disabled,.locked') })"))
         # choose four: the fourth is refused; tap a chosen one to take it out
         await ev(CLICK, '.showgrid [data-k="0:1"]'); await ev(CLICK, '.showgrid [data-k="0:0"]'); await ev(CLICK, '.showgrid [data-k="0:2"]')
         await ev("() => { __toasts.length = 0; }")
         await ev(CLICK, '.showgrid [data-k="1:0"]')
         rec('four', await ev("() => ({ sel: SHOW_SEL.slice(), toast: __toasts.some(t => t.startsWith('Three blooms at most')) })"))
         await ev(CLICK, '.showslots [data-k="0:1"]'); await ev(CLICK, '.showgrid [data-k="1:0"]')
-        rec('chosen', await ev("() => ({ sel: SHOW_SEL.slice(), slots: ui.sheet.querySelectorAll('.showslots .on').length, go: !ui.sheet.querySelector('[data-do=go]').disabled })"))
+        rec('chosen', await ev("() => ({ sel: SHOW_SEL.slice(), slots: ui.sheet.querySelectorAll('.showslots .on').length, go: !ui.sheet.querySelector('[data-do=go]').matches(':disabled,.locked') })"))
         await page.screenshot(path=os.path.join(SHOTS, 'show-1-sheet.png'))
         # the score: three warm and different, one glimmering, against three not warm
         rec('score', await ev("() => ({ warm: showScore([{ el: 'ember', gl: true }, { el: 'glow' }, { el: 'bloom' }]), cool: showScore([{ el: 'tide' }, { el: 'gale' }, { el: 'stone' }]), one: showScore([{ el: 'ember' }]) })"))
