@@ -1077,7 +1077,8 @@ no swap. What's new (22) tells players who have the garden.
 
 **Chime stones** circle above the nest. Once there are two or more, the nest plays a slow tune by itself, about
 a note a second (half that while the Glimmerkin sleeps), wandering between the stones' notes; each stone glows
-as its note plays. A single stone stays silent. The first time the tune plays, a toast says "Chime stones sing.
+as its note plays. A single stone stays silent. The stones hush while the nest's song (4.3.10) plays and pick the
+tune up again two seconds after it ends. The first time the tune plays, a toast says "Chime stones sing.
 Find more and the nest's tune grows." (`j.chimeTold`). Tapping a stone plays its note and says which of the 8 it
 is, and, with only one, that one more starts the tune. While the tune plays it helps the Glimmerkin rest: asleep,
 Rest fills a tenth faster for each stone (`chimeRest`), so 8 stones fill it in a little over half the time.

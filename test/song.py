@@ -1,5 +1,5 @@
 # Drives the nest's song in a phone-sized headless browser: who sings which line, twins, grown-up echoes, the Mythic's
-# tune, the card and Sing in Littles, the singers bobbing with notes, the song starting by itself only when it can be
+# tune, the card and Sing in Littles, the singers bobbing with notes, the chime stones hushing for it, the song starting by itself only when it can be
 # heard, and nobody home.
 import os, pathlib, tempfile, asyncio
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -53,6 +53,8 @@ async def main():
         rec('notes', await ev("parts.filter(p => p.kind === 'note').length"))
         await page.wait_for_function("!home.song", timeout=20000)
         rec('ended', await ev("({ song: home.song, next: home.songT })"))
+        # the chime stones hush while the song plays, and play again once it ends
+        rec('hush', await ev("(() => { const rs = sfx, ra = AC, rd = S.chimes; let n = 0; sfx = k => { if (k === 'note') n++; }; AC = { state: 'running' }; S.sound = true; S.chimes = 4; home.tuneT = 0; startSong(true); for (let i = 0; i < 200; i++) nestMusic(0.05); const during = n; stopSong(); for (let i = 0; i < 200; i++) nestMusic(0.05); const after = n - during; sfx = rs; AC = ra; S.chimes = rd; return { during, after }; })()"))
         # by itself: never while it cannot be heard; once sound can be heard, when its time comes
         await ev("S.sound = false; home.songT = 0.2"); await page.wait_for_timeout(800)
         rec('unheard', await ev("({ song: !!home.song, hear: songCanHear() })"))
@@ -81,6 +83,7 @@ async def main():
         ('card', R['card'] == 'The nest\'s song · 4 of 6 lines'),
         ('sing', '4 of the song\'s 6 lines' in R['sing']['toast'] and R['sing']['n'] > 50 and R['sing']['songs'] == 1),
         ('notes', R['notes'] > 0),
+        ('stones hush', R['hush']['during'] == 0 and R['hush']['after'] > 0),
         ('ended', R['ended']['song'] is None and R['ended']['next'] > 170),
         ('not unheard', R['unheard'] == {'song': False, 'hear': False}),
         ('by itself', R['heard']['song'] and R['heard']['next'] > 170),
