@@ -116,10 +116,13 @@ async def main():
         u = RESULTS['dropped']['u']
         await page.click('#sheet [data-do="wave"]')
         await page.wait_for_function("ui.sheet.hidden")
-        rec('waved', {'last': STATE['marks'][-1], 'toast': await ev(TOAST)})
+        rec('waved', {'last': STATE['marks'][-1], 'toast': await ev(TOAST), 'n': len(STATE['marks'])})
         await page.mouse.click(pt['x'], pt['y'])
         await page.wait_for_function("!ui.sheet.hidden && ui.sheet.querySelector('h2').textContent.includes('has come over')")
-        rec('waved today', await ev("!!ui.sheet.querySelector('[data-do=\"wave\"][disabled]')"))
+        rec('waved today', await ev("!!ui.sheet.querySelector('[data-do=\"wave\"].locked')"))
+        await page.click('#sheet [data-do="wave"]', force=True)   # aria-disabled: Playwright would wait for it to be enabled
+        await page.wait_for_function("document.getElementById('toast').textContent.startsWith('You left something')")
+        rec('waved today tap', {'toast': await ev(TOAST), 'marks': len(STATE['marks']), 'open': await ev("!ui.sheet.hidden")})
         await page.click('#sheet [data-do="visit"]')
         await page.wait_for_function("ui.sheet.querySelector('h2').textContent.endsWith('nest')")
         rec('visited back', await ev("ui.sheet.querySelector('h2').textContent"))
@@ -145,6 +148,7 @@ async def main():
         ('drop sheet', 'has come over' in R['drop sheet'] and "From " + R['dropped']['u'] + "'s nest" in R['drop sheet']),
         ('wave', R['waved']['last'] == {'to': R['dropped']['u'], 'kind': 'wave'} and 'waves to' in R['waved']['toast']),
         ('one wave a day', R['waved today']),
+        ('a second wave says why, and sends nothing', R['waved today tap']['toast'].startswith('You left something for ') and R['waved today tap']['toast'].endswith(' today. Leave another tomorrow.') and R['waved today tap']['marks'] == R['waved']['n'] and R['waved today tap']['open']),
         ('visit back', R['visited back'].endswith("'s nest")),
         ('not while asleep', R['asleep'] is False),
         ('not from a file', R['file'] == {'about': 0, 'drop': None, 'fair': 0}),

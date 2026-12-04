@@ -385,6 +385,8 @@ function sheetHead() {
   const x = document.createElement('button'); x.className = 'shx'; x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.textContent = '✕';
   x.addEventListener('click', () => { if (!ui.sheet.dataset.lock) closeSheet(); }); bar.appendChild(x);
 }
+/* A button on a sheet that cannot be used yet: greyed out, and a tap says why in a toast instead of doing nothing. */
+const lockedAttrs = why => ' class="btn locked" aria-disabled="true" data-why="' + esc(why) + '"';
 // A tap on the canvas that opens a sheet ends on pointerup, and on a touch screen the browser then sends a click to
 // whatever is under the finger. Above the sheet that is the scrim, which would close the sheet at once, so a click
 // on the scrim that soon after a sheet opened is that same tap, not a new one.
@@ -398,6 +400,7 @@ function closeSheet() { if (ui.sheet.hidden) return; ui.sheet.hidden = true; ui.
 ui.scrim.addEventListener('click', () => { if (!ui.sheet.dataset.lock && Date.now() - sheetAt > SHEET_GHOST_MS) closeSheet(); });
 ui.sheet.addEventListener('click', e => {
   const b = e.target.closest('[data-do]'); if (!b || b.disabled) return;
+  if (b.classList.contains('locked')) { if (b.dataset.why) toast(b.dataset.why, 4600); return; }   // see lockedAttrs
   unlockAudio(); const f = sheetHandlers[b.dataset.do]; if (f) f(b.dataset, b);
 });
 function pips(n, max) { let s = '<span class="pips" aria-label="' + n + ' of ' + max + ' sparks">'; for (let i = 0; i < max; i++) s += '<u class="' + (i < n ? 'f' : '') + '"></u>'; return s + '</span>'; }
