@@ -66,7 +66,7 @@ function openRune(k, prev, reach) {
   h += '<div class="rrow"><span class="n">Try ' + (T.tries + 1) + '</span>' + [0, 1, 2].map(i => runeSlot(T.sel[i], '', T.sel[i] ? ' data-do="un" data-i="' + i + '" role="button" aria-label="Take out ' + runeName(T.sel[i]) + '"' : '')).join('') + '</div>';
   h += '<div class="rpick">' + RUNE_KINDS.map(r => '<button class="rslot f" data-do="pick" data-k="' + r + '"' + (T.sel.includes(r) || T.sel.length >= 3 ? ' disabled' : '') + ' aria-label="' + runeName(r) + '"><canvas data-ic="kind:' + r + '" data-size="38"></canvas></button>').join('') + '</div>';
   h += '<h3>Carved stones · ' + found.length + ' of 3 found</h3>' + (found.length ? '<ul class="plain">' + found.map(n => '<li>' + esc(runeClue(T.clues[n - 1])) + '</li>').join('') + '</ul>' : '<p class="dim">None found yet. They lie on the ground around this world: step on one to read it.</p>');
-  h += '<p class="dim">' + (reach ? 'If the lock seals, nothing is lost: the quest carries on.' : 'No way to the arch yet. Clear a way first.') + '</p><div class="btns"><button class="btn" data-do="x">Leave it for now</button><button class="btn main" data-do="go"' + (T.sel.length === 3 && reach ? '' : ' disabled') + '>Try this order</button></div>';
+  h += '<p class="dim">' + (reach ? 'If the lock seals, nothing is lost: the quest carries on.' : 'No way to the arch yet. Clear a way first.') + '</p><div class="btns"><button class="btn" data-do="x">Leave it for now</button><button' + btnAttrs('main', !reach ? 'No way to the arch yet. Clear a way first.' : T.sel.length < 3 ? 'Set three runes first.' : '') + ' data-do="go">Try this order</button></div>';
   trialSheet(k, h, {
     x: closeSheet,
     pick: d => { if (T.sel.length < 3 && !T.sel.includes(d.k)) { T.sel.push(d.k); sfx('pick'); } openTrial(k, prev); },
@@ -102,7 +102,7 @@ function openPotion(k, prev, reach) {
   T.past.forEach((p, i) => { h += '<div class="rrow prow"><span class="n">Try ' + (i + 1) + '</span>' + p.try.map(el => berrySlot(el)).join('') + '<span class="pc s" style="background:' + potionRgb(p.try) + '"></span><small>' + potionSaid(p.marks) + '</small></div>'; });
   h += '<div class="rrow"><span class="n">Try ' + (T.tries + 1) + '</span>' + [0, 1, 2].map(i => berrySlot(T.sel[i], T.sel[i] ? ' data-do="un" data-i="' + i + '" role="button" aria-label="Take out ' + BERRY[T.sel[i]] + '"' : '')).join('') + (T.sel.length ? '<span class="pc s" style="background:' + potionRgb(T.sel) + '"></span>' : '') + '</div>';
   h += '<div class="rpick">' + ELS.map(el => '<button class="rslot f" data-do="pick" data-k="' + el + '"' + (left(el) <= 0 || T.sel.length >= 3 ? ' disabled' : '') + ' aria-label="' + BERRY[el] + ', ' + left(el) + ' left"><canvas data-ic="berry:' + el + '" data-size="38"></canvas><em class="rn">×' + Math.max(0, left(el)) + '</em></button>').join('') + '</div>';
-  h += '<p class="dim">' + POTION_ORDER + '</p><p class="dim">' + (reach ? 'The berries are used up only when the mix is right. If the pot seals, nothing is lost.' : 'No way to the arch yet. Clear a way first.') + '</p><div class="btns"><button class="btn" data-do="x">Leave it</button><button class="btn main" data-do="go"' + (T.sel.length === 3 && reach ? '' : ' disabled') + '>Stir it in</button></div>';
+  h += '<p class="dim">' + POTION_ORDER + '</p><p class="dim">' + (reach ? 'The berries are used up only when the mix is right. If the pot seals, nothing is lost.' : 'No way to the arch yet. Clear a way first.') + '</p><div class="btns"><button class="btn" data-do="x">Leave it</button><button' + btnAttrs('main', !reach ? 'No way to the arch yet. Clear a way first.' : T.sel.length < 3 ? 'Put three berries in first.' : '') + ' data-do="go">Stir it in</button></div>';
   trialSheet(k, h, {
     x: closeSheet,
     pick: d => { if (T.sel.length < 3 && left(d.k) > 0) { T.sel.push(d.k); sfx('pick'); } openTrial(k, prev); },
@@ -139,7 +139,7 @@ function openMirror(k, prev, reach) {
   let h = '<h2>' + esc(TRIALS[T.id].name) + '</h2><p>Turn the mirrors so that the lamp\'s beam reaches the crystal. Tap a mirror to turn it, then light the lamp to see where the beam goes.</p>' + trialLeft(T);
   h += mirrorGrid(T, T.showBeam ? last.beam : null, true);
   if (last) h += '<p class="msaid">Try ' + T.past.length + ': ' + MIRROR_STOP[last.beam.stop] + (T.showBeam ? '' : ' Light it again to see the beam.') + '</p>';
-  h += '<p class="dim">' + (reach ? 'Turning mirrors is free: only lighting the lamp is a try. If it seals, nothing is lost.' : 'No way to the arch yet. Clear a way first.') + '</p><div class="btns"><button class="btn" data-do="x">Leave it</button><button class="btn main" data-do="go"' + (reach ? '' : ' disabled') + '>Light it</button></div>';
+  h += '<p class="dim">' + (reach ? 'Turning mirrors is free: only lighting the lamp is a try. If it seals, nothing is lost.' : 'No way to the arch yet. Clear a way first.') + '</p><div class="btns"><button class="btn" data-do="x">Leave it</button><button' + btnAttrs('main', reach ? '' : 'No way to the arch yet. Clear a way first.') + ' data-do="go">Light it</button></div>';
   trialSheet(k, h, {
     x: closeSheet,
     turn: d => { const i = +d.i; T.turns[i] = T.turns[i] === '/' ? '\\' : '/'; T.showBeam = false; sfx('pick'); openTrial(k, prev); },
@@ -212,7 +212,7 @@ function openSong(k, prev, reach) {
   h += '<div class="spads">' + SONG_LOOK.map((c, i) => '<button class="spad" data-do="pad" data-i="' + i + '" style="--pc:' + c + '" aria-label="Pad ' + (i + 1) + '"' + (reach ? '' : ' disabled') + '></button>').join('') + '</div>';
   h += '<p class="msaid">' + (T.playing ? 'Listen…' : 'Round ' + T.round + ' of ' + SONG_ROUNDS + ' · your turn: step ' + (T.step + 1) + ' of ' + n) + '</p>' + trialLeft(T);
   if (T.miss) h += '<p class="dim" style="text-align:center">Try ' + T.tries + ': ' + T.miss + '</p>';
-  h += '<p class="dim">' + (reach ? 'A wrong step is a try, and the round plays again. If it seals, nothing is lost.' : 'No way to the arch yet. Clear a way first.') + '</p><div class="btns"><button class="btn" data-do="x">Leave it</button><button class="btn main" data-do="hear"' + (reach && !T.playing ? '' : ' disabled') + '>Hear it again</button></div>';
+  h += '<p class="dim">' + (reach ? 'A wrong step is a try, and the round plays again. If it seals, nothing is lost.' : 'No way to the arch yet. Clear a way first.') + '</p><div class="btns"><button class="btn" data-do="x">Leave it</button><button' + btnAttrs('main', reach ? '' : 'No way to the arch yet. Clear a way first.') + ' data-do="hear"' + (T.playing ? ' disabled' : '') + '>Hear it again</button></div>';
   trialSheet(k, h, {
     x: () => { T.playId = (T.playId || 0) + 1; T.playing = false; T.step = 0; closeSheet(); },
     hear: () => { T.step = 0; songPlay(k); openTrial(k, prev); },

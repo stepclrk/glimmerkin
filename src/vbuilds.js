@@ -15,7 +15,7 @@ function ensureVBuilds() { const v = ensureVillage(); v.builds = v.builds || [];
 function openVillageBuilds() {
   const v = ensureVBuilds();
   const row = id => { const B = VBUILDS[id], has = vbuilt(id), poor = S.dust < B.price;
-    return '<div class="card' + (has ? '' : poor ? ' off' : '') + '"><canvas data-ic="vbuild:' + id + '" data-size="48"></canvas><div class="tx"><strong>' + B.name + '</strong><small>' + esc(B.does) + '</small></div>' + (has ? '<span class="dim">Built</span>' : '<button class="btn" data-do="buy" data-id="' + id + '"' + (poor ? ' disabled' : '') + '>✦ ' + B.price + '</button>') + '</div>'; };
+    return '<div class="card' + (has ? '' : poor ? ' off' : '') + '"><canvas data-ic="vbuild:' + id + '" data-size="48"></canvas><div class="tx"><strong>' + B.name + '</strong><small>' + esc(B.does) + '</small></div>' + (has ? '<span class="dim">Built</span>' : '<button' + btnAttrs('', poor ? B.name + ' costs ✦ ' + B.price + ', and you have ✦ ' + S.dust + '.' : '') + ' data-do="buy" data-id="' + id + '">✦ ' + B.price + '</button>') + '</div>'; };
   openSheet('<div class="potsheet"><h2>Village builds</h2><p class="dim">Each build gives the village a job. Tap it in the village to use it. You have ✦ ' + S.dust + '.</p>' + VBUILD_IDS.map(row).join('') + '<div class="btns"><button class="btn main" data-do="ok">Close</button></div></div>', {
     ok: closeSheet,
     buy: d => { const B = VBUILDS[d.id]; if (!B || vbuilt(d.id) || S.dust < B.price) return; S.dust -= B.price; v.builds.push(d.id); sfx('buy'); save(); updateHud(); openVillageBuilds(); toast(B.name + ' is built. Tap it in the village to use it.', 3600); }
@@ -39,7 +39,7 @@ function useBuild(id) {
 function openBakery(msg) {
   const P = ensurePot(), known = P.known.filter(id => RECIPES[id]);
   openSheet('<div class="potsheet"><h2>The bakery</h2><p class="dim">Treats from the recipes you know, ' + BAKE_PRICE + ' stardust each. They go with your treats in the cooking pot. You have ✦ ' + S.dust + '.</p>' + (msg ? '<p class="note">' + msg + '</p>' : '') +
-    known.map(id => '<div class="card' + (S.dust < BAKE_PRICE ? ' off' : '') + '"><canvas data-ic="treat:' + id + '" data-size="44"></canvas><div class="tx"><strong>' + esc(RECIPES[id].name) + (P.treats[id] ? ' · ' + P.treats[id] + ' kept' : '') + '</strong><small>' + esc(RECIPES[id].does) + '</small></div><button class="btn" data-do="buy" data-id="' + id + '"' + (S.dust < BAKE_PRICE ? ' disabled' : '') + '>✦ ' + BAKE_PRICE + '</button></div>').join('') +
+    known.map(id => '<div class="card' + (S.dust < BAKE_PRICE ? ' off' : '') + '"><canvas data-ic="treat:' + id + '" data-size="44"></canvas><div class="tx"><strong>' + esc(RECIPES[id].name) + (P.treats[id] ? ' · ' + P.treats[id] + ' kept' : '') + '</strong><small>' + esc(RECIPES[id].does) + '</small></div><button' + btnAttrs('', S.dust < BAKE_PRICE ? 'A treat costs ✦ ' + BAKE_PRICE + ', and you have ✦ ' + S.dust + '.' : '') + ' data-do="buy" data-id="' + id + '">✦ ' + BAKE_PRICE + '</button></div>').join('') +
     '<div class="btns"><button class="btn main" data-do="ok">Close</button></div></div>', {
     ok: closeSheet,
     buy: d => { if (!RECIPES[d.id] || !P.known.includes(d.id) || S.dust < BAKE_PRICE) return; S.dust -= BAKE_PRICE; P.treats[d.id] = (P.treats[d.id] || 0) + 1; sfx('buy'); save(); updateHud(); openBakery(esc(RECIPES[d.id].name) + ' is yours.'); }

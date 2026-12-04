@@ -16,7 +16,7 @@ def finish(checks):
     raise SystemExit(1 if failed else 0)
 from playwright.async_api import async_playwright
 ELDER = "(name, seed, form) => ({ name, seed, xp: 99999, diet: { [form]: 3 }, marks: [], form, tricks: [], born: 1, done: 2, quests: 40 })"
-CLICK = "sel => { const b = ui.sheet.querySelector(sel); if (!b || b.disabled) return false; b.click(); return true; }"
+CLICK = "sel => { const b = ui.sheet.querySelector(sel); if (!b || b.matches(':disabled,.locked')) return false; b.click(); return true; }"
 TAP = "id => { const s = VL.spots.find(s => s.kind === 'build' && s.id === id); if (!s) return false; villageTap({ x: s.x, y: s.y }); return true; }"
 
 async def main():
@@ -32,11 +32,11 @@ async def main():
         await ev("() => enterVillage()")
         await page.wait_for_timeout(300)
         await page.click('#bar-village [data-v="builds"]')
-        rec('sheet', await ev("() => ({ h2: ui.sheet.querySelector('h2').textContent, buys: [...ui.sheet.querySelectorAll('[data-do=buy]')].map(b => [b.dataset.id, b.disabled]) })"))
+        rec('sheet', await ev("() => ({ h2: ui.sheet.querySelector('h2').textContent, buys: [...ui.sheet.querySelectorAll('[data-do=buy]')].map(b => [b.dataset.id, b.matches(':disabled,.locked')]) })"))
         # buy the well and the bakery; the workshop is then too dear
         await ev(CLICK, '[data-do=buy][data-id=well]')
         await ev(CLICK, '[data-do=buy][data-id=bakery]')
-        rec('bought', await ev("() => ({ dust: S.dust, builds: S.village.builds.slice(), shop: ui.sheet.querySelector('[data-do=buy][data-id=workshop]').disabled })"))
+        rec('bought', await ev("() => ({ dust: S.dust, builds: S.village.builds.slice(), shop: ui.sheet.querySelector('[data-do=buy][data-id=workshop]').matches(':disabled,.locked') })"))
         rec('refused', await ev("() => { const d = S.dust; sheetHandlers.buy({ id: 'workshop' }); return { dust: S.dust, has: vbuilt('workshop') }; }"))
         await ev("() => closeSheet()")
         await page.wait_for_timeout(300)

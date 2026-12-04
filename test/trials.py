@@ -25,7 +25,7 @@ FIND = """() => { for (let s = 1000; s < 1060; s++) { closeSheet(); S.pet.rest =
 COUNT = """() => { let n = 0; for (let s = 1000; s < 1060; s++) { closeSheet(); S.pet.rest = 100; startQuest({seed: s, biome: 'stonesong', size: 'vale', name: 'Rune Rise'}); if (Q.world.trial) n++; Q = null; scene = 'home'; } closeSheet(); return n; }"""
 TAP_ARCH = "() => { const a = Q.world.trial; questTap({x: Q.ox + (a.x + 0.5) * Q.ts, y: Q.oy + (a.y + 0.5) * Q.ts}); }"
 TRIAL = "(() => { const a = Q.world.trial; return Q.world.cells[a.y * Q.world.W + a.x].trial; })()"
-SHEET = "() => ({ h2: (ui.sheet.querySelector('h2') || {}).textContent || '', text: ui.sheet.textContent, slots: ui.sheet.querySelectorAll('.rrow').length, marks: [...ui.sheet.querySelectorAll('.rmk:not(.rlegend .rmk)')].map(e => e.className.replace('rmk ', '')), go: !!(ui.sheet.querySelector('[data-do=go]') || {}).disabled, open: !ui.sheet.hidden })"
+SHEET = "() => ({ h2: (ui.sheet.querySelector('h2') || {}).textContent || '', text: ui.sheet.textContent, slots: ui.sheet.querySelectorAll('.rrow').length, marks: [...ui.sheet.querySelectorAll('.rmk:not(.rlegend .rmk)')].map(e => e.className.replace('rmk ', '')), go: (b => !!b && b.matches(':disabled,.locked'))(ui.sheet.querySelector('[data-do=go]')), open: !ui.sheet.hidden })"
 # Picks three runes in the sheet by tapping them, then taps Try this order.
 PICK = "async ks => { for (const k of ks) { ui.sheet.querySelector('[data-do=pick][data-k=' + k + ']').click(); await new Promise(r => setTimeout(r, 30)); } }"
 

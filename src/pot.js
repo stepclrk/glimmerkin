@@ -31,7 +31,7 @@ function openPot(msg) {
     const R = RECIPES[id];
     return '<div class="card"><span class="rrow potmix">' + R.mix.map(el => berrySlot(el, '')).join('') + '</span><div class="tx"><strong>' + esc(R.name) + '</strong><small>' + esc(R.does) + '</small></div></div>';
   }).join('') + (lost.length ? '<p class="dim" style="margin-top:8px">Still to find: ' + lost.length + ', one after a quest in each of these, or by cooking the right three berries:</p><div class="chips">' + lost.map(id => '<span>' + esc(BIOMES.find(b => b.id === RECIPES[id].home).name) + '</span>').join('') + '</div>' : '');
-  h += '<div class="btns"><button class="btn" data-do="empty"' + (P.sel.length ? '' : ' disabled') + '>Empty it</button><button class="btn main" data-do="cook"' + (P.sel.length === 3 ? '' : ' disabled') + '>Cook it</button></div></div>';
+  h += '<div class="btns"><button class="btn" data-do="empty"' + (P.sel.length ? '' : ' disabled') + '>Empty it</button><button' + btnAttrs('main', P.sel.length === 3 ? '' : 'Put three berries in the pot first. ' + (3 - P.sel.length) + ' more to go.') + ' data-do="cook">Cook it</button></div></div>';
   openSheet(h, {
     pick: d => { if (P.sel.length < 3 && left(d.k) > 0) { P.sel.push(d.k); sfx('pick'); } openPot(); },
     un: d => { P.sel.splice(+d.i, 1); openPot(); },

@@ -40,17 +40,17 @@ async def main():
         # a plain egg: one kind, 6 berries
         await ev("() => ui.sheet.querySelectorAll('[data-do=\"egg\"]')[0].click()")
         await ev("() => ui.sheet.querySelector('[data-do=\"kind\"][data-k=\"tide\"]').click()")
-        rec('one picked', await ev("() => ({ h2: ui.sheet.querySelector('h2').textContent, set: !ui.sheet.querySelector('[data-do=\"set\"]').disabled, text: ui.sheet.textContent.includes('It will hatch a Puddlefin. That takes 6 Tideplums.') })"))
+        rec('one picked', await ev("() => ({ h2: ui.sheet.querySelector('h2').textContent, set: !ui.sheet.querySelector('[data-do=\"set\"]').matches(':disabled,.locked'), text: ui.sheet.textContent.includes('It will hatch a Puddlefin. That takes 6 Tideplums.') })"))
         await page.screenshot(path=os.path.join(SHOTS, 'hatchery-choose.png'))
         # two kinds on a plain egg: 6 of each, and the pantry is short of Glowdrops
         await ev("() => ui.sheet.querySelector('[data-do=\"kind\"][data-k=\"glow\"]').click()")
-        rec('short', await ev("() => ({ set: !ui.sheet.querySelector('[data-do=\"set\"]').disabled, text: ui.sheet.textContent.includes('6 Tideplums and 6 Glowdrops, and the pantry is short') })"))
+        rec('short', await ev("() => ({ set: !ui.sheet.querySelector('[data-do=\"set\"]').matches(':disabled,.locked'), text: ui.sheet.textContent.includes('6 Tideplums and 6 Glowdrops, and the pantry is short') })"))
         await ev("() => { ui.sheet.querySelector('[data-do=\"kind\"][data-k=\"glow\"]').click(); ui.sheet.querySelector('[data-do=\"set\"]').click(); }")
         rec('chosen', await ev("() => ({ kinds: S.eggs[0].kinds, chose: S.eggs[0].chose, tide: S.pantry.tide, count: S.j.chosen, toast: __toasts[__toasts.length - 1] })"))
 
         # the twin egg: one kind is not enough, two kinds take 3 of each
         await ev("() => { openLittles(); ui.sheet.querySelectorAll('[data-do=\"egg\"]')[1].click(); ui.sheet.querySelector('[data-do=\"kind\"][data-k=\"stone\"]').click(); }")
-        rec('twin one', await ev("() => ({ set: !ui.sheet.querySelector('[data-do=\"set\"]').disabled, text: ui.sheet.textContent.includes('A twin egg needs two kinds') })"))
+        rec('twin one', await ev("() => ({ set: !ui.sheet.querySelector('[data-do=\"set\"]').matches(':disabled,.locked'), text: ui.sheet.textContent.includes('A twin egg needs two kinds') })"))
         await ev("() => { ui.sheet.querySelector('[data-do=\"kind\"][data-k=\"gale\"]').click(); ui.sheet.querySelector('[data-do=\"set\"]').click(); }")
         rec('twin chosen', await ev("() => ({ kinds: S.eggs[1].kinds, stone: S.pantry.stone, gale: S.pantry.gale })"))
 
