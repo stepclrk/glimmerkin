@@ -103,9 +103,11 @@ async def seasons(b, errs):
     await page.wait_for_timeout(600)
     rec('winter', await ev("({season: seasonNow(), waiting: giftsWaiting(), gift: !!home.gift, trader: traderToday() && traderToday().map(o => o.id)})"))
     await page.screenshot(path=SHOTS + '/r7_winter_nest.png')
-    g = await ev("home.gift"); await page.mouse.click(g['x'], g['y']); await page.wait_for_timeout(300)
+    # a finger tap, as on a phone: the click the browser sends after it must not land on the scrim and close the sheet
+    g = await ev("home.gift"); await page.touchscreen.tap(g['x'], g['y'])
+    await page.wait_for_function("!ui.sheet.hidden", timeout=5000); await page.wait_for_timeout(400)
     await page.screenshot(path=SHOTS + '/r8_gift.png')
-    first = await ev("({title: document.querySelector('#sheet h2').textContent, text: document.querySelector('#sheet').textContent, got: S.advent.got.slice(), next: !!document.querySelector('#sheet [data-do=next]')})")
+    first = await ev("({open: !ui.sheet.hidden, title: document.querySelector('#sheet h2').textContent, text: document.querySelector('#sheet').textContent, got: S.advent.got.slice(), next: !!document.querySelector('#sheet [data-do=next]')})")
     await page.click('#sheet [data-do="next"]'); await page.wait_for_timeout(200)
     second = await ev("({got: S.advent.got.slice(), next: !!document.querySelector('#sheet [data-do=next]')})")
     await page.click('#sheet [data-do="next"]'); await page.wait_for_timeout(200)
@@ -198,6 +200,7 @@ finish([('no page errors', not R['errors']),
         ("the journal counts the days", 'on 1 day' in R['today journal']),
         ('December is winter, with gifts waiting from the 1st', R['winter']['season'] == 'winter' and R['winter']['waiting'] == [1, 2, 3] and R['winter']['gift']),
         ('the trader carries frostberries in winter', 'frost' in (R['winter']['trader'] or [])),
+        ('a finger tap on the gift opens its sheet, and it stays open', R['gifts']['first']['open']),
         ('a gift opens, oldest first, and offers the next', R['gifts']['first']['title'] == 'A December gift' and R['gifts']['first']['got'] == [1] and R['gifts']['first']['next'] and R['gifts']['second']['got'] == [1, 2]),
         ('when every gift is open the nest has none and says another comes tomorrow', R['gifts']['third']['got'] == [1, 2, 3] and not R['gifts']['third']['next'] and 'Another gift comes tomorrow' in R['gifts']['third']['text'] and R['gifts']['third']['waiting'] == 0 and not R['gifts']['gift after'] and R['gifts']['third']['gifts'] == 3),
         ("a gift's contents are fixed, and the 25th holds a starfruit", R['gifts']['same'] and any(g['k'] == 'star' for g in R['gifts']['last'])),
