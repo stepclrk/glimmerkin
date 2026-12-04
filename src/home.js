@@ -86,7 +86,9 @@ const owns = id => S.decor.includes(id);
 /* The nest plays itself: each chime stone adds one note the tune may wander to. */
 function nestMusic(dt) {
   const H = home; for (let i = 0; i < 8; i++) H.stoneLit[i] = Math.max(0, H.stoneLit[i] - dt * 1.4);
-  if (S.chimes < 2) return; H.tuneT -= dt; if (H.tuneT > 0) return;   // one stone alone would only ping: the tune waits for two
+  if (S.chimes < 2) return;   // one stone alone would only ping: the tune waits for two
+  if (H.song) { H.tuneT = Math.max(H.tuneT, 2); return; }   // the stones hush while the nest's song plays, and pick up two seconds after
+  H.tuneT -= dt; if (H.tuneT > 0) return;
   H.tuneT = (S.pet.asleep ? 1.7 : 0.85) * (Math.random() < 0.3 ? 2 : 1);
   if (!S.sound || !AC || AC.state !== 'running' || document.hidden || Math.random() < 0.18) return;
   H.tuneI = clamp(H.tuneI + [-2, -1, -1, 1, 1, 2, 0][Math.floor(Math.random() * 7)], 0, S.chimes - 1);
