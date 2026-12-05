@@ -14,7 +14,12 @@ function crossStart(q) {
   if (w.swamp) { q.bogSeen = {}; w.cells.forEach((c, k) => { if (c.bog && !bogHidden(c)) q.bogSeen[k] = 1; }); q.wader = q.lits.some(f => f.kinds.includes('tide')); bogLook(q); ids.push('swamp'); }
   // told once each, after the rule's and the weather's own first words
   let at = q.wx ? 7200 : 2400;
-  for (const id of ids) if (!S.j.crossTold[id]) { S.j.crossTold[id] = 1; setTimeout(() => { if (Q === q && scene === 'quest' && ui.sheet.hidden) toast(CROSSING[id].text, 5200); }, at); at += 5600; }
+  for (const id of ids) if (!S.j.crossTold[id]) {
+    S.j.crossTold[id] = 1;
+    // never over a sheet or over other words on screen: it waits its turn
+    const tell = () => { if (Q !== q || scene !== 'quest' || q.done) return; if (!ui.sheet.hidden || ui.toast.classList.contains('on')) return setTimeout(tell, 1200); toast(CROSSING[id].text, 5200); };
+    setTimeout(tell, at); at += 5600;
+  }
 }
 const planksLeft = q => q.world.planks.length - q.planks;
 const crossName = q => [q.world.bridge ? (q.bridgeOpen ? 'Bridge mended' : 'Planks ' + q.planks + ' of ' + q.world.planks.length) : '', q.world.swamp ? CROSSING.swamp.name : ''].filter(Boolean).join(' · ');
