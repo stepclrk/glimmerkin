@@ -2185,7 +2185,7 @@ world or the plain fallback) get weather for the visit, rolled from numbers of t
 world is proven finishable: rain, fog or wind (`weather` on the world). Wind keeps out of Mossroot and Cloudspire, which
 have slides and gusts of their own, and fog out of Gloamglass, which is dark already. The weather is named beside the
 world's rule at the top ("Slick moss · Rain"), and the rule's sheet (or a sheet of its own, when there is no rule)
-tells of it. The first visit in each weather says so in a toast (`j.weatherTold`).
+tells of it. The first visit in each weather says so in a toast (`j.weatherTold`). A broken bridge or a swamp (4.4.31) is named beside it.
 
 **Rain.** Streaks of rain over the play area. A rain world has a dry hollow (`hollow`): a bare wall tile between two
 floor tiles the plan already reaches, never beside slick moss. Eight seconds after arriving (held while a sheet is
@@ -2488,6 +2488,60 @@ for each checks the outline tile by tile, that nothing is set in the open air, t
 maze, and that the start and the portal are inside, then plays it through like any world. Fewer than one in twenty may fall back to a plain world. `test/shapes.py` checks, in a browser,
 the unlock at nine, the share of portals shaped, the card, each shape drawn, a tap in the open air, a shaped world
 finished through its portal, and an older save.
+
+### 4.4.31 Crossings: the broken bridge and the swamp
+
+Added 5 December 2026 (the owner's idea: more challenges inside a quest, such as navigating a swamp or a broken
+bridge). Both are additions rolled by the generator on top of an ordinary world. They are placed last of all, after the
+world is proven finishable, from numbers of their own (the world's seed `^ 0x6b1d9e`), so a world with a crossing is
+the same world as without it, tile for tile, apart from the bridge's own tile, its planks and the swamp's marks. The
+same sparks finish it. A world can have one, both or neither.
+
+**When.** Crossings open after the eleventh finished quest (an unlock sheet, "Bridges and swamps"; What's new, news
+version 88). From then every ordinary, shaped (4.4.30) or wild (4.4.18) world asks for them (`opts.crossings`). The
+generator rolls a bridge 4 times in 10 and a swamp 6 times in 10 (`CROSS_RATE`), and places each only where the world
+has room, so about one world in eight ends up with a bridge, one in six with a swamp, and a little over one in four
+with either. Small worlds have them least often and wild worlds most. Rare worlds, locked worlds and a journey's
+worlds never have a crossing.
+
+**The broken bridge.** One bare step of the way to the portal becomes a bridge with its planks missing (a tile of type
+`bridge`, `world.bridge`). It is only placed where it is the only way on: with that step shut and everything else in
+the world cleared, opened, burnt and filled, the portal cannot be reached. It is never beside slick moss, on a wandering
+gloom's beat or a rolling boulder's step. Its planks (one in a nook or a diamond, two in other worlds, three in a wild
+world; `world.planks`) lie on quiet, empty tiles the planned route reaches without crossing the bridge, at least two
+steps from the start. The Glimmerkin picks a plank up by walking over it, or a little fetches it. The top of the quest
+counts them ("Planks 1 of 2"). A tap on the bridge before then says how many are still to find. Once every plank is
+found, a tap on the bridge mends it for the rest of the visit ("Bridge mended") and the Glimmerkin walks across.
+`planSolve` mends the bridge as soon as every plank is in reach, which is how the checks prove the world.
+
+**The swamp.** A patch of the world, 5 by 5, 5 by 3 or 3 by 5 tiles (3 by 3 when nothing bigger fits; `world.swamp`,
+each tile marked `bog`), is drawn as murky water with reeds, the same on every tile. Under it the world is unchanged:
+the patch's bare floor is firm ground and its plain walls are deep water, which is only what they already were. A
+find, a blocker or a gloom may stand in a swamp in plain sight, on a tussock; anything else (a gate, a plate, a wind
+pad, a portal, a boulder's hole, a vault and so on) keeps the swamp away. A swamp has at least three hidden tiles of
+firm ground the plan reaches and at least one on the way to the portal. Worlds with slick moss (Mossroot) and the
+dark (Gloamglass) have none.
+
+In play, a hidden tile cannot be walked on or through until it is tested. A tap on a hidden tile next to the
+Glimmerkin tests it: firm ground shows as a tussock and the Glimmerkin steps onto it; deep water shows darker and
+stays shut. Testing costs nothing: no sparks, no time, nothing lost. A tap on a hidden tile further off says to stand
+next to it first. There are two tells: deep water sends up a few bubbles every few seconds, and a Tide little in the
+party tells the tiles beside the Glimmerkin as it walks, with no test. Wind (4.4.21) never pushes the Glimmerkin
+into a swamp.
+
+**Told.** Each is named beside the world's rule and weather at the top of the quest, explained in the rule's sheet
+(or in a sheet of its own in a world with no rule), and told in a toast on the first visit (`j.crossTold`).
+
+**Differs from the mockup the owner saw.** The swamp mockup said "wade two steps, then you need a tussock; a Bloom
+little grows one". The swamp built is the one above: feel your way across by testing tiles. It was built this way so
+that a swamp never costs sparks and never changes whether a world can be finished.
+
+**Checks.** `test/crossings.test.js` builds 6,000 worlds with and without crossings, with every other option in play,
+and checks that the two are the same apart from the crossing; that the plan still reaches everything it did; that the
+bridge is a bare step and the only way on, with every plank on the near side; that nothing but a find, a blocker or a
+gloom stands in a swamp; and that testing a swamp one tile at a time from beside it reaches all the ground the world
+has. `test/crossings.py` checks, in a browser, the unlock at eleven, how often each comes up, a bridge shut, its planks
+found and counted, mended by a tap and crossed, a swamp's far, deep and firm tiles, the Tide little, and an older save.
 
 ### 4.6 The save document
 

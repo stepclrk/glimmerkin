@@ -47,6 +47,14 @@ async () => {
         const l = pathFrom(prev, k).length; if (l < bl) { bl = l; best = k; } }
       if (best >= 0 && waits++ < 120) { questTap({x: Q.ox + (best % w.W + .5)*Q.ts, y: Q.oy + (Math.floor(best / w.W) + .5)*Q.ts}); log.push('explore'); await sleep(80); continue; }
     }
+    // a broken bridge with every plank found: mend it (4.4.31)
+    if (!did && w.bridge && !Q.bridgeOpen && Q.planks >= w.planks.length && nearIn(w, prev, w.bridge.x, w.bridge.y) >= 0) { questTap({x: Q.ox + (w.bridge.x+.5)*Q.ts, y: Q.oy + (w.bridge.y+.5)*Q.ts}); log.push('mend'); await sleep(200); continue; }
+    // a swamp: test the hidden tile beside the Glimmerkin, or walk to stand beside the nearest one
+    if (!did && Q.bogSeen) { const hid = k => w.cells[k].bog && !Q.bogSeen[k], next = k => DIRS.map(([dx,dy]) => [k % w.W + dx, Math.floor(k / w.W) + dy]).filter(([a,b]) => a >= 0 && b >= 0 && a < w.W && b < w.H).map(([a,b]) => b*w.W+a).find(hid);
+      const here = Q.py*w.W+Q.px, t = next(here);
+      if (t !== undefined) { questTap({x: Q.ox + (t % w.W + .5)*Q.ts, y: Q.oy + (Math.floor(t / w.W) + .5)*Q.ts}); log.push('test'); await sleep(120); continue; }
+      let best = -1, bl = 1e9; for (const k of prev.keys()) { if (next(k) === undefined) continue; const l = pathFrom(prev, k).length; if (l < bl) { bl = l; best = k; } }
+      if (best >= 0) { walkTo(best); log.push('wade'); await sleep(80); continue; } }
     if (!did && Q.tide && waits++ < 120) { await sleep(150); continue; }   // the tide is in: wait for it to turn
     if (!did) { const held = Q.lits.find(f => f.stationed); if (held && !(w.gate.x===Q.px&&w.gate.y===Q.py)) { /* walk through gate first */ } log.push('stuck'); break; }
   }
