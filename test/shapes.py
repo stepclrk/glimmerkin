@@ -87,8 +87,9 @@ async def main():
                 pass
         rec('finished', await ev("() => !ui.sheet.hidden && ui.sheet.querySelector('h2') ? ui.sheet.querySelector('h2').textContent : ''"))
         await ev("() => closeSheet()")
-        # an older save: portals rolled before shapes have none, and still open as the worlds they were
-        rec('older save', await ev("() => { S.portals.list.forEach(o => { delete o.shape; }); afterLoad(); const w = questWorld(S.portals.list[0], partyLittles()); return { shape: w.shape || null, cells: w.cells.length, out: w.cells.filter(c => c.out).length }; }"))
+        # an older save: portals rolled before shapes have none, and still open as the worlds they were (a great world's
+        # outline comes with its size, so the check takes a portal that is not one)
+        rec('older save', await ev("() => { S.portals.list.forEach(o => { delete o.shape; }); afterLoad(); const w = questWorld(S.portals.list.find(o => o.size !== 'great' && !o.rare) || S.portals.list[0], partyLittles()); return { shape: w.shape || null, cells: w.cells.length, out: w.cells.filter(c => c.out).length }; }"))
         await b.close()
 
     R = RESULTS
