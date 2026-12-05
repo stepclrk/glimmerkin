@@ -45,7 +45,7 @@ function wildFrame(c, q, dt) {
 }
 // The map sits in the top panel, under the sound button, beside the hints: never over the tiles, so it can never catch a
 // tap meant for one. The panel grows to hold it, and the play area starts below the panel as always.
-function isWild(w) { return !!w && w.W * w.H > 63; }
+function isWild(w) { return !!w && w.W * w.H > 63 && !w.shape; }   // a shaped world (4.4.30) is wider but fits the screen
 function wildHud() {
   const on = scene === 'quest' && !!Q && isWild(Q.world), el = $('#q-map');
   ui.hudQuest.classList.toggle('wild', on); el.hidden = !on;

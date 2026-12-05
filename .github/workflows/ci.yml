@@ -130,6 +130,8 @@ jobs:
         run: python3 test/twoways.py
       - name: Weather
         run: python3 test/weather.py
+      - name: Shaped worlds
+        run: python3 test/shapes.py
       - name: The cooking pot
         run: python3 test/pot.py
       - name: Village builds
