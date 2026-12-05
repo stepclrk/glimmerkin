@@ -2424,6 +2424,13 @@ there is still no chat, no trading and no leaderboard.
   the guest on a cloud over their isle (two at most), and tapping it says whose it is and when it goes home; it
   needs nothing. Removing each other ends a sleepover and sends the little home at once, with no picture. The
   journal counts `j.sleeps`. Added 3 December 2026.
+  Finding the ask (5 December 2026): the asker's card says where it is answered ("bobadger sees your ask when they
+  open the game, and under Neighbours in their journal"). Neighbours opened from the journal shows what it has at
+  once, then asks the server again and redraws if anything changed. While the game stays open it looks again every
+  four minutes (`nbLook`), quietly, so a yes reaches the asker and an ask reaches the neighbour without reopening the
+  game; a new ask is told once by a toast at the nest ("bobadger asks if Fino can stay the night. Open the journal,
+  then Neighbours, to say yes."), and also when the game opens somewhere While you were away cannot be shown. The
+  Neighbours sheet is not redrawn while something is typed into its code box.
 - **A shut button says why.** A Neighbours button that cannot be used yet is greyed out (`.btn.locked`, made by
   `lockedAttrs` in `src/game.js`) but still answers a tap with a toast saying why, instead of doing nothing: the
   sleepover below two hearts, "Gift sent today" ("You sent bobadger a gift today. Send another tomorrow.") on a

@@ -23,9 +23,9 @@ function nbWhen(at) {
 const nbCan = () => HOSTED && cloudKind === 'server' && !!account && !account.mustChangePassword;
 const nbBerry = el => (/^[AEIOU]/.test(BERRY[el]) ? 'an ' : 'a ') + BERRY[el];
 function nbFail(e, what) { toast(e && e.code === 'unavailable' ? what + ' needs a connection. Try again when you are online.' : 'Something went wrong. Try again in a moment.', 3600); }
-async function nbAsk(method, path, body) {
+async function nbAsk(method, path, body, quiet) {
   const r = await ask(method, path, body);
-  if (!r.ok) { toast(r.data.message || 'That did not work. Try again in a moment.', 4200); return null; }
+  if (!r.ok) { if (!quiet) toast(r.data.message || 'That did not work. Try again in a moment.', 4200); return null; }
   if (r.data.code) {   // a server from before a part was added leaves it out: nothing of that kind, and a sleepover left as it is
     const d = r.data, knows = 'sleep' in d; for (const k of ['neighbours', 'asks', 'gifts', 'news', 'sleepAsks', 'guests']) d[k] = Array.isArray(d[k]) ? d[k] : [];
     if (!knows) d.sleep = null; NB.data = d; if (knows) nbSleepSync(d); nbHeartsSync(d);
@@ -38,11 +38,29 @@ async function nbCheck() {
   if (!nbCan() || NB.told) return; NB.told = true; NB.at = Date.now();
   let d; try { d = await nbAsk('GET', '/api/neighbours'); } catch (e) { return; } if (!d) return;
   nbPostWants();
-  if ((d.news.length || d.gifts.length || d.sleepAsks.length) && scene === 'home' && ui.sheet.hidden) nbOpenAway();
+  if ((d.news.length || d.gifts.length || d.sleepAsks.length) && scene === 'home' && ui.sheet.hidden) { nbOpenAway(); nbSleepAsksTold(d); }
   else if (NB.home && scene === 'home' && ui.sheet.hidden) openSleepHome();
+  else if (nbTellSleepAsks(d)) { }
   else if (d.asks.length) toast(d.asks[0].username + (d.asks.length > 1 ? ' and others want' : ' wants') + ' to be neighbours. Open the journal, then Neighbours.', 5200);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && NB.told && Date.now() - NB.at > 15 * 60000) { NB.told = false; nbCheck(); } });
+/* While the game stays open, a quiet look every few minutes, so a sleepover ask reaches the neighbour and their yes
+   reaches the asker without either of them reopening the game. A new ask is told once, by a toast at the nest. */
+const NB_LOOK = 4 * 60000;
+async function nbLook() {
+  if (!nbCan() || !NB.told || document.hidden || NB.looking) return; NB.looking = true;
+  const was = JSON.stringify(NB.data); let d = null; try { d = await nbAsk('GET', '/api/neighbours', undefined, true); } catch (e) { } NB.looking = false; if (!d) return;
+  if (nbNeighboursOpen()) { if (JSON.stringify(d) !== was) openNeighbours(); nbSleepAsksTold(d); } else nbTellSleepAsks(d);
+}
+setInterval(nbLook, NB_LOOK);
+function nbSleepAsksTold(d) { NB.toldAsks = NB.toldAsks || new Set(); for (const a of d.sleepAsks) NB.toldAsks.add(a.id); }
+function nbTellSleepAsks(d) {
+  NB.toldAsks = NB.toldAsks || new Set(); const fresh = d.sleepAsks.filter(a => !NB.toldAsks.has(a.id));
+  if (!fresh.length || scene !== 'home') return false; nbSleepAsksTold(d);
+  toast(fresh[0].from + ' asks if ' + (fresh[0].little.name || 'their little') + ' can stay the night. Open the journal, then Neighbours, to say yes.', 6000); return true;
+}
+/* The Neighbours sheet is open, and nothing is being typed into it, so it can be drawn again with what is new. */
+const nbNeighboursOpen = () => { const c = document.getElementById('nb-code'); return !ui.sheet.hidden && !!c && !c.value && document.activeElement !== c; };
 /* While you were away: every mark left since the player last looked, newest first, and the gifts waiting. Seen once
    shown; Wave back leaves today's mark for that neighbour. */
 function nbOpenAway(keep) {
@@ -66,9 +84,12 @@ function nbOpenAway(keep) {
     wave: x => nbAsk('POST', '/api/marks', { to: x.u, kind: 'wave' }).then(r => { if (r) { sfx('tinkle'); toast(S.pet.name + ' waves to ' + x.u + '.', 2600); nbOpenAway(true); } }).catch(e => nbFail(e, 'Waving back'))
   });
 }
-function openNeighbours() {
+/* refresh: opened from the journal, so it shows what is cached at once and then what the server says now. */
+function openNeighbours(refresh) {
   if (!nbCan()) { openSheet('<h2>Neighbours</h2><p>Neighbours visit each other\'s nests and send a gift a day. They need an account, so your Glimmerkin can be found.</p><p class="dim">' + (HOSTED ? 'Sign in or make an account from the home page, then come back here.' : 'Play on glimmerkin.flokr.io with an account to have neighbours.') + '</p><div class="btns"><button class="btn main" data-do="ok">Close</button></div>', { ok: closeSheet }); return; }
   if (!NB.data) { openSheet('<h2>Neighbours</h2><p class="dim">Fetching your neighbours…</p>', {}); nbAsk('GET', '/api/neighbours').then(d => { if (d) openNeighbours(); else closeSheet(); }).catch(e => { closeSheet(); nbFail(e, 'Neighbours'); }); return; }
+  if (refresh === true) { const was = JSON.stringify(NB.data); nbAsk('GET', '/api/neighbours', undefined, true).then(d2 => { if (d2 && nbNeighboursOpen()) { if (JSON.stringify(d2) !== was) openNeighbours(); nbSleepAsksTold(d2); } }).catch(() => { }); }
+  else nbSleepAsksTold(NB.data);
   const d = NB.data, them = d.neighbours.filter(n => n.mutual), waiting = d.neighbours.filter(n => !n.mutual);
   const row = n => '<div class="card"><canvas data-ic="kin" data-size="44"></canvas><span class="tx"><strong>' + esc(n.creature || n.username) + '</strong><small>' + esc(n.username) + (n.form ? ' · ' + esc(n.form) : '') + '</small>' + nbHeartsLine(n) + '</span></div><div class="btns" style="margin:8px 0 14px"><button class="btn" data-do="visit" data-u="' + esc(n.username) + '">Visit</button>' + (n.gifted ? '<button' + lockedAttrs(nbGiftedWhy(n.username)) + ' data-do="gift" data-u="' + esc(n.username) + '">Gift sent today</button>' : '<button class="btn" data-do="gift" data-u="' + esc(n.username) + '">Send a gift</button>') + (S.sleep ? '' : nbCloseEnough(n) ? '<button class="btn" data-do="sleep" data-u="' + esc(n.username) + '">Sleepover</button>' : '<button' + lockedAttrs(nbSleepWhy(n)) + ' data-do="sleep" data-u="' + esc(n.username) + '">Sleepovers at ' + NBHEARTS_SLEEP + ' hearts</button>') + '<button class="btn" data-do="remove" data-u="' + esc(n.username) + '">Remove</button></div>';
   openSheet('<h2>Neighbours</h2><p class="dim">Give your code to someone you know. When they type it in and you say yes, you can visit each other\'s nests and send a gift a day. Each day you do something for each other adds to your hearts.</p>' +
@@ -350,7 +371,7 @@ const nbBy = back => { const d = new Date(back), h = d.getHours(); return (d.toD
 function nbSleepSection(d) {
   let out = '';
   if (S.sleep) { const n = S.sleep.name, w = S.sleep.to;
-    out += '<h3>Sleepover</h3><div class="card"><canvas data-ic="nblit:m" data-size="44"></canvas><span class="tx"><strong>' + esc(n) + (S.sleep.state === 'away' ? ' is staying with ' + esc(w) : ' is waiting for ' + esc(w) + '\'s yes') + '</strong><small>' + (S.sleep.state === 'away' ? 'Home ' + nbBy(S.sleep.back) + '.' : 'It stays at home until they say yes. An ask lasts a day.') + '</small></span></div>' +
+    out += '<h3>Sleepover</h3><div class="card"><canvas data-ic="nblit:m" data-size="44"></canvas><span class="tx"><strong>' + esc(n) + (S.sleep.state === 'away' ? ' is staying with ' + esc(w) : ' is waiting for ' + esc(w) + '\'s yes') + '</strong><small>' + (S.sleep.state === 'away' ? 'Home ' + nbBy(S.sleep.back) + '.' : 'It stays at home until they say yes. ' + esc(w) + ' sees your ask when they open the game, and under Neighbours in their journal. An ask lasts a day.') + '</small></span></div>' +
       (S.sleep.state === 'away' ? '' : '<div class="btns" style="margin:8px 0 14px"><button class="btn" data-do="sback">Take it back</button></div>'); }
   if (d.sleepAsks.length) out += '<h3>Asking to stay the night</h3><div class="list">' + d.sleepAsks.map(a => nbSleepAskRow(a)).join('') + '</div>';
   if (d.guests.length) out += '<h3>Staying the night</h3>' + d.guests.map((g, i) => '<div class="card"><canvas data-ic="nblit:g' + i + '" data-size="44"></canvas><span class="tx"><strong>' + esc(g.little.name || 'A little') + '</strong><small>from ' + esc(g.from) + '\'s nest, home ' + nbBy(g.back) + '</small></span></div>').join('');
