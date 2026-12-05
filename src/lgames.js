@@ -25,6 +25,7 @@ function ensureGameAsk() {
 const gameAskLive = () => { const a = S.gask; return unlocked('games') && a && !a.done && a.day === localDay() && GAMES[a.g] && petById(a.id) ? a : null; };
 function drawGameAsk(c, H, bs) {
   H.gbubble = null; const a = gameAskLive(), f = a && litOf(a.id); if (!f || H.carry && H.carry.id === f.l.id || S.pet.asleep || H.copy) return;
+  if (!bubbleTurn('game', f.x + (f.x < H.cx ? -1 : 1) * bs * 0.16, f.y - bs * 0.5)) return;   // one bubble at a time (4.3.12)
   const sd = f.x < H.cx ? -1 : 1, x = f.x + sd * bs * 0.3, y = f.y - bs * 0.74 + Math.sin(T * 2.2 + 1) * 2, r = Math.max(13, bs * 0.13); H.gbubble = { x, y };
   c.fillStyle = 'rgba(245,240,255,.95)'; c.beginPath(); c.arc(f.x + sd * bs * 0.1, f.y - bs * 0.46, r * 0.17, 0, TAU); c.fill(); c.beginPath(); c.arc(f.x + sd * bs * 0.18, f.y - bs * 0.56, r * 0.26, 0, TAU); c.fill();
   c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.strokeStyle = 'rgba(255,207,107,' + (0.55 + 0.35 * Math.sin(T * 3)) + ')'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, r + 3, 0, TAU); c.stroke();

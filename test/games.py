@@ -56,7 +56,7 @@ async def main():
         # before the fifth quest nobody asks; from it, one little does, and its bubble shows
         await ev(SETUP, 4)
         rec('locked', await ev("() => ({ ask: S.gask, unlock: unlocked('games') })"))
-        await ev(SETUP, 5); await page.wait_for_function("!!home.gbubble", timeout=5000)
+        await ev(SETUP, 5); await page.wait_for_function("(home.btCur = 'game', home.btAt = T + 999, !!home.gbubble)", timeout=5000)   # with its turn of the bubbles (4.3.12)
         ask = rec('ask', await ev("() => ({ g: S.gask && S.gask.g, little: !!petById(S.gask.id), notWish: !S.lwish || S.littles.length < 2 || S.lwish.id !== S.gask.id, bubble: !!home.gbubble })"))
         rec('own game', await ev("() => { const l = petById(S.gask.id); return !gamesOf(l).length || gamesOf(l).includes(S.gask.g); }"))
         rec('same all day', await ev("() => { const k = JSON.stringify(S.gask); S.gask = null; ensureGameAsk(); const a = JSON.stringify(S.gask); S.gask = null; ensureGameAsk(); return JSON.stringify(S.gask) === a; }"))
@@ -68,6 +68,7 @@ async def main():
         await ev("() => { S.gask = { day: localDay(), id: S.littles.find(l => l.kind === 'bloom').id, g: 'swap', done: false }; }"); await page.wait_for_timeout(300)
 
         # tapping the bubble asks; Not now keeps the ask
+        await ev("() => { home.btCur = 'game'; home.btAt = T + 999; }"); await page.wait_for_timeout(150)   # its turn of the bubbles (4.3.12)
         bb = await ev("home.gbubble"); await page.mouse.click(bb['x'], bb['y']); await page.wait_for_timeout(300)
         sheet = rec('ask sheet', await ev("() => ({ open: !ui.sheet.hidden && ui.sheet.classList.contains('on') || !!ui.sheet.querySelector('[data-do=\"go\"]'), text: ui.sheet.innerText.slice(0, 80), play: !!ui.sheet.querySelector('[data-do=\"go\"]') })"))
         await page.click('#sheet [data-do="no"]'); await page.wait_for_timeout(200)
@@ -76,6 +77,7 @@ async def main():
         # playing: the bonus frame with the game's name, the little, swaps left, and Back to the nest
         await page.screenshot(path=os.path.join(SHOTS, 'games-1-ask.png'))
         for _ in range(5):   # the bubble bobs beside its little: tap where it is now, until its sheet is open
+            await ev("() => { home.btCur = 'game'; home.btAt = T + 999; }"); await page.wait_for_timeout(150)   # its turn of the bubbles (4.3.12)
             bb = await ev("home.gbubble"); await page.mouse.click(bb['x'], bb['y'])
             try: await page.wait_for_function("!ui.sheet.hidden && !!ui.sheet.querySelector('[data-do=\"go\"]')", timeout=1500); break
             except Exception: await ev("() => closeSheet()")

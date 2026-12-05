@@ -111,6 +111,7 @@ async def main():
         # with the nest full, it asks with a bubble on the nest, but not on a day it was told to stay
         full = await ev("(() => { S.eggs = S.eggs.slice(0, 0); while (nestRoom() > 0) S.eggs.push({ hue: 60, seed: 1, warm: 0, twin: false }); while (burrowRoom() > 0) S.burrow.eggs.push({ hue: 300, seed: 2, warm: 0, twin: false }); rebuildHome(); return { asker: adventureAsker() && adventureAsker().name }; })()")
         await ev("S.awayNo = null"); await page.wait_for_timeout(500)
+        await ev("() => { home.btCur = 'adv'; home.btAt = T + 999; }"); await page.wait_for_timeout(150)   # its turn of the bubbles (4.3.12)
         ask = {'asker': await ev("adventureAsker() && adventureAsker().name"), 'bubble': await ev("!!home.abubble")}
         await page.screenshot(path=SHOTS + '/room6_ask.png')
         bub = await ev("home.abubble"); st = await (await page.query_selector('#stage')).bounding_box()
