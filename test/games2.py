@@ -72,6 +72,31 @@ async def main():
         bo['end'] = await results('bounce')
         rec('bounce', bo)
 
+        # Kite Tail: a swipe steers the kite (never straight back), a ribbon makes the tail longer, three of one colour
+        # make a gust, and flying into the tail ends the game
+        await start('kite', 'gale')
+        await page.screenshot(path=os.path.join(SHOTS, 'games2-2-kite.png'))
+        ki = {'frame': await ev(FRAME)}
+        c0 = await ev("() => GAMES.kite.mid(BW, 4, 6)")
+        await page.mouse.move(c0['x'], c0['y']); await page.mouse.down(); await page.mouse.move(c0['x'] + 60, c0['y'], steps=4); await page.mouse.up()
+        ki['right'] = await ev("() => ({ turns: BW.s.turns.map(d => d.join()), played: BW.played })")
+        await page.mouse.move(c0['x'], c0['y']); await page.mouse.down(); await page.mouse.move(c0['x'] - 60, c0['y'], steps=4); await page.mouse.up()
+        ki['back'] = await ev("() => ({ dir: BW.s.dir.join(), turns: BW.s.turns.map(d => d.join()) })")
+        # three red ribbons laid in the kite's way
+        await ev("() => { const s = BW.s; s.turns = []; s.dir = [0, -1]; s.body = [[4, 8], [4, 9], [4, 10]]; s.cols = [null, 'tide', 'bloom']; s.clouds = []; s.ribbon = { x: 4, y: 7, c: 'ember' }; s.run = 0; s.last = null; BW.go = true; BW.stepT = 0; }")
+        for y in (6, 5):
+            await page.wait_for_function("() => BW.s.caught >= 1 && BW.s.ribbon && BW.s.ribbon.y !== 7", timeout=4000) if y == 6 else None
+            await ev("(y) => { BW.s.ribbon = { x: 4, y, c: 'ember' }; }", y)
+            await page.wait_for_function("(y) => BW.s.body[0][1] <= y", arg=y, timeout=4000)
+        await page.wait_for_timeout(50)
+        ki['gust'] = await ev("() => ({ caught: BW.s.caught, gusts: BW.s.gusts, score: BW.s.score, tail: BW.s.body.length - 1, count: document.querySelector('#q-shards').textContent })")
+        # turn back into the tail: down is not allowed, so right, down, left
+        await ev("() => { const s = BW.s; s.ribbon = { x: 0, y: 0, c: 'gale' }; s.turns = [[1, 0], [0, 1]]; }")
+        await page.wait_for_function("() => BW.s.turns.length === 0", timeout=4000); await ev("() => kiteTurn(BW.s, [-1, 0])")
+        ki['end'] = await results('kite')
+        ki['over'] = await ev("() => null")
+        rec('kite', ki)
+
         await b.close()
 
     bo = R['bounce']
@@ -86,6 +111,11 @@ async def main():
         ('a caged little is freed', bo['freed'] >= 1),
         ('a spark past the leaf is lost, and the next waits', bo['lost']['sparks'] == 2 and bo['lost']['held'] and bo['lost']['count'] == '2 sparks left'),
         ('the third spark lost ends the game with its score', 'Ember Bounce' in bo['end']['text'] and 'burned' in bo['end']['text'] and bo['end']['n'] == 1 and bo['end']['best'] >= 2),
+        ('Kite Tail has its frame', R['kite']['frame']['name'] == 'Kite Tail' and R['kite']['frame']['rule'] == 'Steer' and R['kite']['frame']['count'] == 'Tail 2'),
+        ('a swipe steers the kite', R['kite']['right']['turns'] == ['1,0'] and R['kite']['right']['played']),
+        ('it cannot turn straight back', R['kite']['back']['dir'] != '-1,0' and '-1,0' not in R['kite']['back']['turns']),
+        ('ribbons grow the tail, and three of one colour make a gust', R['kite']['gust']['caught'] == 3 and R['kite']['gust']['gusts'] == 1 and R['kite']['gust']['score'] == 5 and R['kite']['gust']['tail'] == 5 and R['kite']['gust']['count'] == 'Tail 5'),
+        ('flying into the tail ends Kite Tail with its score', 'Kite Tail' in R['kite']['end']['text'] and 'score of 5' in R['kite']['end']['text'] and R['kite']['end']['best'] == 5),
         ('no errors', not errs),
     ]
     if errs: print('errors:', errs[:5])
