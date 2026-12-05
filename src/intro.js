@@ -35,6 +35,7 @@ function openUnlocks(due, then) {
 /* What's new: for players who were here before a change, shown once. Each entry has the news version it came in,
    and is left out while the thing it tells of is still locked: the unlock sheet tells of it later. */
 const NEWS = [
+  { v: 92, need: 'rooms', icon: 'paw', title: 'Littles about the rooms', text: 'With a big family, littles spread out: two rest in the nest, and the rest nap in the sleeping nook or tidy the store. Their faces show by the arrows at the top, and now and then one peeks in from the side. Tap it to go and see.' },
   { v: 91, need: 'family', icon: 'elder:0', title: 'The elder\'s chair', text: 'Your elder has a chair of its own in the sleeping nook now, by the window, so the middle of the nest is your Glimmerkin\'s. Tap it there to say hello. Littles in the party stand either side of your Glimmerkin, where you can see them.' },
   { v: 90, need: 'games', icon: 'game:hop', title: 'Little games you can finish', text: 'Brook Hop is gentler: lily pads float in clumps, a hop near a log lands on it, and two crossings finish the game. What the Wind Moved finishes after three gusts, Peekaboo after three rounds, Gloom Peek\'s glooms stay up longer, and Kite Tail flies a little slower.' },
   { v: 89, need: 'great', icon: 'biome:mossroot', title: 'Great worlds', text: 'Now and then a portal leads to a great world: the biggest there is, each with an outline of its own. The view follows your Glimmerkin, with a small map at the top, a fire to rest by and five star shards to find.' },

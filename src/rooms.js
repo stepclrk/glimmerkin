@@ -7,6 +7,8 @@
    wander between the three by the clock. */
 const ROOM_SLOT = 300;          // seconds: each resting little's room is rolled every five minutes
 const NOOK_BEDS = 4, STORE_SPOTS = 3, ROOM_KEEPS = 18;   // hammocks, littles in the store, keepsakes kept once the store is open
+const NEST_REST = 2;   // resting littles the nest keeps at most while there is room in the rooms (4.3.12)
+const PEEK_EVERY = 24, PEEK_TIME = 4.5;   // seconds between peeks from a room, and how long one lasts
 const ROOM_NAME = { '-1': 'The store', '0': 'The nest', '1': 'The sleeping nook' };
 const roomsOpen = () => unlocked('rooms');
 const keepMax = () => S.rooms ? ROOM_KEEPS : KEEP_MAX;
@@ -26,10 +28,22 @@ function roomsTick(H, dt) {
   H.room = H.room || 0; H.roomX = H.roomX || 0;
   const d = H.room - H.roomX; H.roomX = Math.abs(d) < 0.002 ? H.room : H.roomX + d * Math.min(1, dt * 9);
   if (!roomsOpen() && H.room) roomGo(0, true);
-  const roam = !!S.rooms && roomsOpen() && !S.pet.asleep, stay = roam ? roomStays() : null, slot = roomSlot(), n = { '-1': 0, '1': 0 };
+  const roam = !!S.rooms && roomsOpen() && !S.pet.asleep, stay = roam ? roomStays() : null, slot = roomSlot(), n = { '-1': 0, '1': 0 }, want = new Map();
   for (const f of H.lits) {
     let r = 0;
     if (roam && !stay.has(f.l.id)) { r = roomRoll(f.l, slot); if (r && n[r] >= (r > 0 ? NOOK_BEDS : STORE_SPOTS)) r = 0; if (r) n[r]++; }
+    want.set(f, r);
+  }
+  // a full nest keeps two resting littles at most: the rest go where there is room, the nook first (4.3.12)
+  if (roam) {
+    const home = H.lits.filter(f => !S.party.includes(f.l.id) && !want.get(f)), free = home.filter(f => !stay.has(f.l.id));
+    while (home.length > NEST_REST && free.length) {
+      const f = free.pop(), r = n['1'] < NOOK_BEDS ? 1 : n['-1'] < STORE_SPOTS ? -1 : 0; if (!r) break;
+      n[r]++; want.set(f, r); home.splice(home.indexOf(f), 1);
+    }
+  }
+  for (const f of H.lits) {
+    const r = want.get(f);
     if (r && f.room === undefined) { f.x = r < 0 ? -H.baseS : VW + H.baseS; f.y = f.hy; }   // already away when the nest is first drawn
     if (f.room && !r) { f.tx = f.hx; f.ty = f.hy; f.wt = rnd(2, 4); f.y = f.hy; }             // back in from the side it went
     if (r && f.room !== r) { f.trick = null; f.napT = 0; f.rock = 0; }
@@ -83,7 +97,29 @@ function drawRoomBar(c) {
   };
   const small = S.rooms && S.rooms.seen && S.rooms.seen.store && S.rooms.seen.nook;
   if (at === 0) { if (small) { arrow(-1, -1); arrow(1, 1); } else { pill(-1, -1); pill(1, 1); } } else if (at < 0) pill(0, 1); else pill(0, -1);
+  // in the nest, who is in each room: a small face for each, under its arrow or name
+  H.roomFaces = 0;
+  if (at === 0 && !H.roomX) for (const r of [-1, 1]) roomLits(r).filter(f => roomThere(f)).slice(0, 4).forEach((f, i) => {
+    const x = r < 0 ? 22 + i * 19 : VW - 22 - i * 19, fy = y + h + 18; H.roomFaces++;
+    c.save(); c.beginPath(); c.arc(x, fy, 9, 0, TAU); c.fillStyle = 'rgba(26,18,52,.8)'; c.fill(); c.strokeStyle = 'rgba(255,215,102,.4)'; c.lineWidth = 1; c.stroke(); c.clip();
+    drawCreature(c, f.L, x, fy + 8, 20, T, { still: true, mood: r > 0 ? 'sleep' : 'idle', look: { x: 0, y: 0 }, noShadow: true }); c.restore();
+  });
   c.restore();
+}
+const roomThere = f => f.room && (f.x < -10 || f.x > VW + 10);   // arrived, not still hopping off the nest
+/* Now and then one of the littles in a room peeks in at the edge of the nest, on its room's side; a tap on it goes
+   to that room (4.3.12). */
+function drawPeek(c, H, bs, dt) {
+  H.peekAt = null; if (!S.rooms || H.room || H.roomX || S.pet.asleep || H.carry) { H.peek = null; return; }
+  if (!H.peek) {
+    H.peekT = (H.peekT === undefined ? PEEK_EVERY / 2 : H.peekT) - dt; if (H.peekT > 0) return; H.peekT = PEEK_EVERY;
+    const away = H.lits.filter(roomThere); if (!away.length) return;
+    const f = away[Math.floor(Math.random() * away.length)]; H.peek = { id: f.l.id, side: f.room < 0 ? -1 : 1, t: 0 };
+  }
+  const P = H.peek, f = litOf(P.id); P.t += dt; if (!f || !f.room || P.t > PEEK_TIME) { H.peek = null; return; }
+  const u = Math.min(1, P.t / 0.5, (PEEK_TIME - P.t) / 0.5), s = bs * 0.34, x = P.side < 0 ? -s * 0.6 + u * s * 0.85 : VW + s * 0.6 - u * s * 0.85, y = H.gy + H.ry + bs * 0.25;
+  c.save(); c.translate(x, y); c.rotate(P.side * 0.3); drawCreature(c, f.L, 0, 0, s, T, { mood: 'happy', look: { x: -P.side, y: 0 } }); c.restore();
+  if (u > 0.5) H.peekAt = { x: x - P.side * s * 0.1, y: y - s * 0.4, go: P.side };
 }
 function roomBtnAt(pt) { const b = (home.roomBtns || []).find(b => pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h); return b || null; }
 
