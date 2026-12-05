@@ -1588,7 +1588,64 @@ function peekHide(s) {
 /* Every leaf found: the next round, with misses given back. */
 function peekNext(s) { s.misses = Math.min(PEEK.misses, s.misses + Math.max(2, PEEK.back - s.round)); s.round++; peekDeal(s); }
 
+/* Seed to Starfruit: a 4 by 4 bed. A swipe slides everything one way as far as it goes; two of one stage that meet
+   grow into the next (seed, sprout, bud, flower, berry, starfruit: 1 to 6), each only once a swipe. Growing stage k
+   scores 2^k. Two starfruits that meet burst into stardust: 128, and the bed is left empty. After a swipe that moved
+   anything, a seed (or now and then a sprout) comes up in an empty bed. Every 20th swipe a gloom weed takes an empty
+   bed (two at most); it is a wall to everything, and goes after two things grow beside it. The game ends when no swipe
+   would move anything. */
+const MERGE = { n: 4, star: 6, goal: 600, weedEvery: 20, weeds: 2, weedHits: 2, sprout: 0.1, burst: 128, WEED: -1 };
+const MERGE_DIRS = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+function mergeNew(seed) { const s = { r: RNG(seed), g: new Array(MERGE.n * MERGE.n).fill(0), hits: {}, score: 0, moves: 0, best: 0, bursts: 0, over: false }; mergeSeed(s); mergeSeed(s); return s; }
+/* A seed in an empty bed; returns where, or -1. */
+function mergeSeed(s) { const e = []; s.g.forEach((v, k) => { if (!v) e.push(k); }); if (!e.length) return -1; const k = s.r.pick(e); s.g[k] = s.r.chance(MERGE.sprout) ? 2 : 1; return k; }
+/* Slide the bed one way. Returns the new bed, what grew (where, and to what), the points, where each tile went, and
+   whether anything moved. Weeds stay put and split a line in two. */
+function mergeSlide(g, dir) {
+  const N = MERGE.n, [dx, dy] = MERGE_DIRS[dir], out = g.slice(), grew = [], from = {}; let pts = 0, moved = false;
+  for (let line = 0; line < N; line++) {
+    // the cells of this line, from the far end the tiles slide towards
+    const cells = []; for (let t = 0; t < N; t++) { const p = dx > 0 || dy > 0 ? N - 1 - t : t; cells.push(dx ? line * N + p : p * N + line); }
+    let seg = [];
+    const flush = () => {
+      const tiles = seg.filter(k => g[k] > 0).map(k => ({ v: g[k], k })); let w = 0;
+      for (let i = 0; i < tiles.length; i++) {
+        const at = seg[w], a = tiles[i], b = tiles[i + 1];
+        if (b && b.v === a.v) {
+          i++; if (a.v === MERGE.star) { out[at] = 0; pts += MERGE.burst; grew.push({ k: at, v: 0, burst: true }); from[a.k] = at; from[b.k] = at; moved = true; continue; }
+          out[at] = a.v + 1; pts += 2 ** (a.v + 1); grew.push({ k: at, v: a.v + 1 }); from[a.k] = at; from[b.k] = at; moved = true; w++;
+        } else { out[at] = a.v; from[a.k] = at; if (a.k !== at) moved = true; w++; }
+      }
+      for (; w < seg.length; w++) out[seg[w]] = 0;
+      seg = [];
+    };
+    for (const k of cells) { if (g[k] === MERGE.WEED) { flush(); continue; } seg.push(k); }
+    flush();
+  }
+  // a burst can leave a gap before tiles that came after it: those still count as having moved
+  return { g: out, grew, pts, from, moved };
+}
+const mergeCan = (g) => Object.keys(MERGE_DIRS).some(d => mergeSlide(g, d).moved);
+/* One swipe. Returns null when nothing would move, else what grew, the points, where tiles went, the new seed, and any
+   weed that came or went. */
+function mergeMove(s, dir) {
+  if (s.over) return null; const res = mergeSlide(s.g, dir); if (!res.moved) return null;
+  s.g = res.g; s.score += res.pts; s.moves++; const N = MERGE.n, gone = [];
+  for (const e of res.grew) { if (e.burst) s.bursts++; else s.best = Math.max(s.best, e.v); const x = e.k % N, y = (e.k - x) / N;
+    for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + ax, ny = y + ay; if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue; const q = ny * N + nx; if (s.g[q] !== MERGE.WEED) continue; s.hits[q] = (s.hits[q] || 0) + 1; if (s.hits[q] >= MERGE.weedHits && !gone.includes(q)) gone.push(q); } }
+  for (const q of gone) { s.g[q] = 0; delete s.hits[q]; }
+  const seed = mergeSeed(s); let weed = -1;
+  if (s.moves % MERGE.weedEvery === 0 && s.g.filter(v => v === MERGE.WEED).length < MERGE.weeds) {
+    const e = []; s.g.forEach((v, k) => { if (!v) e.push(k); });
+    const ok = e.filter(k => { const h = s.g.slice(); h[k] = MERGE.WEED; return mergeCan(h); });
+    if (ok.length) { weed = s.r.pick(ok); s.g[weed] = MERGE.WEED; s.hits[weed] = 0; }
+  }
+  if (!mergeCan(s.g)) s.over = true;
+  return { grew: res.grew, pts: res.pts, from: res.from, seed, weed, gone, over: s.over };
+}
+
 if (typeof module !== 'undefined') module.exports = { PRISM_MIN, PRISM_SHARE, prismBalance, WEATHER_RATE, WEATHERS, weatherFor, TWO_WAYS_RATE, TWO_WAYS_FAR, quickWay, MOVER_RATE, MOVER_WILD, moverBare, moversFor, LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, POTION_RGB, POTION_WARM, POTION_ALL, potionColour, potionRight, potionWarmth, potionMarks, potionPick, MIRROR_W, MIRROR_H, mirrorBeam, mirrorBoard, POOL_SIZES, poolsPour, poolsLeast, poolsPuzzle, SONG_PADS, SONG_ROUNDS, stepTune, BOULDER_W, BOULDER_H, boulderPush, boulderReach, boulderDone, boulderSolve, boulderBoard, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };
 if (typeof module !== 'undefined') Object.assign(module.exports, { BOUNCE, bounceWall, bounceLeft, bounceNew, bounceLaunch, bounceStep });
 if (typeof module !== 'undefined') Object.assign(module.exports, { KITE, kiteNew, kiteStep, kiteTurn, kiteTaken, kiteDist, kiteStepSecs });
 if (typeof module !== 'undefined') Object.assign(module.exports, { PEEK, peekSize, peekNew, peekFlip, peekHide, peekNext });
+if (typeof module !== 'undefined') Object.assign(module.exports, { MERGE, MERGE_DIRS, mergeNew, mergeSlide, mergeMove, mergeCan });
