@@ -236,6 +236,7 @@ async def nest(page, ev):
     await page.mouse.up()
     rec('little stroke', {'hearts': hearts, 'happy': await ev("litOf('%s').moodT > 0" % f['id']), 'pet': await ev("home.pa.moodT <= 0 || home.pa.mood !== 'happy'")})
     await page.wait_for_timeout(1000)
+    await ev("S.j.chimeTold = true")   # the nest's first tune says so in a toast of its own, on a random beat, which could land on the trick's
     await page.mouse.click(f['x'], f['y']); await page.wait_for_timeout(120); await page.mouse.click(f['x'], f['y']); await page.wait_for_timeout(450)
     await page.screenshot(path=SHOTS + '/d17_trick.png')
     rec('little trick', {'trick': await ev("(litOf('%s').trick || {}).k" % f['id']), 'kind': f['kind'], 'toast': await ev("document.getElementById('toast').textContent")})
