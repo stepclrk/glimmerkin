@@ -31,6 +31,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--lantern);outlin
 .title{font-family:var(--display);font-size:26px;line-height:1.15;letter-spacing:.5px;color:var(--lantern);text-shadow:0 0 14px rgba(255,207,107,.35);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #wallet{font-size:14px;font-weight:800;color:var(--lantern);font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 2px}
 #stage-tag{font-size:13px;color:var(--mute);font-weight:700;white-space:nowrap}
+#btn-crest{width:30px;height:30px;margin:-6px -6px;padding:0;border:0;background:none;display:grid;place-items:center;flex:none}#btn-crest[hidden]{display:none}
 .ico{width:34px;height:34px;border-radius:12px;border:1px solid var(--edge);font-weight:800;font-size:16px;color:var(--mute);display:grid;place-items:center;flex:none}
 .ico[aria-pressed="false"]{text-decoration:line-through;opacity:.6}
 /* The sound button floats above everything, sheets included, in the top right corner of every screen.
@@ -247,7 +248,7 @@ button.mc{cursor:pointer}button.mc:disabled{cursor:default}
         <button id="btn-help" class="ico" aria-label="How to play">?</button>
         <span class="ico-gap" aria-hidden="true"></span>
       </div>
-      <div class="row bondrow"><span id="stage-tag">Hatchling · Lv 1</span><div id="bond" title="Bond"><b></b></div><button id="guest" hidden aria-label="Playing as a guest: saved in this browser only">Playing as a guest</button></div>
+      <div class="row bondrow"><span id="stage-tag">Hatchling · Lv 1</span><button id="btn-crest" hidden aria-label="The six-form crest" title="The six-form crest"><canvas data-ic="crest" data-size="22"></canvas></button><div id="bond" title="Bond"><b></b></div><button id="guest" hidden aria-label="Playing as a guest: saved in this browser only">Playing as a guest</button></div>
       <div class="meters">
         <div class="meter" data-m="belly"><span>Belly <em>0</em></span><i><b></b><s aria-hidden="true"></s></i></div>
         <div class="meter" data-m="joy"><span>Joy <em>0</em></span><i><b></b><s aria-hidden="true"></s></i></div>

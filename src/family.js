@@ -151,10 +151,10 @@ function openCrest(first) {
       '<div class="btns"><button class="btn main" data-do="ok">Close</button></div>', { ok: closeSheet });
 }
 /* The six-form crest hangs above the nest once the family has had every Mythic form. Tap it to open its sheet. */
-function drawCrest(c, H) {
-  if (!hasCrest()) { H.crestAt = null; return; } const x = H.cx, y = H.gy - H.baseS * 2.02 + Math.sin(T * 0.7) * 3, r = H.baseS * 0.11; H.crestAt = { x, y, r };
-  glow(c, x, y, r * 2.6, 46, 100, 75, 0.3); c.strokeStyle = 'rgba(255,215,102,.8)'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
-  ELS.forEach((el, i) => { const a = -Math.PI / 2 + i * TAU / 6 + T * 0.1, gx = x + Math.cos(a) * r, gy = y + Math.sin(a) * r; glow(c, gx, gy, r * 0.6, EL_HUE[el], 100, 70, 0.5); c.fillStyle = hsl(EL_HUE[el], 90, 70); c.beginPath(); c.arc(gx, gy, r * 0.28, 0, TAU); c.fill(); });
+/* The crest as a small ring, for the top panel. */
+function drawCrestRing(c, x, y, r) {
+  c.strokeStyle = 'rgba(255,215,102,.9)'; c.lineWidth = Math.max(1.2, r * 0.18); c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
+  ELS.forEach((el, i) => { const a = -Math.PI / 2 + i * TAU / 6, gx = x + Math.cos(a) * r, gy = y + Math.sin(a) * r; c.fillStyle = hsl(EL_HUE[el], 90, 70); c.beginPath(); c.arc(gx, gy, r * 0.32, 0, TAU); c.fill(); });
 }
 /* A star on a nest piece for each later generation that beat its region's heart again. */
 function drawPieceStars(c, cx, ny, nrx, nry, bs) {

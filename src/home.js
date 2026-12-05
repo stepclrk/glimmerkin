@@ -128,7 +128,7 @@ function drawHome(dt) {
   // chime stones circle overhead
   const oy = gy - bs * 1.62; H.stonePos.length = 0;
   if (S.chimes > 0) for (let pass = 0; pass < 2; pass++) for (let i = 0; i < 8; i++) { const a = T * 0.22 + i * TAU / 8, back = Math.sin(a) < 0; if (back !== (pass === 0)) continue; const sx = cx + Math.cos(a) * rx * 0.62, sy = oy + Math.sin(a) * 13, r = 9 + Math.sin(a) * 2; if (i < S.chimes) { drawStone(c, sx, sy, r, i, H.stoneLit[i], T); H.stonePos[i] = { x: sx, y: sy }; } else { c.strokeStyle = 'rgba(220,210,255,.22)'; c.lineWidth = 1; c.setLineDash([2, 3]); c.beginPath(); c.arc(sx, sy, r * 0.7, 0, TAU); c.stroke(); c.setLineDash([]); } }
-  drawCrest(c, H);
+  H.crestAt = null;   // the crest hangs in the top panel now, beside the level (4.3.12)
   // island
   let ig = c.createLinearGradient(0, gy, 0, gy + rx * 0.95); ig.addColorStop(0, '#54407a'); ig.addColorStop(1, '#1a1232'); c.fillStyle = ig;
   c.beginPath(); c.moveTo(cx - rx, gy); c.bezierCurveTo(cx - rx * 0.8, gy + rx * 0.5, cx - rx * 0.25, gy + rx * 0.5, cx - rx * 0.06, gy + rx * 0.92); c.bezierCurveTo(cx + rx * 0.1, gy + rx * 0.6, cx + rx * 0.75, gy + rx * 0.5, cx + rx, gy); c.closePath(); c.fill();
@@ -425,6 +425,7 @@ function updateHud() {
   $('#petname').textContent = p.name; $('#stage-tag').textContent = (S.gen > 1 ? 'Gen ' + S.gen + ' · ' : '') + (stageOf(L) >= 3 && p.form ? FORMS[p.form].name : STAGES[stageOf(L)]) + ' · Lv ' + L; $('#wallet').textContent = '✦ ' + S.dust;
   $('#bond b').style.width = clamp((p.xp - lo) / (hi - lo) * 100, 0, 100) + '%';
   for (const m of ['belly', 'joy', 'rest']) { const k = document.querySelector('.meter[data-m="' + m + '"]'), v = Math.round(p[m]); k.querySelector('b').style.width = v + '%'; k.querySelector('em').textContent = v; k.classList.toggle('low', v < 30); }
+  $('#btn-crest').hidden = !hasCrest();
   $('#sleep-label').textContent = p.asleep ? 'Wake' : 'Sleep'; document.querySelector('[data-act="sleep"]').classList.toggle('on', p.asleep);
   soundButton();
 }
@@ -448,6 +449,7 @@ function toggleSound() {
   soundButton(); toast(S.sound ? 'Sound on' : 'Sound off', 1400); save();
 }
 $('#btn-sound').addEventListener('click', toggleSound);
+$('#btn-crest').addEventListener('click', () => { unlockAudio(); ui.tray.hidden = true; sfx('chirp'); openCrest(false); });
 $('#btn-journal').addEventListener('click', () => { unlockAudio(); ui.tray.hidden = true; openJournal(); });
 $('#guest').addEventListener('click', () => { unlockAudio(); ui.tray.hidden = true; openGuest(); });
 /* How it works: the tips in six topics, one open at a time (the first to begin with). */
@@ -601,7 +603,6 @@ function homeHit(pt) {
   const rb = roomBtnAt(pt); if (rb) return { k: 'room', go: rb.go };   // a room's name at the top (4.3.7)
   for (const eg of H.eggs) if (Math.hypot(pt.x - eg.x, pt.y - eg.y) < Math.max(22, H.baseS * 0.14)) return { k: 'egg', i: eg.i };
   if (S.heir && near({ x: H.heirPos && H.heirPos.x, y: H.heirPos && H.heirPos.y - H.baseS * 0.13 }, Math.max(24, H.baseS * 0.16))) return { k: 'heir' };
-  if (H.crestAt && near(H.crestAt, Math.max(26, H.crestAt.r * 2.2))) return { k: 'crest' };
   let lf = null, ld = H.baseS * 0.26;   // the nearest little, where two stand close together
   for (const f of H.lits) { const d = f.room ? Infinity : Math.hypot(pt.x - f.x, pt.y - (f.y - H.baseS * 0.2)); if (d < ld) { ld = d; lf = f; } }
   const bd = S.toys.ball ? Math.hypot(pt.x - H.ball.px, pt.y - (H.ball.py - H.baseS * 0.08)) : Infinity;
@@ -670,5 +671,4 @@ function homeUp() {
   else if (k === 'game') { sfx('chirp'); openGameAsk(); }
   else if (k === 'adv') { sfx('chirp'); openLetGo(q.hit.id); }
   else if (k === 'gift') openGift();
-  else if (k === 'crest') { sfx('chirp'); openCrest(false); }
 }

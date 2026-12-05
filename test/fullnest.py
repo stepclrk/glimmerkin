@@ -1,7 +1,8 @@
 # A full nest kept clear (spec section 4.3.12) in a phone-sized headless browser, with a late-game save that has
 # everything: the elder has its own chair in the sleeping nook once the rooms are open, and answers a tap there; the
 # Glimmerkin leaves room around it; the party stands either side of it, where every one of them can be tapped; the
-# Glimmerkin's and littles' bubbles take turns, the others waiting as glints a tap answers.
+# Glimmerkin's and littles' bubbles take turns, the others waiting as glints a tap answers; the crest sits in the top
+# panel and the rooms' names become small arrows once both rooms have been seen.
 import os, pathlib, tempfile, asyncio
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / 'dist' / 'index.html').as_uri()          # run `sh build.sh` first
@@ -51,6 +52,11 @@ async def main():
         # 1. Room around the Glimmerkin
         rec('elder', await ev("() => ({ nook: home.elder.nook, inNook: elderInNook(), oldSpot: homeHit(elderSpot(home)) })"))
         rec('size', await ev("() => +(home.petS / home.baseS).toFixed(2)"))
+        # 3. A tidy sky: the crest in the top panel, the rooms as small arrows once both have been seen
+        rec('sky', await ev("() => ({ crestAt: home.crestAt, btn: !document.getElementById('btn-crest').hidden, arrows: home.roomBtns.map(b => [b.go, !!b.arrow]) })"))
+        await ev("() => { S.rooms.seen.nook = false; }"); await page.wait_for_timeout(200)
+        rec('names', await ev("() => home.roomBtns.map(b => [b.go, !!b.arrow])"))
+        await ev("() => { S.rooms.seen.nook = true; }")
         # 2. One bubble at a time: of the Glimmerkin's wish, a little's wish, a game ask and an adventure ask, one shows
         await page.wait_for_function("home.glints && home.glints.length >= 2", timeout=5000)
         SHOWN = "() => ({ cur: home.btCur, shown: [home.bubble, home.lbubble, home.gbubble, home.abubble].filter(Boolean).length, glints: home.glints.map(g => g.k), kinds: [...new Set(home.btAsk.map(a => a.k))] })"
@@ -93,6 +99,8 @@ async def main():
         ('one bubble shows at a time, the rest as glints', R['one bubble']['shown'] == 1 and len(R['one bubble']['glints']) == len(R['one bubble']['kinds']) - 1 and len(R['one bubble']['kinds']) >= 3),
         ('after its turn the next one shows', R['next turn']['shown'] == 1 and R['next turn']['cur'] != R['one bubble']['cur']),
         ('a tap on a glint opens what it asks, and it has the next turn', bool(R['glint tap']['sheet']) and R['glint tap']['cur'] == R['glint k'] and R['after']['cur'] == R['glint k']),
+        ('the crest sits in the top panel, not over the nest', R['sky']['crestAt'] is None and R['sky']['btn']),
+        ('the rooms are small arrows once both are seen, names before', R['sky']['arrows'] == [[-1, True], [1, True]] and R['names'] == [[-1, False], [1, False]]),
         ('no errors', not R['errors'])])
 
 asyncio.run(main())

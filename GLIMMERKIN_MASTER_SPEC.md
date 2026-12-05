@@ -843,6 +843,13 @@ littles' bubbles. These changes keep it lively without taking anything away. Moc
   the others waits as a small glint, a white bead with a gold star, over whoever is asking. A turn lasts seven seconds
   (`BUBBLE_TURN`) while another is waiting, then the next in that order has the stage; a bubble alone stays. A tap on
   a glint does what a tap on its bubble does, and that bubble has the next turn. Nothing else about the asks changes.
+- **A tidy sky.** The observatory and the lantern tower (4.4.16) stand on small far isles at the right and left edges,
+  at the height of the bunting's poles and about two thirds of their old size, rather than floating in the sky beside
+  the balloon and the gift. The six-form crest (4.4.8.1) is a small ring in the top panel, just after the stage and
+  level, instead of hanging over the nest; a tap on it opens its sheet as before. Once both rooms of the nest have
+  been visited, their names at the top of the nest (4.3.7) become two small round arrows either side of the three
+  dots, each with a 48 px target; until then the names show, so a new player learns them. In a room, "The nest" stays
+  a name.
 
 What's new (news version 91) tells of the elder's chair.
 
@@ -1565,14 +1572,15 @@ has had all six Mythic forms, the nest gains the six-form crest (4.4.8.1).
 The crest is the family's reward for having had every Mythic form, which takes at least six generations because each
 Glimmerkin reaches one form and forms can repeat.
 
-- **Where.** A gold ring with a light of each form's colour, slowly turning, hanging above the nest.
+- **Where.** A small gold ring with a light of each form's colour, in the top panel just after the stage and level
+  (4.3.12). It hung above the nest until December 2026.
 - **The moment.** The first time the family has all six, a sheet, "The whole family", says which Glimmerkin
   finished the set and shows the six forms, each with the Glimmerkin that first brought it home (elders oldest first,
   then the current Glimmerkin). It comes at the nest when nothing else is open: straight after the Glimmerkin
   becomes Mythic there, or after the quest that made it Mythic, or at start-up. It is shown once.
 - **The gift.** 300 stardust and the six-form circlet for the wardrobe (4.4.9), given once, when the set is
   finished. A save that already had all six forms gets both when it loads, and the moment at start-up.
-- **Tapping the crest** opens "The six-form crest": the same six forms and who brought each one home, and the date
+- **Tapping the crest** in the top panel opens "The six-form crest": the same six forms and who brought each one home, and the date
   the family finished the set.
 - **The journal's** family section says the crest has hung over the nest since that date.
 
@@ -2045,7 +2053,7 @@ A build that cannot be afforded says how much stardust there is, and its button 
 day the trader stayed away brings the trader that day. The observatory works out the portal's world exactly as setting
 out would (`questWorld`, for the party, tools and quest count as they stand), so what it says is what the world holds;
 it says nothing of a region's or a rare world. The tower's spark is added with the other bonus sparks. Each build is
-drawn at the nest: the mooring post at the edge of the isle, the observatory and the tower on rocks of their own, the
+drawn at the nest: the mooring post at the edge of the isle, the observatory and the tower on small far isles at the edges (4.3.12), the
 observatory's window lit at night and the tower's lantern always. The journal's things list each one built.
 
 Saved as `builds`, the ids bought. What's new (news version 48) tells of it, and How it works has a line on it.

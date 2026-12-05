@@ -75,10 +75,16 @@ function drawBuildIcon(c, id, size) {
   else drawTower(c, m, size * 0.86, size * 0.66, 0);
 }
 /* At the nest: the mooring post on the left of the isle, the observatory and the tower on rocks of their own. */
+function farIsle(c, x, y, w) {
+  c.fillStyle = 'rgba(40,28,80,.85)'; c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x, y + w * 1.2, x + w, y); c.closePath(); c.fill();
+  c.fillStyle = '#3f7d68'; c.beginPath(); c.ellipse(x, y, w, w * 0.22, 0, 0, TAU); c.fill();
+}
 function drawBuilds(c, H, T) {
   if (!S.builds || !S.builds.length) return;
   const bs = H.baseS, night = (() => { const h = new Date().getHours(); return h >= 20 || h < 6; })();
-  if (built('observatory')) drawObservatory(c, VW * 0.9, H.gy - bs * 1.45 + Math.sin(T * 0.5) * 3, clamp(bs * 0.42, 34, 56), T, night);
-  if (built('tower')) drawTower(c, VW * 0.09, H.gy - bs * 1.2 + Math.sin(T * 0.5 + 1) * 3, clamp(bs * 0.42, 34, 56), T);
+  // the observatory and the tower stand on small far isles at the edges, out of the nest's sky (4.3.12)
+  const s = clamp(bs * 0.3, 26, 40), yb = H.gy - bs * 0.95;
+  if (built('observatory')) { const y = yb + 6 + Math.sin(T * 0.5) * 3; farIsle(c, VW * 0.92, y, s * 0.7); drawObservatory(c, VW * 0.92, y - s * 0.35, s, T, night); }
+  if (built('tower')) { const y = yb + Math.sin(T * 0.5 + 1) * 3; farIsle(c, VW * 0.08, y, s * 0.7); drawTower(c, VW * 0.08, y - s * 0.55, s, T); }
   if (built('mooring')) drawMooring(c, H.cx - H.rx * 0.9, H.gy - H.ry * 0.2, clamp(bs * 0.34, 26, 44), T);
 }

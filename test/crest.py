@@ -38,18 +38,18 @@ async def main():
         # five forms: no crest, nothing to tap
         rec('five', await ev(FAMILY, ['ember', 'bloom', 'tide', 'stone', 'gale']))
         await page.wait_for_timeout(300)
-        rec('five crest', await ev("({ at: home.crestAt, crest: S.crest, hit: homeHit({ x: home.cx, y: home.gy - home.baseS * 2.02 }) })"))
+        rec('five crest', await ev("({ at: home.crestAt, crest: S.crest, hit: homeHit({ x: home.cx, y: home.gy - home.baseS * 2.02 }), btn: !document.getElementById('btn-crest').hidden })"))
         # becoming Mythic as the sixth form: the moment, with its gift
         await ev("closeSheet(); gainXp(10)")
         await page.wait_for_function("!ui.sheet.hidden && document.querySelector('#sheet h2').textContent === 'The whole family'", timeout=8000)
         rec('moment', await ev("({ form: S.pet.form, dust: S.dust, circlet: S.wardrobe.includes('circlet'), crest: S.crest, cells: document.querySelectorAll('#sheet .grid .cell').length, text: document.querySelector('#sheet p').textContent })"))
         await page.screenshot(path=SHOTS + '/c1_moment.png')
         await page.click('#sheet [data-do="ok"]')
-        await page.wait_for_function("ui.sheet.hidden && home.crestAt")
+        await page.wait_for_function("ui.sheet.hidden && !document.getElementById('btn-crest').hidden")
         # tapping the crest opens its sheet
-        pos = await ev("({ x: home.crestAt.x, y: home.crestAt.y })")
-        rec('crest hit', await ev("homeHit({ x: %f, y: %f })" % (pos['x'], pos['y'])))
-        await page.mouse.click(pos['x'], pos['y'])
+        # it hangs in the top panel, beside the level (4.3.12), not over the nest
+        rec('crest hit', await ev("({ k: home.crestAt ? 'sky' : 'crest', hud: (() => { const r = document.getElementById('btn-crest').getBoundingClientRect(), t = document.getElementById('stage-tag').getBoundingClientRect(); return r.width > 0 && r.left >= t.right - 2 && Math.abs((r.top + r.bottom) / 2 - (t.top + t.bottom) / 2) < 8; })() })"))
+        await page.click('#btn-crest')
         await page.wait_for_function("!ui.sheet.hidden && document.querySelector('#sheet h2').textContent === 'The six-form crest'", timeout=5000)
         rec('crest sheet', await ev("({ cells: [...document.querySelectorAll('#sheet .grid .cell em')].map(e => e.textContent), text: document.querySelector('#sheet p').textContent })"))
         await page.screenshot(path=SHOTS + '/c2_crest.png')
@@ -78,11 +78,11 @@ async def main():
         await b.close()
     R = RESULTS
     finish([
-        ('five forms: no crest', R['five']['crest'] is False and R['five crest']['at'] is None and R['five crest']['crest'] is None and (R['five crest']['hit'] or {}).get('k') != 'crest'),
+        ('five forms: no crest', R['five']['crest'] is False and R['five crest']['at'] is None and R['five crest']['crest'] is None and (R['five crest']['hit'] or {}).get('k') != 'crest' and not R['five crest']['btn']),
         ('sixth form', R['moment']['form'] == 'glow'),
         ('moment gift', R['moment']['dust'] == 400 and R['moment']['circlet'] and R['moment']['cells'] == 6),
         ('moment names who', R['moment']['crest']['by'] in R['moment']['text'] and R['moment']['crest']['form'] == 'glow' and R['moment']['crest']['told'] and 'Starlantern' in R['moment']['text']),
-        ('crest tap', (R['crest hit'] or {}).get('k') == 'crest' and R['crest sheet']['cells'] == ['Ember', 'Wren', 'Pebble', 'Moss', 'Gust', R['moment']['crest']['by']] and 'finished the set on' in R['crest sheet']['text']),
+        ('crest tap', (R['crest hit'] or {}).get('k') == 'crest' and R['crest hit']['hud'] and R['crest sheet']['cells'] == ['Ember', 'Wren', 'Pebble', 'Moss', 'Gust', R['moment']['crest']['by']] and 'finished the set on' in R['crest sheet']['text']),
         ('circlet in wardrobe', R['wardrobe'] and R['worn'] == {'head': 'circlet'} and R['elder worn'] == {'head': 'circlet'}),
         ('journal', R['journal']),
         ('no second gift', R['no second gift']['dust'] == before and R['no second gift']['n'] == 1),
