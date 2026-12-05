@@ -1552,6 +1552,43 @@ function kiteStep(s) {
   return out;
 }
 
+/* Peekaboo: littles hide in pairs under leaves. Turn two: a pair stays found, two that differ cost a miss and hide
+   again. Round one is 4 by 3 leaves, round two 4 by 4, then 5 by 4 from then on. One face in each round is cheeky: the
+   first time one of its leaves hides again after a miss, it swaps places with another hidden leaf, and the player sees
+   the two leaves change places. Another is shy, and now and then peeks out (drawn only). Ten misses at most; clearing a
+   round gives five back, one fewer each round after, never fewer than two. The game ends when the misses run out. */
+const PEEK = { rounds: [[4, 3], [4, 4], [5, 4]], misses: 10, back: 5, goal: 14 };
+const peekSize = n => PEEK.rounds[Math.min(n, PEEK.rounds.length - 1)];
+function peekDeal(s) {
+  const [C, R] = peekSize(s.round), pairs = C * R / 2, faces = []; for (let f = 0; f < pairs; f++) faces.push(f, f);
+  s.r.shuffle(faces); s.cards = faces.map(f => ({ f, up: false, done: false })); s.cols = C; s.rows = R; s.pairs = pairs;
+  const ids = s.r.shuffle([...Array(pairs).keys()]); s.cheeky = ids[0]; s.shy = ids[1]; s.swapped = false; s.open = [];
+}
+function peekNew(seed) { const s = { r: RNG(seed), round: 0, misses: PEEK.misses, found: 0, over: false }; peekDeal(s); return s; }
+/* Turn leaf i. Returns null when it cannot be turned, else { pair, miss } once two are up, or {} for the first. */
+function peekFlip(s, i) {
+  const c = s.cards[i]; if (s.over || !c || c.up || c.done || s.open.length >= 2) return null;
+  c.up = true; s.open.push(i); if (s.open.length < 2) return {};
+  const [a, b] = s.open.map(k => s.cards[k]);
+  if (a.f === b.f) { a.done = b.done = true; a.up = b.up = false; s.open = []; s.found++; const cleared = s.cards.every(q => q.done); return { pair: a.f, cleared }; }
+  s.misses--; if (s.misses <= 0) s.over = true; return { miss: true, over: s.over };
+}
+/* Hide the two turned after a miss. A cheeky leaf hiding for the first time swaps with another hidden leaf: returns
+   [from, to] when it does. */
+function peekHide(s) {
+  const open = s.open; s.open = []; let swap = null;
+  for (const k of open) s.cards[k].up = false;
+  const ch = open.find(k => s.cards[k].f === s.cheeky);
+  if (ch !== undefined && !s.swapped) {
+    const others = s.cards.map((q, k) => k).filter(k => k !== ch && !s.cards[k].done && !open.includes(k));
+    if (others.length) { const to = s.r.pick(others); [s.cards[ch], s.cards[to]] = [s.cards[to], s.cards[ch]]; s.swapped = true; swap = [ch, to]; }
+  }
+  return swap;
+}
+/* Every leaf found: the next round, with misses given back. */
+function peekNext(s) { s.misses = Math.min(PEEK.misses, s.misses + Math.max(2, PEEK.back - s.round)); s.round++; peekDeal(s); }
+
 if (typeof module !== 'undefined') module.exports = { PRISM_MIN, PRISM_SHARE, prismBalance, WEATHER_RATE, WEATHERS, weatherFor, TWO_WAYS_RATE, TWO_WAYS_FAR, quickWay, MOVER_RATE, MOVER_WILD, moverBare, moversFor, LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, POTION_RGB, POTION_WARM, POTION_ALL, potionColour, potionRight, potionWarmth, potionMarks, potionPick, MIRROR_W, MIRROR_H, mirrorBeam, mirrorBoard, POOL_SIZES, poolsPour, poolsLeast, poolsPuzzle, SONG_PADS, SONG_ROUNDS, stepTune, BOULDER_W, BOULDER_H, boulderPush, boulderReach, boulderDone, boulderSolve, boulderBoard, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };
 if (typeof module !== 'undefined') Object.assign(module.exports, { BOUNCE, bounceWall, bounceLeft, bounceNew, bounceLaunch, bounceStep });
 if (typeof module !== 'undefined') Object.assign(module.exports, { KITE, kiteNew, kiteStep, kiteTurn, kiteTaken, kiteDist, kiteStepSecs });
+if (typeof module !== 'undefined') Object.assign(module.exports, { PEEK, peekSize, peekNew, peekFlip, peekHide, peekNext });
