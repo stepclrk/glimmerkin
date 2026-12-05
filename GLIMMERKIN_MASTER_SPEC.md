@@ -908,7 +908,7 @@ as the quest starts. Fallback worlds (see below) have no rule.
 **Every world is proven finishable before it is accepted.** `genWorld` builds a maze, places the blockers on
 the route to the exit and budgets them against the sparks the party carries, leaving one spark spare per
 little. `planSolve` then replays the intended route. `test/gen.test.js` checks 6,000 worlds on every run, 3,000 more at the deeper depths of a later generation
-(4.4.8), 1,500 wild worlds (4.4.18) and 3,000 shaped worlds (4.4.30).
+(4.4.8), 1,500 wild worlds (4.4.18), 3,000 shaped worlds (4.4.30) and 1,500 great worlds (4.4.32).
 
 ### 4.4.2 The journey
 
@@ -2535,6 +2535,49 @@ bridge is a bare step and the only way on, with every plank on the near side; th
 gloom stands in a swamp; and that testing a swamp one tile at a time from beside it reaches all the ground the world
 has. `test/crossings.py` checks, in a browser, the unlock at eleven, how often each comes up, a bridge shut, its planks
 found and counted, mended by a tap and crossed, a swamp's far, deep and firm tiles, the Tide little, and an older save.
+
+### 4.4.32 Great worlds
+
+Added 5 December 2026 (the owner's idea: more larger maps). A great world is the biggest world there is: fifteen
+tiles across and nineteen down, with 42 to 58 rooms (a wild world has 35, a realm 20). It is an addition: every other
+world is built exactly as before.
+
+**Its outline.** No two great worlds have the same outline. `greatShape` in `src/core.js` makes one from the world's
+seed (`^ 0x67ea7`): two shapes, one low and one high, and nearly always a third in the middle off to one side.
+Each is a round, a diamond or a block, about five rooms across. An outline with fewer than 42 rooms or more than 58
+is rolled again. They are joined, each to the next, by a causeway one
+room wide that runs up or down and then across. The outline is worked out in rooms, so every room is joined to the
+rest: a tile between two rooms of the outline belongs to it, and so does a corner with all four rooms round it.
+Everything else is open air, as in a shaped world (4.4.30): walls marked `out` that nothing is set in or drawn on.
+
+**What is in it.** Everything a wild world (4.4.18) has: the generator builds it as a wild world grown inside the
+outline (`opts.shape: 'great'` with the wild size, so `world.size` is `wild` and `world.shape` is `great`). It goes by a
+wild world's counts and odds: things that move come up more often, a broken bridge (4.4.31) has three planks, and there
+is always a fire to rest by. It asks for five star shards. The start is in the lowest row of the outline. Narrow
+causeways make a broken bridge more likely here than anywhere: about four great worlds in ten have one.
+
+**When.** Great worlds open after the thirteenth finished quest (an unlock sheet, "Great worlds"; What's new, news
+version 89). From then, each of the three portals on offer that is not a wild world has 15 chances in 100 of leading to
+one (`GREAT_RATE`, rolled from the portal's own seed `^ 0x9ea7b1` by `rollGreat`), and at most one portal on an offer
+does, so about four offers in ten have a great world on them. It is kept on the portal in the save as
+`portals.list[].size: 'great'`. A great world has no other shape. Rare portals, a region's heart, locked worlds and
+today's world are never great. A great world counts towards the journey and carries a journey errand like any other.
+The portal's card and the top of the quest say "Great world".
+
+**How it looks.** As a wild world: tiles the size a realm's would be, seven across and nine down on screen, with the
+view following the Glimmerkin, here across as well as down, and arrows at the edges where there is more. The map in the
+top panel shows the outline, at four points a tile so that it is no bigger than a wild world's. Like a shaped world it
+stands by itself on the world type's backdrop with a soft dark plate under it.
+
+**Differs from the mockup the owner saw.** The mockup showed three clear shapes with one bridge and one swamp between
+them. What is built rolls all of it: the shapes often run into each other, so the outline is one irregular shape more
+often than three separate ones, and a bridge or a swamp is there only when the generator's own rolls place one.
+
+**Checks.** `test/gen.test.js` builds 1,500 great worlds after its other worlds, with every other option in play, and
+for each checks the outline against its seed tile by tile, that nothing is set in the open air, that every room is part
+of the maze, the room count and the fire, then plays it through like any world. `test/great.py` checks, in a browser,
+the unlock at thirteen, how often one is offered and never two, the card, three great worlds' outlines, size, view, map
+and fire, a tap in the open air, and one finished through its portal.
 
 ### 4.6 The save document
 

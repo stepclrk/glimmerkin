@@ -2,7 +2,7 @@
    The tiles keep their size and the view follows the Glimmerkin up and down. A small map in the top panel shows the whole
    world: where the Glimmerkin is, where the portal waits, and the part on screen. Once in a wild world the party can
    rest by a fire and every little gets a spark back. */
-const WILD_MAP_CELL = 6;   // px per tile on the map in the top panel
+const mapCell = w => w.W > 9 ? 4 : 6;   // px per tile on the map in the top panel: smaller for a great world (4.4.32)
 const WILD_REGION = 2;     // wild worlds are offered from the journey's third region
 const wildOpen = () => unlocked('journey') && !!S.reg && S.reg.i >= WILD_REGION;
 // Lays a world out for scrolling: tiles the size a realm's would be (seven by nine on screen), with the view moving
@@ -22,8 +22,10 @@ function wildLayout(q, ah) {
   glow(b, VW * 0.2, VH * 0.3, VW * 0.7, B.accent[0], B.accent[1], B.accent[2], 0.1); glow(b, VW * 0.85, VH * 0.75, VW * 0.6, B.fl[0], 60, 50, 0.14);
   const sc = q.stat || (q.stat = document.createElement('canvas')), SW = (w.W + 4) * ts, SH = (w.H + 4) * ts; sc.width = Math.ceil(SW * DPR); sc.height = Math.ceil(SH * DPR);
   const c = sc.getContext('2d'); c.setTransform(DPR, 0, 0, DPR, 0, 0); c.clearRect(0, 0, SW, SH);
+  if (w.shape) shapeGround(c, q, 2 * ts, 2 * ts);   // a great world stands by itself in the open, like any shaped world
   for (let y = -2; y <= w.H + 1; y++) for (let x = -2; x <= w.W + 1; x++) {
     const out = x < 0 || y < 0 || x >= w.W || y >= w.H, X = (x + 2) * ts, Y = (y + 2) * ts;
+    if (w.shape && (out || w.cells[y * w.W + x].out)) continue;
     if (out) { c.globalAlpha = 0.55; drawWall(c, X, Y, ts, B, w.seed + x * 131 + y * 17); c.globalAlpha = 1; continue; }
     const cell = w.cells[y * w.W + x];
     if (cell.t === 'wall') drawWall(c, X, Y, ts, B, w.seed + x * 131 + y * 17);
@@ -45,28 +47,28 @@ function wildFrame(c, q, dt) {
 }
 // The map sits in the top panel, under the sound button, beside the hints: never over the tiles, so it can never catch a
 // tap meant for one. The panel grows to hold it, and the play area starts below the panel as always.
-function isWild(w) { return !!w && w.W * w.H > 63 && !w.shape; }   // a shaped world (4.4.30) is wider but fits the screen
+function isWild(w) { return !!w && w.W * w.H > 63 && (!w.shape || w.shape === 'great'); }   // a shaped world (4.4.30) is wider but fits the screen
 function wildHud() {
   const on = scene === 'quest' && !!Q && isWild(Q.world), el = $('#q-map');
   ui.hudQuest.classList.toggle('wild', on); el.hidden = !on;
   if (!on) { ui.hudQuest.style.minHeight = ''; return; }
-  const w = Q.world, mw = w.W * WILD_MAP_CELL + 8, mh = w.H * WILD_MAP_CELL + 8;
+  const w = Q.world, mw = w.W * mapCell(w) + 8, mh = w.H * mapCell(w) + 8;
   el.style.width = mw + 'px'; el.style.height = mh + 'px'; el.width = Math.ceil(mw * DPR); el.height = Math.ceil(mh * DPR);
   ui.hudQuest.style.minHeight = (el.offsetTop + mh - 8) + 'px';
 }
 function wildMap(c, q) {
   c.restore();   // the clip set in wildFrame
   if (ui.hud.offsetTop + ui.hud.offsetHeight !== topIn) measure();   // the panel changed height: the play area follows it
-  const w = q.world, el = $('#q-map'), mw = w.W * WILD_MAP_CELL + 8, mh = w.H * WILD_MAP_CELL + 8;
+  const w = q.world, el = $('#q-map'), mw = w.W * mapCell(w) + 8, mh = w.H * mapCell(w) + 8;
   if (!el.hidden) wildMapDraw(el.getContext('2d'), q, mw, mh, el);
   wildChevrons(c, q);
 }
 function wildMapDraw(c, q, mw, mh, el) {
-  const w = q.world, u = WILD_MAP_CELL, s = q.scroll, ts = q.ts;
+  const w = q.world, u = mapCell(w), s = q.scroll, ts = q.ts;
   c.setTransform(el.width / mw, 0, 0, el.height / mh, 0, 0); c.clearRect(0, 0, mw, mh);
   c.save(); rrect(c, 0.5, 0.5, mw - 1, mh - 1, 8); c.fillStyle = 'rgba(18,13,34,.82)'; c.fill(); c.strokeStyle = 'rgba(196,178,255,.35)'; c.lineWidth = 1; c.stroke();
   for (let k = 0; k < w.cells.length; k++) {
-    const x = k % w.W, y = (k - x) / w.W, cell = w.cells[k]; if (q.seen && !q.seen[k]) continue;   // in the dark, only what has been seen
+    const x = k % w.W, y = (k - x) / w.W, cell = w.cells[k]; if (cell.out || (q.seen && !q.seen[k])) continue;   // in the dark, only what has been seen
     c.fillStyle = cell.t === 'wall' ? '#3b2f5c' : cell.t === 'ob' && !cell.cleared ? '#8a6a4a' : cell.enemy ? '#7a3f7a' : '#5a8f6a';
     c.fillRect(4 + x * u, 4 + y * u, u - 1, u - 1);
   }
