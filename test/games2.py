@@ -126,6 +126,30 @@ async def main():
         pk['end'] = await results('peek')
         rec('peek', pk)
 
+        # Seed to Starfruit: a swipe slides and grows two of a kind, a swipe that moves nothing does nothing, two
+        # starfruits burst, a weed wilts after two grow beside it, and a full bed with no swipe ends the game
+        await start('merge', 'bloom')
+        await page.screenshot(path=os.path.join(SHOTS, 'games2-4-merge.png'))
+        mg = {'frame': await ev(FRAME)}
+        async def swipe(dx, dy):
+            m = await ev("() => GAMES.merge.pos(BW, 5)")
+            await page.mouse.move(m['x'], m['y']); await page.mouse.down(); await page.mouse.move(m['x'] + dx, m['y'] + dy, steps=4); await page.mouse.up()
+            await page.wait_for_function("() => !BW.anim", timeout=4000)
+        await ev("() => { const s = BW.s; s.g.fill(0); s.g[0] = 1; s.g[3] = 1; s.score = 0; }")
+        await swipe(-80, 0)
+        mg['grow'] = await ev("() => ({ first: BW.s.g[0], count: BW.s.g.filter(v => v > 0).length, score: BW.s.score, played: BW.played })")
+        await ev("() => { const s = BW.s; s.g.fill(0); s.g[0] = 2; }")
+        await swipe(-80, 0)
+        mg['nothing'] = await ev("() => ({ g0: BW.s.g[0], count: BW.s.g.filter(v => v > 0).length, hint: document.querySelector('#q-hint').textContent })")
+        await ev("() => { const s = BW.s; s.g.fill(0); s.g[0] = 6; s.g[1] = 6; s.g[4] = MERGE.WEED; s.hits = { 4: 1 }; s.score = 0; }")
+        await swipe(-80, 0)
+        mg['burst'] = await ev("() => ({ g0: BW.s.g[0], weed: BW.s.g[4], score: BW.s.score, bursts: BW.s.bursts })")
+        # a bed with no swipe left: the next seed fills the last bed and ends it
+        await ev("() => { const s = BW.s; s.g = [1, 2, 1, 2, 2, 1, 2, 1, 1, 2, 1, 2, 3, 4, 5, 0]; s.r = { pick: a => a[0], chance: () => true }; }")
+        await swipe(80, 0)
+        mg['end'] = await results('merge')
+        rec('merge', mg)
+
         await b.close()
 
     bo = R['bounce']
@@ -151,6 +175,11 @@ async def main():
         ('they hide again, and the cheeky one swaps places', R['peek']['hid']['up'] == 0 and R['peek']['hid']['swapped'] and 'cheeky' in R['peek']['hid']['hint']),
         ('a round cleared brings a bigger one with misses back', R['peek']['round2']['n'] == 16 and R['peek']['round2']['misses'] == 10 and R['peek']['round2']['found'] == 6),
         ('the last miss ends Peekaboo with its score', 'Peekaboo' in R['peek']['end']['text'] and '6 pairs found' in R['peek']['end']['text'] and R['peek']['end']['best'] == 6),
+        ('Seed to Starfruit has its frame', R['merge']['frame']['name'] == 'Seed to Starfruit' and R['merge']['frame']['rule'] == 'Merge' and R['merge']['frame']['count'] == 'Score 0'),
+        ('two seeds that meet grow into a sprout, and a new seed comes up', R['merge']['grow']['first'] == 2 and R['merge']['grow']['count'] == 2 and R['merge']['grow']['score'] == 4 and R['merge']['grow']['played']),
+        ('a swipe that moves nothing does nothing', R['merge']['nothing']['g0'] == 2 and R['merge']['nothing']['count'] == 1 and 'Nothing can slide' in R['merge']['nothing']['hint']),
+        ('two starfruits burst, and the weed beside them wilts at its second', R['merge']['burst']['score'] == 128 and R['merge']['burst']['bursts'] == 1 and R['merge']['burst']['weed'] != -1),
+        ('no swipe left ends Seed to Starfruit with its score', 'Seed to Starfruit' in R['merge']['end']['text'] and R['merge']['end']['n'] == 1),
         ('no errors', not errs),
     ]
     if errs: print('errors:', errs[:5])

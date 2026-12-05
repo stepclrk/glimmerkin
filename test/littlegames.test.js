@@ -220,5 +220,35 @@ let fail = 0; const bad = (...a) => { fail++; if (fail < 12) console.log('FAIL',
   console.log('peekaboo', { games: T, goalReached: reach, rounds, swaps });
 }
 
+/* ---------- Seed to Starfruit ---------- */
+// A slide keeps every tile but those that grow together (two make one of the next stage; two starfruits burst), and
+// weeds never move. A player who picks the swipe that scores most and leaves most beds empty reaches the goal in most
+// games, and every game ends.
+{
+  const T = 1500, M = C.MERGE, dirs = Object.keys(C.MERGE_DIRS); let reach = 0, weeds = 0, bursts = 0, stars = 0;
+  const worth = g => g.reduce((t, v) => t + (v > 0 ? 2 ** v : 0), 0);
+  for (let t = 0; t < T; t++) {
+    const s = C.mergeNew(10 + t), r = C.RNG(t); let guard = 0;
+    if (s.g.filter(v => v > 0).length !== 2) bad('merge: a bed that does not start with two', t);
+    while (!s.over && guard++ < 5000) {
+      let pick = null, bv = -1e9;
+      for (const d of dirs) { const res = C.mergeSlide(s.g, d); if (!res.moved) continue; const v = res.pts + res.g.filter(x => x === 0).length * 6 + (d === 'down' || d === 'left' ? 5 : 0) + r.f(); if (v > bv) { bv = v; pick = d; } }
+      if (!pick) { bad('merge: no swipe left but the game goes on', t); break; }
+      const before = s.g.slice(), res = C.mergeSlide(before, pick);
+      if (worth(res.g) + res.grew.filter(e => e.burst).length * 2 ** (M.star + 1) !== worth(before)) bad('merge: a slide lost or made something', t);
+      if (before.some((v, k) => (v === M.WEED) !== (res.g[k] === M.WEED))) bad('merge: a weed moved', t);
+      const e = C.mergeMove(s, pick); if (!e) { bad('merge: a swipe that moves did nothing', t); break; }
+      if (e.weed >= 0) weeds++; bursts += e.grew.filter(q => q.burst).length;
+      if (!e.over && !C.mergeCan(s.g)) bad('merge: stuck but not over', t);
+    }
+    if (!s.over) bad('merge: a game that never ends', t);
+    if (s.best >= M.star) stars++;
+    if (s.score >= M.goal) reach++;
+  }
+  if (reach < T * 0.8) bad('merge: the goal reached in only', reach, 'of', T, 'games');
+  if (!weeds || !bursts) bad('merge: no weeds or no starbursts', weeds, bursts);
+  console.log('seed to starfruit', { games: T, goalReached: reach, starfruitGrown: stars, weeds, starbursts: bursts });
+}
+
 if (fail) { console.log(fail + ' FAILED'); process.exit(1); }
 console.log('ALL CHECKS PASSED');
