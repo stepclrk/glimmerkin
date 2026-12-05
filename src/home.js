@@ -592,7 +592,9 @@ function homeHit(pt) {
   if (H.balloon && Math.abs(pt.x - H.balloon.x) < H.balloon.s * 0.7 && Math.abs(pt.y - H.balloon.y - H.balloon.s * 0.1) < H.balloon.s * 0.95) return { k: 'trader' };
   for (let i = 0; i < 8; i++) if (near(H.stonePos[i], 30)) return { k: 'stone', i };   // a moving target: a little more room
   for (let i = 0; i < 6; i++) if (near(H.chimePos[i], 22)) return { k: 'chime', i };   // before the littles: perched littles sit between the chimes
-  for (const f of H.lits) if (!f.room && Math.hypot(pt.x - f.x, pt.y - (f.y - H.baseS * 0.2)) < H.baseS * 0.26) return { k: 'lit', id: f.l.id };
+  let lf = null, ld = H.baseS * 0.26;   // the nearest little, where two stand close together
+  for (const f of H.lits) { const d = f.room ? Infinity : Math.hypot(pt.x - f.x, pt.y - (f.y - H.baseS * 0.2)); if (d < ld) { ld = d; lf = f; } }
+  if (lf) return { k: 'lit', id: lf.l.id };
   if (H.keepPos) for (let i = 0; i < H.keepPos.length; i++) if (near(H.keepPos[i], 16)) return { k: 'keep', i };   // behind the littles
   const li = lanternAt(pt); if (li >= 0) return { k: 'lant', i: li };
   return null;
