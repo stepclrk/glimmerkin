@@ -144,6 +144,22 @@ async def main():
         await page.mouse.click(g['x'], g['y'])
         await page.wait_for_function("!ui.sheet.hidden && ui.sheet.querySelector('h2').textContent.includes('staying the night')")
         rec('guest sheet', await ev("ui.sheet.textContent"))
+        await ev("closeSheet()")
+
+        # while the game stays open: a new ask shows in Neighbours opened from the journal, and a quiet look tells of one by a toast
+        STATE['nb']['sleepAsks'] = []; STATE['nb']['guests'] = []
+        await ev(REFRESH); await ev("closeSheet(); openNeighbours(true)")
+        await page.wait_for_function("!!document.getElementById('nb-code')")
+        STATE['nb']['sleepAsks'] = [{'id': 45, 'from': 'bobadger', 'little': SORREL}]
+        await ev("closeSheet(); openNeighbours(true)")
+        await page.wait_for_function("ui.sheet.textContent.includes('Asking to stay the night')", timeout=5000)
+        rec('fresh in neighbours', await ev("ui.sheet.textContent"))
+        await ev("closeSheet()")
+        STATE['nb']['sleepAsks'] = [{'id': 45, 'from': 'bobadger', 'little': SORREL}, {'id': 46, 'from': 'bobadger', 'little': WREN}]
+        await ev("() => { document.getElementById('toast').textContent = ''; return nbLook(); }")
+        rec('look told', await ev(TOAST))
+        await ev("() => { document.getElementById('toast').textContent = ''; return nbLook(); }")
+        rec('look told once', await ev(TOAST))
         await b.close()
     R = RESULTS
     finish([
@@ -160,6 +176,9 @@ async def main():
         ('said yes', R['accepted'] == {'id': 44}),
         ('guest in the nest', bool(R['guest drawn'])),
         ('guest sheet', 'Sorrel is staying the night' in R['guest sheet'] and "bobadger's nest" in R['guest sheet']),
+        ('where they answer', 'under Neighbours in their journal' in R['asked']['text']),
+        ('fresh from the journal', 'bobadger asks if Sorrel can stay the night' in R['fresh in neighbours']),
+        ('a new ask told while open', 'bobadger asks if Wren can stay the night' in R['look told'] and 'Neighbours' in R['look told'] and R['look told once'] == ''),
         ('no errors', not errs or print(errs)),
     ])
 asyncio.run(main())

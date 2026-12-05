@@ -533,7 +533,7 @@ one line under In the nest, "Fingertip play: 2 big hugs, 1 boop."
 ### 4.3.3 Little games
 
 Once a day one little asks to play a short game of its own (`src/lgames.js`, with each game in a file of its own).
-Little games open with the fifth finished quest (4.4.3). What's new (news version 40, 41 for Pebble Pile, 42 for Bubble Pop, 43 for Lantern Link, 44 for playing at any time, from 79 to 86 one for each of the second round of games, and 87 for making them easier to finish) and How it works tell of them.
+Little games open with the fifth finished quest (4.4.3). What's new (news version 40, 41 for Pebble Pile, 42 for Bubble Pop, 43 for Lantern Link, 44 for playing at any time, from 79 to 86 one for each of the second round of games, and 88 for making them easier to finish) and How it works tell of them.
 
 **Two games for every kind.** Added 5 December 2026. Every kind of little has two games of its own: the first four
 (Berry Swap, Pebble Pile, Bubble Pop, Lantern Link) and a second round of eight, each a familiar kind of game made with
@@ -838,7 +838,8 @@ the requests board, each with a short line. A folded row opens in place with a t
 shut. Drawn again (a little swapped, a berry packed) the sheet keeps where it was scrolled to. Rearranged on 3 December
 2026 so that the portals, the main choice, come first.
 
-- **Sizes.** Nook 5x7 (2 shards), Vale 7x7 (3 shards), Realm 7x9 (3 shards).
+- **Sizes.** Nook 5x7 (2 shards), Vale 7x7 (3 shards), Realm 7x9 (3 shards). From the ninth quest about half the
+  worlds have a shape of their own instead (4.4.30).
 - **World types.** Mossroot, Emberfall, Tidehollow, Cloudspire, Gloamglass, Stonesong. Each has its own
   palette, scenery and home berry.
 - **Portals.** Three are on offer. They are replaced after every quest and every 3 hours.
@@ -906,8 +907,8 @@ as the quest starts. Fallback worlds (see below) have no rule.
 
 **Every world is proven finishable before it is accepted.** `genWorld` builds a maze, places the blockers on
 the route to the exit and budgets them against the sparks the party carries, leaving one spark spare per
-little. `planSolve` then replays the intended route. `test/gen.test.js` checks 6,000 worlds on every run, and 3,000 more at the deeper depths of a later generation
-(4.4.8).
+little. `planSolve` then replays the intended route. `test/gen.test.js` checks 6,000 worlds on every run, 3,000 more at the deeper depths of a later generation
+(4.4.8), 1,500 wild worlds (4.4.18) and 3,000 shaped worlds (4.4.30).
 
 ### 4.4.2 The journey
 
@@ -2424,6 +2425,13 @@ there is still no chat, no trading and no leaderboard.
   the guest on a cloud over their isle (two at most), and tapping it says whose it is and when it goes home; it
   needs nothing. Removing each other ends a sleepover and sends the little home at once, with no picture. The
   journal counts `j.sleeps`. Added 3 December 2026.
+  Finding the ask (5 December 2026): the asker's card says where it is answered ("bobadger sees your ask when they
+  open the game, and under Neighbours in their journal"). Neighbours opened from the journal shows what it has at
+  once, then asks the server again and redraws if anything changed. While the game stays open it looks again every
+  four minutes (`nbLook`), quietly, so a yes reaches the asker and an ask reaches the neighbour without reopening the
+  game; a new ask is told once by a toast at the nest ("bobadger asks if Fino can stay the night. Open the journal,
+  then Neighbours, to say yes."), and also when the game opens somewhere While you were away cannot be shown. The
+  Neighbours sheet is not redrawn while something is typed into its code box.
 - **A shut button says why.** A Neighbours button that cannot be used yet is greyed out (`.btn.locked`, made by
   `lockedAttrs` in `src/game.js`) but still answers a tap with a toast saying why, instead of doing nothing: the
   sleepover below two hearts, "Gift sent today" ("You sent bobadger a gift today. Send another tomorrow.") on a
@@ -2435,6 +2443,51 @@ there is still no chat, no trading and no leaderboard.
 What's new (73, hosted only) tells of it. `server/test/neighbours.test.js` checks codes, asking, saying yes, what a
 visit carries, gifts once a day, removing, the limit, an account removed, a new code, no thanks, marks and fair places, sleepovers, seeds, spares, pictures and what a board asks for, and hearts. `test/nbabout.py` checks the fair and dropping by, `test/sleepover.py` sleepovers, `test/nbgifts.py` gifts worth sending, and `test/nbhearts.py` hearts. `test/neighbours.py` drives the game
 against a stand-in for the server.
+
+### 4.4.30 Shaped worlds
+
+Added 5 December 2026 (the owner's idea: keep the quest as it is, but make the maps more interesting with shapes other
+than a rectangle). A shaped world is an ordinary world in every way but its outline: the same maze, blockers, glooms,
+rule, finds, errands, vaults, trials, weather and things that move, grown inside a shape. It is an addition: plain
+nooks, vales and realms are still built exactly as before, tile for tile, and `test/gen.test.js` gives the same counts
+for them as it did.
+
+| Shape | Tiles | Rooms | Star shards | Goes by | What it does to a quest |
+| --- | --- | --- | --- | --- | --- |
+| Round | 9 by 9, corners cut away | 21 | 3 | Realm | No corners, and several ways round the middle |
+| Ring | 9 by 9, round, with a lake in the middle | 20 | 3 | Realm | Two ways round the lake to anywhere |
+| Hourglass | 9 by 9, narrowing to one tile in the middle | 17 | 3 | Vale | Two halves joined by one narrow neck that everything passes through |
+| Diamond | 9 by 9, one room at each point | 13 | 2 | Nook | Small, and widest across the middle |
+| Peak | 9 wide and 11 tall, one tile at the top | 18 | 3 | Vale | The start is at the wide foot and the portal is usually near the top |
+
+"Goes by" is the plain size whose counts the shape uses wherever a count depends on size (song stones, wind pads,
+shortcuts, sandy flats, lamps, and whether a quick portal may appear).
+
+**When.** Shaped worlds open after the ninth finished quest (an unlock sheet, "Shaped worlds"; What's new, news version
+87, tells players who are already past it). From then, each of the three portals on offer that is not a wild world
+(4.4.18) has a shape about half the time (`SHAPE_RATE`), any of the five with equal chance. The shape is rolled from
+numbers of the portal's own (`rollShape`: the portal's seed `^ 0x5ba9e5`), so nothing else about the portals changes, and
+it is kept on the portal in the save (`portals.list[].shape`). A portal rolled before shaped worlds has none and opens as
+the plain world it always was. Rare portals, a region's heart, locked worlds, wild worlds and today's world are never
+shaped. A shaped world counts towards the journey and carries a journey errand like any other. The portal's card and the top of the quest name the shape in place of the size ("Tidehollow · Round world").
+
+**How it is built.** `SHAPES` in `src/core.js` gives each shape its width, height, star shards and a rule saying which
+tiles are inside (`in`). `tryGen` takes the shape as `opts.shape`. Tiles outside the outline are open air: walls marked
+`out`, which nothing is ever set in (no vault, puzzle, keepsake place, trial arch, boulder hole, thicket or islet) and
+nothing is drawn on. Rooms are the even tiles inside the outline, the maze grows only between rooms inside it, the start
+is in the lowest row the shape has, and every count that used to run over the whole lattice runs over the rooms the maze
+reached. Each outline keeps every room joined to a neighbour, so no room is left out. When no shaped world can be built
+for a party, the plain fallback world is used, as for any world.
+
+**How it looks.** A shaped world fits the screen without scrolling (tiles of about 41 points on a phone 390 wide). It
+stands by itself on the world type's backdrop: a soft dark plate follows its outline, and none of the faded scenery that
+surrounds a plain world is drawn. A ring's lake is drawn in its middle. A tap in the open air does nothing.
+
+**Checks.** `test/gen.test.js` builds 3,000 shaped worlds after its other worlds, with every other option in play, and
+for each checks the outline tile by tile, that nothing is set in the open air, that every room inside is part of the
+maze, and that the start and the portal are inside, then plays it through like any world. Fewer than one in twenty may fall back to a plain world. `test/shapes.py` checks, in a browser,
+the unlock at nine, the share of portals shaped, the card, each shape drawn, a tap in the open air, a shaped world
+finished through its portal, and an older save.
 
 ### 4.6 The save document
 
