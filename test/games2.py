@@ -50,7 +50,8 @@ async def main():
         await page.screenshot(path=os.path.join(SHOTS, 'games2-1-bounce.png'))
         bo = {'frame': await ev(FRAME)}
         bo['rule'] = await ev("() => { openGameRule(); const t = ui.sheet.innerText; closeSheet(); return t; }")
-        pt = await ev("() => ({ x: GAMES.bounce.X(BW, 0.3), y: GAMES.bounce.Y(BW, BOUNCE.py - 0.2) })")
+        # the spark sends itself after 1.6 seconds held (0.4 at test speed): hold it back while the leaf is checked
+        pt = await ev("() => { BW.heldT = -60; return { x: GAMES.bounce.X(BW, 0.3), y: GAMES.bounce.Y(BW, BOUNCE.py - 0.2) }; }")
         await page.mouse.move(pt['x'], pt['y']); await page.mouse.down(); await page.mouse.move(pt['x'] + 60, pt['y'], steps=4); await page.mouse.up()
         bo['leaf'] = await ev("() => ({ px: BW.s.px, held: BW.s.held })")
         await page.mouse.click(pt['x'], pt['y']); await page.wait_for_timeout(100)
