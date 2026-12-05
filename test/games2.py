@@ -230,6 +230,30 @@ async def main():
         ho['end'] = await results('hop')
         rec('hop', ho)
 
+        # What the Wind Moved: a tap on a change rings it on either picture, a wrong tap costs three seconds, a change
+        # found does nothing more, five found bring another gust with more time, and the clock ends the game
+        await start('diff', 'gale')
+        await page.screenshot(path=os.path.join(SHOTS, 'games2-8-diff.png'))
+        wi = {'frame': await ev(FRAME), 'who': await ev("() => BW.before.filter(o => o.k === 'who').length")}
+        AT = "(o) => { const ch = BW.changes[o[0]]; return { x: BW.px + ch.x * BW.k, y: BW.py[o[1]] + ch.y * BW.k }; }"
+        p0 = await ev(AT, [0, 1]); await page.mouse.click(p0['x'], p0['y']); await page.wait_for_timeout(60)
+        wi['after'] = await ev("() => ({ found: BW.found.slice(), score: BW.score, played: BW.played })")
+        p1 = await ev(AT, [1, 0]); await page.mouse.click(p1['x'], p1['y']); await page.wait_for_timeout(60)
+        wi['before'] = await ev("() => ({ found: BW.found.slice(), score: BW.score })")
+        far = await ev("() => { for (let y = 0.05; y < WIND.tall - 0.03; y += 0.02) for (let x = 0.05; x < 0.95; x += 0.02) if (BW.changes.every(c => Math.hypot(c.x - x, c.y - y) > WIND.hit * 1.5)) return { x: BW.px + x * BW.k, y: BW.py[1] + y * BW.k }; return null; }")
+        await page.mouse.click(far['x'], far['y']); await page.wait_for_timeout(60)
+        wi['wrong'] = await ev("() => ({ lost: BW.lost, score: BW.score, hint: document.querySelector('#q-hint').textContent })")
+        await page.mouse.click(p0['x'], p0['y']); await page.wait_for_timeout(60)
+        wi['again'] = await ev("() => ({ lost: BW.lost, score: BW.score })")
+        for i in (2, 3, 4):
+            pi = await ev(AT, [i, 1]); await page.mouse.click(pi['x'], pi['y']); await page.wait_for_timeout(60)
+        wi['five'] = await ev("() => ({ score: BW.score, extra: BW.extra, hint: document.querySelector('#q-hint').textContent })")
+        await page.wait_for_function("() => BW.n === 1", timeout=5000)
+        wi['next'] = await ev("() => ({ found: BW.found.filter(Boolean).length, changes: BW.changes.length })")
+        await ev("() => { BW.clock = WIND.secs + BW.extra; }")
+        wi['end'] = await results('diff')
+        rec('diff', wi)
+
         await b.close()
 
     bo = R['bounce']
@@ -279,6 +303,13 @@ async def main():
         ('open water is a splash, back to the near bank', R['hop']['splash']['splashes'] == 1 and R['hop']['splash']['row'] == 7 and not R['hop']['splash']['over'] and '2 splashes left' in R['hop']['splash']['hint']),
         ('four home start a faster crossing with a gloom', R['hop']['cross']['cross'] == 1 and R['hop']['cross']['homes'] == 0 and R['hop']['cross']['home'] == 2 and R['hop']['cross']['gloom'] and R['hop']['cross']['count'] == 'Crossing 2' and R['hop']['cross']['moving']),
         ('the third splash ends Brook Hop with its score', 'Brook Hop' in R['hop']['end']['text'] and '2 littles home' in R['hop']['end']['text'] and R['hop']['end']['best'] == 2),
+        ('What the Wind Moved has its frame', R['diff']['frame']['name'] == 'What the Wind Moved' and R['diff']['frame']['rule'] == 'Spot' and R['diff']['frame']['count'] == '1:00 left' and R['diff']['who'] >= 2),
+        ('a tap on a change in the after picture finds it', R['diff']['after']['found'][0] and R['diff']['after']['score'] == 1 and R['diff']['after']['played']),
+        ('a tap on the before picture finds one too', R['diff']['before']['found'][1] and R['diff']['before']['score'] == 2),
+        ('a wrong tap costs three seconds', R['diff']['wrong']['lost'] == 3 and R['diff']['wrong']['score'] == 2 and 'three seconds' in R['diff']['wrong']['hint'].lower()),
+        ('a change already found does nothing more', R['diff']['again']['lost'] == 3 and R['diff']['again']['score'] == 2),
+        ('five found bring another gust with twenty seconds more', R['diff']['five']['score'] == 5 and R['diff']['five']['extra'] == 20 and 'Another gust' in R['diff']['five']['hint'] and R['diff']['next']['found'] == 0 and R['diff']['next']['changes'] == 5),
+        ('the clock ends What the Wind Moved with its score', 'What the Wind Moved' in R['diff']['end']['text'] and '5 changes spotted' in R['diff']['end']['text'] and R['diff']['end']['best'] == 5),
         ('no errors', not errs),
     ]
     if errs: print('errors:', errs[:5])

@@ -357,5 +357,38 @@ let fail = 0; const bad = (...a) => { fail++; if (fail < 12) console.log('FAIL',
   console.log('brook hop', { games: T, goalReached: reach, homesAverage: +(homes / T).toFixed(2), splashes: why, glooms });
 }
 
+/* ---------- What the Wind Moved ---------- */
+// Every picture's five changes are real and fair: five of them, at least three kinds, every spot inside the picture and
+// far enough from the others that one tap never finds two, nothing in either picture overlapping, and each change
+// shows (a thing gone or blown in, a colour, a size or a mood different). A tap anywhere within reach finds it.
+{
+  const W = C.WIND, T = 3000; let kinds = {};
+  const overlap = list => { for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (C.windDist(C.windSpot(list[i]), C.windSpot(list[j])) < Math.max(0.05, 0.5 * (list[i].s + list[j].s) * 0.55)) return true; return false; };
+  for (let t = 0; t < T; t++) {
+    const n = t % 5, who = 1 + t % 4, before = C.windScene(700 + t, n, who), d = C.windChanges(700 + t, n, before), ch = d.changes;
+    if (ch.length !== W.changes) { bad('wind: not five changes', t, ch.length); continue; }
+    if (new Set(ch.map(c => c.type)).size < 3) bad('wind: too few kinds of change', t, ch.map(c => c.type));
+    if (before.filter(o => o.k === 'who').length !== who) bad('wind: the wrong number of creatures', t);
+    if (overlap(before) || overlap(d.after)) bad('wind: things on top of each other', t);
+    ch.forEach((c, i) => {
+      kinds[c.type] = (kinds[c.type] || 0) + 1;
+      if (c.x < 0.05 || c.x > 0.95 || c.y < 0.04 || c.y > W.tall - 0.03) bad('wind: a change at the edge', t, c);
+      ch.forEach((e, j) => { if (j > i && Math.hypot(c.x - e.x, c.y - e.y) < 2 * W.hit * 0.85) bad('wind: two changes too close', t); });
+      const was = c.i !== undefined ? before[c.i] : null, now = d.after.find(o => Math.abs(C.windSpot(o).x - c.x) < 1e-9 && Math.abs(C.windSpot(o).y - c.y) < 1e-9);
+      if (c.type === 'gone' && (now || !was)) bad('wind: a thing gone is still there', t);
+      if (c.type === 'new' && (!now || before.some(o => o.x === now.x && o.y === now.y))) bad('wind: a thing blown in is missing', t);
+      if (c.type === 'colour' && (!now || now.c === was.c || Math.abs(now.c - was.c) < 2 && Math.abs(now.c - was.c) > W.COLOURS - 2)) bad('wind: a colour that did not change enough', t);
+      if (c.type === 'big' && (!now || now.s < was.s * 1.5)) bad('wind: a thing not grown', t);
+      if (c.type === 'doze' && (!now || now.mood !== 'sleep' || was.mood === 'sleep')) bad('wind: a creature not dozing', t);
+      // taps a little off the spot find it, and only it
+      const r = C.RNG(t * 10 + i), a = r.f() * Math.PI * 2, x = c.x + Math.cos(a) * W.hit * 0.8, y = c.y + Math.sin(a) * W.hit * 0.8;
+      if (C.windHit(ch, ch.map(() => false), x, y) !== i) bad('wind: a tap near a change missed it', t, i);
+    });
+    const found = ch.map((c, i) => i < 2);
+    if (C.windHit(ch, found, ch[0].x, ch[0].y) !== -1 || !C.windFound(ch, found, ch[0].x, ch[0].y)) bad('wind: a found change found again', t);
+  }
+  console.log('what the wind moved', { pictures: T, changes: kinds });
+}
+
 if (fail) { console.log(fail + ' FAILED'); process.exit(1); }
 console.log('ALL CHECKS PASSED');

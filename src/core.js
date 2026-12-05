@@ -1785,6 +1785,62 @@ function hopMove(s, dx, dy) {
   return { land: true, on: u.p.kind };
 }
 
+/* ===== What the Wind Moved (4.3.3), a Zephyrmoth's second game: spot the five changes a gust made in the nest ===== */
+/* A picture is 1 wide and WIND.tall high. Things sit on it by their middle; creatures stand on their feet. Each change
+   has a spot, where a tap finds it. */
+const WIND = { tall: 0.62, secs: 60, more: 20, wrong: 3, changes: 5, goal: 10, gap: 0.17, hit: 0.1, things: 11, ground: 0.36,
+  SKY: ['star', 'leaf', 'lantern'], LOW: ['berry', 'flower', 'shroom', 'egg', 'pebble', 'leaf'], COLOURS: 6, CHANGES: ['gone', 'new', 'colour', 'big', 'doze'] };
+const windDist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+/* The nest as it was: the Glimmerkin and up to three littles on the ground, and things about them, none too close. */
+function windScene(seed, n, who) {
+  const W = WIND, r = RNG(seed * 13 + n * 977 + 5), out = [], free = p => windFree(out, p);
+  const m = Math.max(1, Math.min(4, who || 1));
+  for (let i = 0; i < m; i++) out.push({ k: 'who', i, x: (i + 0.5) / m * 0.84 + 0.08 + (r.f() - 0.5) * 0.04, y: W.tall * (0.74 + r.f() * 0.1), s: i ? 0.12 : 0.16, mood: 'happy' });
+  for (let tries = 0; out.length < m + W.things && tries < 800; tries++) {
+    const sky = r.chance(0.3), k = r.pick(sky ? W.SKY : W.LOW), s = 0.07 + r.f() * 0.03;
+    const p = { k, x: 0.07 + r.f() * 0.86, y: sky ? 0.06 + r.f() * (W.ground - 0.12) : W.ground + 0.04 + r.f() * (W.tall - W.ground - 0.09), s, c: r.int(0, W.COLOURS - 1) };
+    if (free(p)) out.push(p);
+  }
+  return out;
+}
+/* Where a thing can be tapped: its middle, or a creature's body above its feet. */
+const windSpot = o => o.k === 'who' ? { x: o.x, y: o.y - o.s * 0.45 } : { x: o.x, y: o.y };
+/* How far a thing reaches round its spot, and whether p has room among the others. */
+const windReach = o => o.k === 'who' ? o.s * 0.55 : o.s * 0.6;
+const windFree = (list, p) => list.every(o => !o.gone && windDist(windSpot(o), windSpot(p)) >= windReach(o) + windReach(p) + 0.02 || o.gone);
+/* The five changes, made on a copy: a thing gone, a thing blown in, a thing a new colour, a thing grown bigger, a
+   creature dozing off. Every spot is WIND.gap from every other, and inside the picture. */
+function windChanges(seed, n, scene) {
+  const W = WIND, r = RNG(seed * 31 + n * 401 + 9), after = scene.map(o => ({ ...o })), spots = [], changes = [];
+  const clear = p => p.x > 0.06 && p.x < 0.94 && p.y > 0.05 && p.y < W.tall - 0.04 && spots.every(q => windDist(p, q) >= W.gap);
+  for (let tries = 0; changes.length < W.changes && tries < 2000; tries++) {
+    const unused = W.CHANGES.filter(t => !changes.some(c => c.type === t)), type = r.pick(tries < 1500 && unused.length ? unused : W.CHANGES);
+    const things = after.map((o, i) => i).filter(i => after[i].k !== 'who' && !after[i].gone && !after[i].changed);
+    if (type === 'new') {
+      const sky = r.chance(0.3), p = { k: r.pick(sky ? W.SKY : W.LOW), x: 0.08 + r.f() * 0.84, y: sky ? 0.06 + r.f() * (W.ground - 0.12) : W.ground + 0.04 + r.f() * (W.tall - W.ground - 0.09), s: 0.08 + r.f() * 0.02, c: r.int(0, W.COLOURS - 1), added: true, changed: true };
+      if (!clear(p) || !windFree(after, p)) continue;
+      after.push(p); spots.push(p); changes.push({ type, x: p.x, y: p.y }); continue;
+    }
+    if (type === 'doze') {
+      const i = after.findIndex(o => o.k === 'who' && !o.changed); if (i < 0) continue; const o = after[i], p = windSpot(o); if (!clear(p)) continue;
+      o.mood = 'sleep'; o.changed = true; spots.push(p); changes.push({ type, x: p.x, y: p.y, i }); continue;
+    }
+    if (!things.length) continue; const i = r.pick(things), o = after[i], p = windSpot(o); if (!clear(p)) continue;
+    if (type === 'gone') o.gone = true;
+    else if (type === 'colour') o.c = (o.c + r.int(2, W.COLOURS - 2)) % W.COLOURS;
+    else { const big = { ...o, s: o.s * 1.6 }; if (!windFree(after.filter(q => q !== o), big)) continue; o.s = big.s; }
+    o.changed = true; spots.push(p); changes.push({ type, x: p.x, y: p.y, i });
+  }
+  return { after: after.filter(o => !o.gone), changes };
+}
+/* Which change a tap at (x, y) on either picture finds: the nearest not yet found within WIND.hit, or -1. */
+function windHit(changes, found, x, y) {
+  let best = -1, bd = WIND.hit; changes.forEach((ch, i) => { if (found[i]) return; const d = Math.hypot(ch.x - x, ch.y - y); if (d <= bd) { bd = d; best = i; } });
+  return best;
+}
+/* Was the tap on a change already found? Then it is neither right nor wrong. */
+const windFound = (changes, found, x, y) => changes.some((ch, i) => found[i] && Math.hypot(ch.x - x, ch.y - y) <= WIND.hit);
+
 if (typeof module !== 'undefined') module.exports = { PRISM_MIN, PRISM_SHARE, prismBalance, WEATHER_RATE, WEATHERS, weatherFor, TWO_WAYS_RATE, TWO_WAYS_FAR, quickWay, MOVER_RATE, MOVER_WILD, moverBare, moversFor, LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, POTION_RGB, POTION_WARM, POTION_ALL, potionColour, potionRight, potionWarmth, potionMarks, potionPick, MIRROR_W, MIRROR_H, mirrorBeam, mirrorBoard, POOL_SIZES, poolsPour, poolsLeast, poolsPuzzle, SONG_PADS, SONG_ROUNDS, stepTune, BOULDER_W, BOULDER_H, boulderPush, boulderReach, boulderDone, boulderSolve, boulderBoard, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };
 if (typeof module !== 'undefined') Object.assign(module.exports, { BOUNCE, bounceWall, bounceLeft, bounceNew, bounceLaunch, bounceStep });
 if (typeof module !== 'undefined') Object.assign(module.exports, { KITE, kiteNew, kiteStep, kiteTurn, kiteTaken, kiteDist, kiteStepSecs });
@@ -1793,3 +1849,4 @@ if (typeof module !== 'undefined') Object.assign(module.exports, { MERGE, MERGE_
 if (typeof module !== 'undefined') Object.assign(module.exports, { WHACK, whackPlan });
 if (typeof module !== 'undefined') Object.assign(module.exports, { PUTT, puttAt, puttStep, puttRoll, puttFar, puttShots, puttLeast, puttHole, puttPoints });
 if (typeof module !== 'undefined') Object.assign(module.exports, { HOP, hopLanes, hopLeft, hopSunk, hopUnder, hopNew, hopTick, hopMove });
+if (typeof module !== 'undefined') Object.assign(module.exports, { WIND, windDist, windScene, windSpot, windChanges, windHit, windFound });
