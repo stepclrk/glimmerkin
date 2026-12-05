@@ -48,12 +48,15 @@ function drawStarlitEgg(c, x, y, s, t, warm) {
   c.fillStyle = '#fffbe6'; for (const [a, b, q, sp] of [[-0.08, -0.12, 0.06, 1], [0.1, 0.05, 0.045, -1.3], [-0.05, 0.16, 0.035, 0.8]]) { starPath(c, a * s, b * s, q * s, q * s * 0.4, 4, t * sp); c.fill(); }
   c.restore();
 }
-/* Where the elder rests: on a cloud cushion behind the nest, on the side away from the vase; nearer the Glimmerkin
-   while it sleeps. */
+/* Where the elder rests: once the nest has its rooms (4.3.7), in its own chair in the sleeping nook (4.3.12), so the
+   middle of the nest is the Glimmerkin's. Before then, on a cloud cushion behind the nest, on the side away from the
+   vase; nearer the Glimmerkin while it sleeps. */
+const elderInNook = () => !!elder() && roomsOpen();
 function elderSpot(H) { const p = S.pet; return p.asleep ? { x: H.cx + H.petS * 0.86, y: H.gy - H.ry * 0.35 } : { x: Math.min(H.cx + H.rx * 0.74, VW - H.petS * 0.4), y: H.gy - H.baseS * 0.62 }; }
 function elderEnt(c, H, dt) {
   const e = elder(); if (!e) { H.elder = null; return null; }
-  const want = elderSpot(H), E = H.elder && H.elder.seed === e.seed ? H.elder : (H.elder = { seed: e.seed, look: petLook(e), x: want.x, y: want.y, purr: 0 });
+  if (elderInNook()) { elderOf(H, e).nook = true; return null; }   // drawn by the nook instead
+  const want = elderSpot(H), E = elderOf(H, e, want); E.nook = false; H.elderChair = null;
   E.x = lerp(E.x, want.x, Math.min(1, dt * 1.5)); E.y = lerp(E.y, want.y, Math.min(1, dt * 1.5)); E.s = H.petS * 0.75; E.purr = Math.max(0, E.purr - dt);
   return { y: E.y, draw: () => {
     const bob = Math.sin(T * 0.9) * 2, cy = E.y + bob, w = E.s * 0.62;
@@ -62,7 +65,19 @@ function elderEnt(c, H, dt) {
     drawCreature(c, E.look, E.x, cy - w * 0.06, E.s, T + 3, { mood: S.pet.asleep ? 'sleep' : E.purr > 0 ? 'happy' : 'idle', look: { x: -0.5, y: 0.1 }, noShadow: true, glow: 0.3 });
   } };
 }
-function elderAt(H, pt) { const E = H.elder; return E && Math.abs(pt.x - E.x) < E.s * 0.45 && pt.y > E.y - E.s * 1.05 && pt.y < E.y + E.s * 0.15; }
+function elderOf(H, e, at) { return H.elder && H.elder.seed === e.seed ? H.elder : (H.elder = { seed: e.seed, look: petLook(e), x: at ? at.x : 0, y: at ? at.y : 0, s: H.petS * 0.75, purr: 0 }); }
+/* The elder's chair in the sleeping nook, left of the window: it dozes there, and wakes for a tap. */
+function drawElderChair(c, H, A, dt) {
+  const e = elder(); if (!e || !elderInNook()) { H.elderChair = null; return; }
+  const E = elderOf(H, e), s = clamp(H.baseS * 0.5, 44, 80), x = Math.max(s * 0.7, VW * 0.17), y = A.top + A.h * 0.29;
+  E.x = x; E.y = y; E.s = s * 0.8; E.purr = Math.max(0, E.purr - dt); H.elderChair = { x, y: y - s * 0.3, rx: s * 0.62, ry: s * 0.6 };
+  c.fillStyle = '#6e4a2c'; rrect(c, x - s * 0.62, y - s * 0.85, s * 1.24, s * 0.95, s * 0.2); c.fill();
+  c.fillStyle = '#4a301b'; c.fillRect(x - s * 0.5, y + s * 0.06, s * 0.1, s * 0.3); c.fillRect(x + s * 0.4, y + s * 0.06, s * 0.1, s * 0.3);
+  c.fillStyle = '#c0607a'; c.beginPath(); c.ellipse(x, y + 2, s * 0.66, s * 0.16, 0, 0, TAU); c.fill();
+  drawCreature(c, E.look, x, y, E.s, T + 3, { mood: E.purr > 0 ? 'happy' : 'sleep', look: { x: 0.3, y: 0 }, noShadow: true, glow: 0.3 });
+  roomText(c, e.name + ', the elder', x, y + s * 0.42, 11, 'rgba(255,230,190,.7)');
+}
+function elderAt(H, pt) { const E = H.elder; return E && !E.nook && Math.abs(pt.x - E.x) < E.s * 0.45 && pt.y > E.y - E.s * 1.05 && pt.y < E.y + E.s * 0.15; }
 function strokeElder() {
   const H = home, E = H.elder; if (!E) return; E.purr = 1; H.strokes++;
   parts.push({ x: H.ptr ? H.ptr.x : E.x, y: (H.ptr ? H.ptr.y : E.y - E.s) - 14, vx: rnd(-20, 20), vy: -60, g: 0, life: 0, max: 0.9, kind: 'heart', h: 340, size: 6 });

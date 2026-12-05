@@ -65,8 +65,8 @@ async def main():
           reg: [S.reg.i, S.reg.n, S.reg.most], built: S.reg.built.length, littles: S.littles.length === window.__before.littles, dust: S.dust, tools: S.tools, chimes: S.chimes,
           bed: S.garden.beds[2] && S.garden.beds[2].el, garden: gardenSeed() === window.__before.garden, soils: JSON.stringify(gardenMap(0).soils) === window.__before.soils,
           quarter: quarterOpen(5), order: S.reg.order && S.reg.order.join() === journeyOrder(S.pet.seed).join() && S.reg.order[0] === 'mossroot', quarters: S.reg.quarters.join() === JOURNEY_FIXED.join(), unlocked: unlocked('family'), hud: document.getElementById('stage-tag').textContent, sheet: document.querySelector('#sheet h2').textContent })"""))
-        await ev("closeSheet()")
-        await page.wait_for_function("home.elder && home.elder.x > 0")
+        await ev("closeSheet(); S.quests = 15")   # before the rooms of the nest open, the elder rests at the nest itself
+        await page.wait_for_function("home.elder && home.elder.x > 0 && !home.elder.nook")
         await page.wait_for_timeout(600)
         await page.screenshot(path=SHOTS + '/f4_elder.png')
         # the elder can be tapped and stroked
@@ -76,6 +76,15 @@ async def main():
         rec('elder hit', await ev("homeHit({x: %f, y: %f})" % (ep['x'], ep['y'])))
         await page.mouse.click(ep['x'], ep['y']); await page.wait_for_timeout(150)
         rec('elder tap', await ev("document.getElementById('toast').textContent"))
+        # once the rooms are open it has a chair in the sleeping nook instead (4.3.12)
+        await ev("S.quests = 40; document.getElementById('toast').textContent = ''; roomGo(1)")
+        await page.wait_for_function("home.roomX === 1 && home.elderChair", timeout=4000)
+        await page.screenshot(path=SHOTS + '/f4b_elder_nook.png')
+        ch = await ev("({ x: home.elderChair.x, y: home.elderChair.y })")
+        rec('elder nook', await ev("({ nest: homeHit({x: %f, y: %f}), nook: home.elder.nook })" % (ep['x'], ep['y'])))
+        await page.mouse.click(ch['x'], ch['y']); await page.wait_for_timeout(150)
+        rec('elder nook tap', await ev("document.getElementById('toast').textContent"))
+        await ev("roomGo(0, true)")
         # its form comes from its own travels, not the family's
         rec('own form', await ev("(() => { S.pet.diet = {}; S.pet.ate = {}; S.pet.visits = { stonesong: 8 }; S.j.biomes.emberfall = 99; return formFor(S.pet, formVisits()); })()"))
         # a trick the elder knows takes three tries
@@ -112,6 +121,7 @@ finish([('no page errors', not R['errors']),
         ('the HUD names the generation', h['hud'].startswith('Gen 2')),
         ('a later generation\'s worlds go deeper, at most two steps', R['depth'] == [1, 2]),
         ('the elder rests at the nest and answers a tap', R['elder hit'] == {'k': 'elder'} and 'elder' in R['elder tap']),
+        ('with the rooms open the elder has a chair in the nook, and answers a tap there', R['elder nook']['nook'] is True and (R['elder nook']['nest'] or {}).get('k') != 'elder' and 'elder' in R['elder nook tap']),
         ('the new form comes from its own visits', R['own form'] == 'stone'),
         ('a trick the elder knows takes three tries', R['tricks'] == {'spin': 3, 'bow': 5, 'leap': 5}),
         ('a heart beaten again adds a star', R['again']['stars'] == {'emberfall': 1} and R['again']['most'] == 6 and R['again']['regions'] == 6 and any('A star' in l for l in R['again']['lines']) and not any('quarter' in l for l in R['again']['lines'])),

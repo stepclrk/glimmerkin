@@ -18,7 +18,7 @@ function rebuildHome() {
 function layoutHome() {
   const H = home; if (!H.look) return;
   const top = topIn + 8, bot = VH - botIn - 8 - (H.lift || 0), ah = bot - top;   // while feeding, the nest fits above the berry tray
-  H.cx = VW / 2; H.gy = top + ah * 0.64; H.baseS = clamp(Math.min(VW * 0.36, ah * 0.29), 70, 190); H.petS = H.baseS * [0.74, 0.87, 1, 1.08][H.look.stage];
+  H.cx = VW / 2; H.gy = top + ah * 0.64; H.baseS = clamp(Math.min(VW * 0.36, ah * 0.29), 70, 190); H.petS = H.baseS * PET_SIZE[H.look.stage];
   H.rx = Math.min(VW * 0.47, 250); H.ry = H.rx * 0.2;
   // the party stands on the nest; resting littles sit on floating perches, one each, then two to a perch
   const rest = H.lits.filter(f => !S.party.includes(f.l.id)), bs = H.baseS, yU = H.gy + H.ry + bs * 0.42, yL = Math.max(yU + bs * 0.34, Math.min(H.gy + H.ry + bs * 0.92, bot - bs * 0.1));
@@ -54,7 +54,9 @@ function seatResting(rest) {
   left.slice().forEach((f, j) => take(f, j % 4, 0));   // more than eight: they share
   return seats;
 }
-const PARTY_ANG = [200, 340, 55];   // back left, back right, and front right of the Glimmerkin: the music box has the front left
+const PARTY_ANG = [172, 8, 48];   // either side of the Glimmerkin, where it does not hide them, and front right: the music box has the front left
+/* The Glimmerkin's size at each stage, against the nest's base size: it still grows, but leaves room around it (4.3.12). */
+const PET_SIZE = [0.74, 0.85, 0.92, 0.96];
 const PERCH_FILL = [0, 1, 2, 3, 2, 3, 0, 1];   // one little to each perch first; the lower, nearer perches take a second one first
 /* A floating stone with a mossy top, for littles who are resting. */
 function drawPerch(c, x, y, w, t, ph) {
@@ -583,7 +585,7 @@ function homeHit(pt) {
   if (near(H.gbubble, 24)) return { k: 'game' };
   const of = S.offer && litOf(S.offer.id); if (of && Math.hypot(pt.x - of.x, pt.y - (of.y - H.baseS * 0.25)) < H.baseS * 0.3) return { k: 'lit', id: of.l.id };   // the little holding up a keepsake
   if (near(H.vasePos, 22)) return { k: 'vase' };
-  if (elderAt(H, pt) && !(Math.abs(pt.x - H.cx) < H.petS * 0.4)) return { k: 'elder' };
+  if (elderAt(H, pt) && !(Math.abs(pt.x - H.cx) < H.petS * 0.4)) return { k: 'elder' };   // only while the rooms are shut: then it sits in the nook
   if (nbDropAt(H, pt) && !(Math.abs(pt.x - H.cx) < H.petS * 0.4)) return { k: 'nbv' };   // a neighbour's Glimmerkin dropping by
   const gi = nbGuestAt(H, pt); if (gi >= 0) return { k: 'guest', i: gi };   // a neighbour's little staying the night
   if (Math.abs(pt.x - H.cx - touchDx()) < H.petS * 0.58 && pt.y > H.gy - H.petS * 1.25 && pt.y < H.gy + H.petS * 0.12) return { k: 'pet' };
