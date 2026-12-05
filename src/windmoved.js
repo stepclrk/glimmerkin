@@ -25,8 +25,8 @@ GAMES.diff = {
   name: 'What the Wind Moved', kind: 'gale', rule: 'Spot',
   line: 'A gust blows through the nest and changes five things. Spot them before the time is up.',
   hint: 'A gust blew through the nest. Tap the five things that changed, on either picture.',
-  ends: 'The game ends when the time runs out.',
-  text: 'Two pictures of your nest, with your Glimmerkin and your littles: before, and after a gust blew through. Five things changed: something gone, something blown in, something a new colour, something grown bigger, or someone dozing off. Tap a change on either picture to ring it. A wrong tap takes three seconds off the clock. Find all five and another gust comes, with twenty seconds more. You have a minute. Find 10 to reach the goal.',
+  ends: 'The game ends when all three gusts are spotted, or when the time runs out.',
+  text: 'Two pictures of your nest, with your Glimmerkin and your littles: before, and after a gust blew through. Five things changed: something gone, something blown in, something a new colour, something grown bigger, or someone dozing off. Tap a change on either picture to ring it. A wrong tap takes three seconds off the clock. Find all five and the next gust comes, with twenty seconds more; spot all three gusts to finish. You have a minute to start. Find 10 to reach the goal.',
   icon(c, x, y, r) {
     for (const [dx, a] of [[-0.45, 1], [0.45, 0.85]]) { c.fillStyle = 'rgba(120,180,230,' + a + ')'; rrect(c, x + dx * r - r * 0.4, y - r * 0.5, r * 0.8, r, r * 0.15); c.fill(); }
     c.fillStyle = hsl(0, 70, 55); c.beginPath(); c.arc(x - r * 0.45, y + r * 0.1, r * 0.16, 0, TAU); c.fill(); c.fillStyle = hsl(200, 70, 55); c.beginPath(); c.arc(x + r * 0.45, y + r * 0.1, r * 0.16, 0, TAU); c.fill();
@@ -52,7 +52,8 @@ GAMES.diff = {
     if (i >= 0) {
       b.found[i] = true; b.score++; sfx('pick'); const ch = b.changes[i]; for (const py of b.py) burst(b.px + ch.x * k, py + ch.y * k, 8, 120, { kind: 'star', v: 80, size: 3 });
       bonusCount(this.left(b));
-      if (b.found.every(Boolean)) { b.extra += WIND.more; b.next = T; sfx('skill'); bonusHint('All five! Another gust is coming, with twenty seconds more.'); }
+      if (b.found.every(Boolean) && b.n + 1 >= WIND.gusts) { b.done = T; sfx('win'); bonusHint('All three gusts spotted! ' + this.best(b.score).replace(/^\w/, m => m.toUpperCase()) + '.'); }
+      else if (b.found.every(Boolean)) { b.extra += WIND.more; b.next = T; sfx('skill'); bonusHint('All five! The next gust is coming, with twenty seconds more.'); }
       else { const n = b.found.filter(Boolean).length; bonusHint(n + ' of 5 found in this picture.'); }
       return;
     }
@@ -86,7 +87,7 @@ GAMES.diff = {
     const py = b.y + 4; c.fillStyle = 'rgba(255,255,255,.08)'; rrect(c, b.x + 16, py, b.w - 32, 54, 14); c.fill();
     c.font = '800 13px Nunito, system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillStyle = '#fff1cf'; c.fillText(b.score >= WIND.goal ? 'Spotted ' + b.score + '. Keep going!' : 'Spotted ' + b.score + ' of ' + WIND.goal, b.x + 32, py + 16);
     const mw = b.w - 150; c.fillStyle = 'rgba(255,255,255,.14)'; rrect(c, b.x + 32, py + 30, mw, 11, 6); c.fill(); c.fillStyle = hsl(168, 70, 55); rrect(c, b.x + 32, py + 30, Math.max(11, mw * Math.min(1, b.score / WIND.goal)), 11, 6); c.fill();
-    c.fillStyle = '#bfe8ff'; c.font = '800 11px Nunito, system-ui, sans-serif'; c.textAlign = 'center'; c.fillText('Gust ' + (b.n + 1), b.x + b.w - 66, py + 15);
+    c.fillStyle = '#bfe8ff'; c.font = '800 11px Nunito, system-ui, sans-serif'; c.textAlign = 'center'; c.fillText('Gust ' + (b.n + 1) + ' of ' + WIND.gusts, b.x + b.w - 66, py + 15);
     const got = b.found.filter(Boolean).length; for (let i = 0; i < WIND.changes; i++) { c.fillStyle = i < got ? '#9fe89a' : 'rgba(255,255,255,.2)'; c.beginPath(); c.arc(b.x + b.w - 96 + i * 15, py + 35, 5, 0, TAU); c.fill(); }
     this.drawPicture(b, c, b.py[0], b.before, 'Before');
     this.drawPicture(b, c, b.py[1], b.after, 'After the gust');

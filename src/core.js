@@ -1507,7 +1507,7 @@ function bounceStep(s, dt) {
    the tail one longer; three caught of one colour running together are a gust, worth two more. The sky wraps round at
    its edges. A storm cloud comes with every fifth ribbon, never near the kite. Flying into the tail or a cloud brings
    the kite down, and the game is over. It flies a little quicker with every ribbon. */
-const KITE = { cols: 9, rows: 12, len: 3, step: 0.32, quick: 0.008, fastest: 0.16, goal: 20, cloudEvery: 5, clouds: 4, gust: 2 };
+const KITE = { cols: 9, rows: 12, len: 3, step: 0.4, quick: 0.006, fastest: 0.22, goal: 20, cloudEvery: 5, clouds: 4, gust: 2 };
 const kiteKey = (x, y) => y * KITE.cols + x;
 function kiteNew(seed) {
   const K = KITE, x = K.cols >> 1, body = []; for (let i = 0; i < K.len; i++) body.push([x, K.rows - 3 + i]);
@@ -1648,13 +1648,13 @@ function mergeMove(s, dir) {
    and duck back if nobody taps them; now and then a little pops up instead. A tap calms a gloom. Booping a little takes
    two seconds off the clock. Five glooms slipping back down ends the game early; otherwise it lasts a minute. The plan
    of who pops up where and when is made from the seed: never two in one burrow at once, never more than three up. */
-const WHACK = { holes: 9, secs: 60, slips: 5, goal: 60, boop: 2, most: 3, little: 0.18 };
+const WHACK = { holes: 9, secs: 60, slips: 5, goal: 45, boop: 2, most: 3, little: 0.18 };
 function whackPlan(seed) {
   const r = RNG(seed), W = WHACK, pops = []; let t = 0.6;
   while (t < W.secs) {
-    const u = t / W.secs, up = 1.25 - 0.7 * u, busy = new Set(pops.filter(p => p.t + p.up + 0.25 > t).map(p => p.h)), live = pops.filter(p => p.t + p.up > t).length;
+    const u = t / W.secs, up = 1.6 - 0.6 * u, busy = new Set(pops.filter(p => p.t + p.up + 0.25 > t).map(p => p.h)), live = pops.filter(p => p.t + p.up > t).length;
     if (live < W.most) { const free = [...Array(W.holes).keys()].filter(h => !busy.has(h)); if (free.length) pops.push({ t, h: r.pick(free), who: r.chance(W.little) ? 'little' : 'gloom', up: up * (0.85 + r.f() * 0.3) }); }
-    t += (0.8 - 0.45 * u) * (0.75 + r.f() * 0.5);
+    t += (0.85 - 0.4 * u) * (0.75 + r.f() * 0.5);
   }
   return pops;
 }
@@ -1730,17 +1730,19 @@ const puttPoints = (par, strokes, up) => up ? 0 : strokes === 1 ? 5 : Math.max(0
    sits on one log, and landing on it is a splash. Drifting off the edge, landing in the water, or a pad dipping under
    is a splash: the little swims back to the near bank. Every little home brings the next; four home is a crossing, and
    the next drifts quicker. Three splashes end the game. */
-const HOP = { cols: 9, rows: 8, homes: [1, 3, 5, 7], water: [1, 2, 3, 5, 6], splashes: 3, goal: 8, track: 8, sink: 1.0, every: 4.2, warn: 0.6, faster: 1.15 };
+const HOP = { cols: 9, rows: 8, homes: [1, 3, 5, 7], water: [1, 2, 3, 5, 6], splashes: 3, goal: 8, crossings: 2, track: 8, sink: 1.0, every: 4.2, warn: 0.6, faster: 1.25, reach: 0.4 };
 function hopLanes(seed, n) {
   const r = RNG(seed * 7 + n * 101 + 3), H = HOP, lanes = {};
   H.water.forEach((row, i) => {
-    const dir = i % 2 ? 1 : -1, logs = row === 1 || row === 3 || row === 6, speed = Math.min(2, (0.4 + r.f() * 0.3) * Math.pow(H.faster, n)), plats = [];
+    const dir = i % 2 ? 1 : -1, logs = row === 1 || row === 3 || row === 6, speed = (0.3 + r.f() * 0.2) * Math.pow(H.faster, n), plats = [];
     /* The lane loops round a track at least as long as the brook plus HOP.track hidden past its ends, and just long
        enough that the gap where it joins up is an ordinary one. */
     let x = 0;
     while (x < H.cols + H.track) {
-      const len = logs ? r.int(3, 4) : 1, kind = logs ? 'log' : r.chance(0.3) ? 'frog' : 'pad';
-      plats.push({ x0: x, len, kind, ph: r.f() * H.every }); x += len + (logs ? r.int(1, 2) : r.chance(0.6) ? 1 : 0) + (logs ? 0 : 1);
+      /* Logs are 3 or 4 long; lily pads float in clumps of 2 or 3. A clump dips now and then only from the second
+         crossing, and never with a frog on it. */
+      const len = r.int(logs ? 3 : 2, logs ? 4 : 3), kind = logs ? 'log' : r.chance(0.3) ? 'frog' : n > 0 && r.chance(0.6) ? 'pad' : 'lily';
+      plats.push({ x0: x, len, kind, ph: r.f() * H.every }); x += len + r.int(1, 2);
     }
     lanes[row] = { row, dir, speed, plats, L: x };
   });
@@ -1753,8 +1755,9 @@ const hopLeft = (lane, p, t) => { const L = lane.L, v = ((p.x0 + lane.dir * lane
 const hopSunk = (p, t, warn) => { if (p.kind !== 'pad') return false; const ph = (t + p.ph) % HOP.every; return ph >= HOP.every - HOP.sink - (warn ? HOP.warn : 0); };
 /* What a little landing at x in this lane at time t stands on: the platform (or null for water), and whether it is the
    gloom's spot. */
-function hopUnder(lane, x, t) {
-  for (let k = 0; k < lane.plats.length; k++) { const p = lane.plats[k], a = hopLeft(lane, p, t); if (x >= a - 0.1 && x <= a + p.len + 0.1) { const gloom = lane.gloom === k && x < a + 1; return { p, k, a, gloom }; } }
+function hopUnder(lane, x, t, reach) {
+  const e = reach || 0.1;
+  for (let k = 0; k < lane.plats.length; k++) { const p = lane.plats[k], a = hopLeft(lane, p, t); if (x >= a - e && x <= a + p.len + e) { const gloom = lane.gloom === k && x < a + 1; return { p, k, a, gloom }; } }
   return null;
 }
 function hopNew(seed) { return { seed, cross: 0, lanes: hopLanes(seed, 0), t: 0, row: HOP.rows - 1, x: HOP.cols / 2, homes: HOP.homes.map(() => false), home: 0, splashes: 0, over: false }; }
@@ -1775,20 +1778,25 @@ function hopMove(s, dx, dy) {
   if (row === 0) {
     let i = -1; H.homes.forEach((c, k) => { if (!s.homes[k] && Math.abs(x - (c + 0.5)) <= 1 && (i < 0 || Math.abs(x - (c + 0.5)) < Math.abs(x - (H.homes[i] + 0.5)))) i = k; }); if (i < 0) return { blocked: true };
     s.homes[i] = true; s.home++; s.row = H.rows - 1; s.x = H.cols / 2; const out = { home: i };
-    if (s.homes.every(Boolean)) { s.cross++; s.lanes = hopLanes(s.seed, s.cross); s.homes = H.homes.map(() => false); out.crossed = s.cross; }
+    if (s.homes.every(Boolean)) {
+      s.cross++; out.crossed = s.cross;
+      if (s.cross >= H.crossings) { s.over = true; s.won = true; out.won = true; } else { s.lanes = hopLanes(s.seed, s.cross); s.homes = H.homes.map(() => false); }
+    }
     return out;
   }
   const lane = s.lanes[row];
   if (!lane) { x = Math.floor(x) + 0.5; s.row = row; s.x = Math.min(H.cols - 0.5, Math.max(0.5, x)); return { land: true }; }
-  const u = hopUnder(lane, x, s.t); s.row = row; s.x = x;
-  if (!u) return hopSplash(s, 'water'); if (u.gloom) return hopSplash(s, 'gloom'); if (hopSunk(u.p, s.t)) return hopSplash(s, 'dip');
+  /* A hop that lands near a log or pad lands on it: within HOP.reach of its end is close enough, and the little
+     steps onto it. */
+  const u = hopUnder(lane, x, s.t, H.reach); s.row = row; s.x = u ? Math.min(u.a + u.p.len - 0.5, Math.max(u.a + 0.5, x)) : x;
+  if (!u) return hopSplash(s, 'water'); if (u.gloom && s.x < u.a + 1) return hopSplash(s, 'gloom'); if (hopSunk(u.p, s.t)) return hopSplash(s, 'dip');
   return { land: true, on: u.p.kind };
 }
 
 /* ===== What the Wind Moved (4.3.3), a Zephyrmoth's second game: spot the five changes a gust made in the nest ===== */
 /* A picture is 1 wide and WIND.tall high. Things sit on it by their middle; creatures stand on their feet. Each change
    has a spot, where a tap finds it. */
-const WIND = { tall: 0.62, secs: 60, more: 20, wrong: 3, changes: 5, goal: 10, gap: 0.17, hit: 0.1, things: 11, ground: 0.36,
+const WIND = { tall: 0.62, gusts: 3, secs: 60, more: 20, wrong: 3, changes: 5, goal: 10, gap: 0.17, hit: 0.1, things: 11, ground: 0.36,
   SKY: ['star', 'leaf', 'lantern'], LOW: ['berry', 'flower', 'shroom', 'egg', 'pebble', 'leaf'], COLOURS: 6, CHANGES: ['gone', 'new', 'colour', 'big', 'doze'] };
 const windDist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 /* The nest as it was: the Glimmerkin and up to three littles on the ground, and things about them, none too close. */

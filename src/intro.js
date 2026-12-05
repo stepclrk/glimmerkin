@@ -32,6 +32,7 @@ function openUnlocks(due, then) {
 /* What's new: for players who were here before a change, shown once. Each entry has the news version it came in,
    and is left out while the thing it tells of is still locked: the unlock sheet tells of it later. */
 const NEWS = [
+  { v: 87, need: 'games', icon: 'game:hop', title: 'Little games you can finish', text: 'Brook Hop is gentler: lily pads float in clumps, a hop near a log lands on it, and two crossings finish the game. What the Wind Moved finishes after three gusts, Peekaboo after three rounds, Gloom Peek\'s glooms stay up longer, and Kite Tail flies a little slower.' },
   { v: 86, need: 'games', icon: 'game:diff', title: 'What the Wind Moved', text: 'Zephyrmoths have a second little game: a gust blows through a picture of your nest, with your Glimmerkin and your littles, and changes five things. Spot them before the minute is up; five found bring another gust and more time.' },
   { v: 85, need: 'games', icon: 'game:hop', title: 'Brook Hop', text: 'Puddlefins have a second little game: hop across the brook on drifting logs and lily pads, and bring the littles home to the four burrows. Three splashes end the game, and every crossing drifts a little faster.' },
   { v: 84, need: 'games', icon: 'game:putt', title: 'Pebble Putt', text: 'Pebblits have a second little game: mini golf over six holes of hedges and ponds. Pull back and let go to roll the pebble into the burrow, bouncing off the littles on the lawn. Two holes picked up end the round early.' },

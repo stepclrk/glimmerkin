@@ -124,6 +124,13 @@ async def main():
         miss = await ev("() => { const c = BW.s.cards, a = 0, b = c.findIndex((q, k) => k && q.f !== c[0].f); return [a, b]; }")
         await tap(miss[0]); await tap(miss[1])
         pk['end'] = await results('peek')
+        # clearing the third round finishes the game
+        await start('peek', 'glow')
+        await ev("() => { const s = BW.s; s.round = 2; peekDeal(s); GAMES.peek.deal(BW); s.cards.forEach(q => { q.done = true; }); const k = s.cards.findIndex((q, j) => j && q.f === s.cards[0].f); s.cards[0].done = false; s.cards[k].done = false; s.found = 23; }")
+        last = await ev("() => { const s = BW.s, a = s.cards.findIndex(q => !q.done); return [a, s.cards.findIndex((q, k) => k !== a && !q.done)]; }")
+        await tap(last[0]); await tap(last[1])
+        pk['won'] = {'hint': await ev("() => document.querySelector('#q-hint').textContent")}
+        pk['won'].update(await results('peek'))
         rec('peek', pk)
 
         # Seed to Starfruit: a swipe slides and grows two of a kind, a swipe that moves nothing does nothing, two
@@ -228,6 +235,12 @@ async def main():
         await ev(SPLASH); await page.mouse.click(mid['x'], mid['y']); await page.wait_for_function("() => BW.s.splashes === 2", timeout=4000)
         await ev(SPLASH); await page.mouse.click(mid['x'], mid['y'])
         ho['end'] = await results('hop')
+        # four home on the second crossing finish the game
+        await start('hop', 'tide')
+        await ev("() => { const s = BW.s; s.cross = 1; s.lanes = hopLanes(s.seed, 1); s.lanes[1] = { row: 1, dir: 1, speed: 0, L: 20, plats: [{ x0: HOP.track / 2, len: HOP.cols, kind: 'log', ph: 0 }] }; s.homes = [true, true, false, true]; s.home = 7; s.row = 1; s.x = 5.5; BW.go = true; }")
+        await page.mouse.move(mid['x'], mid['y']); await page.mouse.down(); await page.mouse.move(mid['x'], mid['y'] - 50, steps=4); await page.mouse.up(); await page.wait_for_timeout(80)
+        ho['won'] = await ev("() => ({ won: BW.s.won, over: BW.s.over, home: BW.s.home, hint: document.querySelector('#q-hint').textContent })")
+        ho['won']['end'] = await results('hop')
         rec('hop', ho)
 
         # What the Wind Moved: a tap on a change rings it on either picture, a wrong tap costs three seconds, a change
@@ -252,6 +265,13 @@ async def main():
         wi['next'] = await ev("() => ({ found: BW.found.filter(Boolean).length, changes: BW.changes.length })")
         await ev("() => { BW.clock = WIND.secs + BW.extra; }")
         wi['end'] = await results('diff')
+        # spotting all of the third gust finishes the game
+        await start('diff', 'gale')
+        await ev("() => { BW.go = true; BW.n = 2; GAMES.diff.picture(BW); BW.score = 10; }")
+        for i in range(5):
+            pi = await ev(AT, [i, 1]); await page.mouse.click(pi['x'], pi['y']); await page.wait_for_timeout(60)
+        wi['won'] = await ev("() => ({ hint: document.querySelector('#q-hint').textContent, done: !!BW.done, n: BW.n })")
+        wi['won']['end'] = await results('diff')
         rec('diff', wi)
 
         await b.close()
@@ -296,20 +316,23 @@ async def main():
         ('the next hole follows', R['putt']['next']['n'] == 1 and R['putt']['next']['strokes'] == 0 and R['putt']['next']['count'] == 'Hole 2 of 6'),
         ('a pond puts the pebble back with a stroke more', R['putt']['pond']['strokes'] == 2 and R['putt']['pond']['back'] and 'pond' in R['putt']['pond']['hint']),
         ('two holes picked up end Pebble Putt with its score', 'Pebble Putt' in R['putt']['end']['text'] and 'over 3 holes' in R['putt']['end']['text']),
-        ('Brook Hop has its frame', R['hop']['frame']['name'] == 'Brook Hop' and R['hop']['frame']['rule'] == 'Hop' and R['hop']['frame']['count'] == 'Crossing 1'),
+        ('Brook Hop has its frame', R['hop']['frame']['name'] == 'Brook Hop' and R['hop']['frame']['rule'] == 'Hop' and R['hop']['frame']['count'] == 'Crossing 1 of 2'),
         ('a tap hops forward onto a log', R['hop']['tap']['row'] == 6 and R['hop']['tap']['played']),
         ('a swipe hops sideways', R['hop']['right']['row'] == 6 and abs(R['hop']['right']['x'] - R['hop']['tap']['x'] - 1) < 0.01),
         ('a hop up from the last lane lands in the nearest burrow', R['hop']['home']['homes'] == [False, True, False, False] and R['hop']['home']['home'] == 1 and R['hop']['home']['row'] == 7 and 'Home' in R['hop']['home']['hint']),
         ('open water is a splash, back to the near bank', R['hop']['splash']['splashes'] == 1 and R['hop']['splash']['row'] == 7 and not R['hop']['splash']['over'] and '2 splashes left' in R['hop']['splash']['hint']),
-        ('four home start a faster crossing with a gloom', R['hop']['cross']['cross'] == 1 and R['hop']['cross']['homes'] == 0 and R['hop']['cross']['home'] == 2 and R['hop']['cross']['gloom'] and R['hop']['cross']['count'] == 'Crossing 2' and R['hop']['cross']['moving']),
+        ('four home start the second, faster crossing with a gloom', R['hop']['cross']['cross'] == 1 and R['hop']['cross']['homes'] == 0 and R['hop']['cross']['home'] == 2 and R['hop']['cross']['gloom'] and R['hop']['cross']['count'] == 'Crossing 2 of 2' and R['hop']['cross']['moving']),
         ('the third splash ends Brook Hop with its score', 'Brook Hop' in R['hop']['end']['text'] and '2 littles home' in R['hop']['end']['text'] and R['hop']['end']['best'] == 2),
         ('What the Wind Moved has its frame', R['diff']['frame']['name'] == 'What the Wind Moved' and R['diff']['frame']['rule'] == 'Spot' and R['diff']['frame']['count'] == '1:00 left' and R['diff']['who'] >= 2),
         ('a tap on a change in the after picture finds it', R['diff']['after']['found'][0] and R['diff']['after']['score'] == 1 and R['diff']['after']['played']),
         ('a tap on the before picture finds one too', R['diff']['before']['found'][1] and R['diff']['before']['score'] == 2),
         ('a wrong tap costs three seconds', R['diff']['wrong']['lost'] == 3 and R['diff']['wrong']['score'] == 2 and 'three seconds' in R['diff']['wrong']['hint'].lower()),
         ('a change already found does nothing more', R['diff']['again']['lost'] == 3 and R['diff']['again']['score'] == 2),
-        ('five found bring another gust with twenty seconds more', R['diff']['five']['score'] == 5 and R['diff']['five']['extra'] == 20 and 'Another gust' in R['diff']['five']['hint'] and R['diff']['next']['found'] == 0 and R['diff']['next']['changes'] == 5),
+        ('five found bring the next gust with twenty seconds more', R['diff']['five']['score'] == 5 and R['diff']['five']['extra'] == 20 and 'next gust' in R['diff']['five']['hint'] and R['diff']['next']['found'] == 0 and R['diff']['next']['changes'] == 5),
         ('the clock ends What the Wind Moved with its score', 'What the Wind Moved' in R['diff']['end']['text'] and '5 changes spotted' in R['diff']['end']['text'] and R['diff']['end']['best'] == 5),
+        ('clearing the third round finishes Peekaboo', 'All three rounds' in R['peek']['won']['hint'] and '24 pairs found' in R['peek']['won']['text']),
+        ('four home on the second crossing finish Brook Hop', R['hop']['won']['won'] and R['hop']['won']['over'] and R['hop']['won']['home'] == 8 and 'Both crossings' in R['hop']['won']['hint'] and '8 littles home, 2 crossings done' in R['hop']['won']['end']['text']),
+        ('spotting all of the third gust finishes What the Wind Moved', R['diff']['won']['done'] and R['diff']['won']['n'] == 2 and 'All three gusts' in R['diff']['won']['hint'] and '15 changes spotted' in R['diff']['won']['end']['text']),
         ('no errors', not errs),
     ]
     if errs: print('errors:', errs[:5])

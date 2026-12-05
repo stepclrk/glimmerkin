@@ -10,8 +10,8 @@ GAMES.peek = {
   name: 'Peekaboo', kind: 'glow', rule: 'Pairs',
   line: 'Your littles hide in pairs under leaves. Turn two at a time to find each one\'s twin.',
   hint: 'Tap a leaf to peek under it, then another. Two the same stay found.',
-  ends: 'The game ends when the misses run out.',
-  text: 'Littles hide in pairs under the leaves: your own, and a few visitors. Tap a leaf to peek, then another. Two the same stay found; two that differ cost a miss and hide again. Watch out for the cheeky one: the first time it hides again, it swaps places with another leaf, and you can see which. The shy one peeks out now and then. Find every pair to start a bigger round, which gives back some misses. You have ten misses, and the game ends when they run out. Find 14 pairs to reach the goal.',
+  ends: 'The game ends when all three rounds are cleared, or when the misses run out.',
+  text: 'Littles hide in pairs under the leaves: your own, and a few visitors. Tap a leaf to peek, then another. Two the same stay found; two that differ cost a miss and hide again. Watch out for the cheeky one: the first time it hides again, it swaps places with another leaf, and you can see which. The shy one peeks out now and then. Find every pair to start a bigger round, which gives back some misses; clear all three rounds to finish. You have ten misses, and the game ends early if they run out. Find 14 pairs to reach the goal.',
   icon(c, x, y, r) { drawPeekLeaf(c, x - r * 0.4, y + r * 0.2, r * 0.48, 1); drawPeekLeaf(c, x + r * 0.42, y - r * 0.1, r * 0.48, 3); c.fillStyle = '#fff'; c.beginPath(); c.arc(x - r * 0.48, y + r * 0.5, r * 0.08, 0, TAU); c.arc(x - r * 0.3, y + r * 0.5, r * 0.08, 0, TAU); c.fill(); },
   best: s => s + (s === 1 ? ' pair found' : ' pairs found'),
   start(b) {
@@ -39,7 +39,8 @@ GAMES.peek = {
     const e = peekFlip(b.s, k); if (!e) return; b.played = true; const m = this.mid(b, k); sfx('pick'); burst(m.x, m.y, 6, 110, { v: 60, size: 2.5 });
     if (e.pair !== undefined) {
       sfx('skill'); floatText(m.x, m.y, 'A pair!', '#e8ffd8'); burst(m.x, m.y, 14, 50, { kind: 'star', v: 120, size: 4 });
-      if (e.cleared) { b.next = 1.2; bonusHint('Every pair found! A bigger round is coming, with ' + Math.max(2, PEEK.back - b.s.round) + ' misses back.'); } else bonusHint(GAMES.peek.hint);
+      if (e.cleared && b.s.round + 1 >= PEEK.rounds.length) { b.wait = 0; b.done = T; sfx('win'); bonusHint('All three rounds cleared! ' + this.best(b.s.found).replace(/^\w/, m => m.toUpperCase()) + '.'); }
+      else if (e.cleared) { b.next = 1.2; bonusHint('Every pair found! A bigger round is coming, with ' + Math.max(2, PEEK.back - b.s.round) + ' misses back.'); } else bonusHint(GAMES.peek.hint);
     } else if (e.miss) {
       sfx('no'); bonusCount(this.left(b)); b.wait = 0.9;
       if (e.over) { bonusHint('No misses left. ' + this.best(b.s.found) + '.'); }
