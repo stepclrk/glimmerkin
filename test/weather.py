@@ -87,7 +87,7 @@ async def main():
         ('rain fills the dry hollow into a path, and says so', R['dry'] == {'t': 'wall'} and R['filled']['t'] == 'floor' and R['filled']['toast'] == 1 and R['filled']['told'] == 1),
         ('the filled hollow can be walked across', len(R['crossed']) == 3),
         ('fog hides the far side in light grey', R['fog']['far'] > 150 and R['fog']['chip'].endswith('Fog')),
-        ('wind pushes the Glimmerkin a step, onto a quiet tile', R['gust']['at'] == R['gust']['to'] and R['gust']['toast'] == 1 and R['gust']['chip'].endswith('Wind')),
+        ('wind pushes the Glimmerkin a step, onto a quiet tile', R['gust']['at'] == R['gust']['to'] and R['gust']['toast'] == 1 and 'Wind' in R['gust']['chip']),
         ('an older save loads', R['older save'] == '{}'),
         ('no script errors', not errs),
     ])

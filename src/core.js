@@ -166,7 +166,9 @@ function formFor(pet, visits) {
 function passable(w, x, y, st) {
   if (x < 0 || y < 0 || x >= w.W || y >= w.H) return false;
   const c = w.cells[y * w.W + x];
+  if (c.bog && st && st.bogSeen && !st.bogSeen[y * w.W + x]) return false;   // a swamp tile nobody has tested yet (4.4.31), in play only
   if (c.t === 'floor') return !c.enemy && !(c.flat && st && st.tide && !c.frozen);
+  if (c.t === 'bridge') return !!(st && st.bridgeOpen);
   if (c.t === 'ob') return !!c.cleared;
   if (c.t === 'gate') return !!(st && st.gateOpen);
   if (c.t === 'door') return !!(st && st.songOpen);
@@ -229,10 +231,11 @@ function songOrder(w, st) {
 }
 /* The intended route: clear only the critical blockers, in whatever order they come into reach. */
 function planSolve(w) {
-  const done = []; const st = { gateOpen: false, songOpen: false }; let prev, bad = null;
+  const done = []; const st = { gateOpen: false, songOpen: false, bridgeOpen: false }; let prev, bad = null;
   for (let guard = 0; guard < 60; guard++) {
     prev = flood(w, w.start.x, w.start.y, st); let ch = false;
     if (w.plate && !st.gateOpen && prev.has(w.plate.y * w.W + w.plate.x)) { st.gateOpen = true; ch = true; }
+    if (w.bridge && !st.bridgeOpen && w.planks.every(p => prev.has(p.y * w.W + p.x))) { st.bridgeOpen = true; ch = true; }   // every plank in reach mends the bridge
     if (w.slick && !bad && !returnsHome(w, prev, st)) bad = 'slide';
     if (w.song && !st.songOpen && !bad && w.song.every(p => prev.has(p.y * w.W + p.x))) { const P = songOrder(w, st); if (P) { w.song = P.map(i => w.song[i]); st.songOpen = true; ch = true; } else bad = 'song'; }
     w.cells.forEach((c, k) => {
@@ -253,7 +256,7 @@ function planSolve(w) {
 function lockHolds(w, lk) {
   const keep = w.cells.map(c => [c.t, c.cleared, c.enemy]);
   w.cells.forEach((c, k) => { if (k === lk) return; if (c.t === 'ob') c.cleared = true; else if (c.t === 'thicket') c.t = 'floor'; c.enemy = null; });
-  const reach = flood(w, w.start.x, w.start.y, { gateOpen: true, songOpen: true }).has(w.exit.y * w.W + w.exit.x);
+  const reach = flood(w, w.start.x, w.start.y, { gateOpen: true, songOpen: true, bridgeOpen: true }).has(w.exit.y * w.W + w.exit.x);
   w.cells.forEach((c, k) => { [c.t, c.cleared, c.enemy] = keep[k]; });
   return !reach;
 }
@@ -623,6 +626,7 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
   if (opts.movers && !opts.plain && !opts.rare) moversFor(world, region, pe, RNG((seed ^ 0x3a7d2e) >>> 0), !!E);
   if (opts.twoWays && !opts.plain && !opts.rare && sk !== 'nook') quickWay(world, region, RNG((seed ^ 0x2a7e5) >>> 0), opts.twoWays === true ? TWO_WAYS_RATE : opts.twoWays);
   if (opts.weather && !opts.plain && !opts.rare) weatherFor(world, region, RNG((seed ^ 0x3e47e5) >>> 0));
+  if (opts.crossings && !opts.plain && !opts.rare && !world.locks) crossingsFor(world, region, pe, RNG((seed ^ 0x6b1d9e) >>> 0), opts.crossings === true ? CROSS_RATE : opts.crossings);
   return world;
 }
 /* ---------- weather (section 4.4.21) ----------
@@ -647,6 +651,49 @@ function weatherFor(world, region, r) {
     if (region.has(a) && region.has(b) && cells[a].t === 'floor' && cells[b].t === 'floor') ok2.push(k);
   }
   if (ok2.length) { const k = r.pick(ok2); cells[k].hollow = true; world.hollow = { x: k % W, y: (k - k % W) / W }; }
+}
+/* ---------- crossings (section 4.4.31): a broken bridge and a swamp ----------
+   Placed last of all, after the world is proven finishable, from numbers of their own, so a world with them is the
+   same world as without, tile for tile, apart from the bridge's own tile, its planks and the swamp's marks.
+   A broken bridge takes one bare step of the way to the portal that is the only way on. Its planks lie on quiet tiles
+   the plan reaches without crossing it, so the same sparks finish the world; planSolve mends it once every plank is
+   in reach. A swamp is a patch of plain walls and bare floor that looks all the same from above: the floor is firm
+   ground and the walls are deep water, which is only what they already were. Nothing about the way changes. */
+const CROSS_RATE = { bridge: 0.4, swamp: 0.6 }, SWAMP_SIZES = [[5, 5], [5, 3], [3, 5]];
+const bogHidden = c => !!c.bog && (c.t === 'wall' || c.t === 'floor') && Object.keys(c).every(f => f === 't' || f === 'bog' || !c[f]);   // a swamp tile that looks like every other until it is tested
+function crossingsFor(world, region, pe, r, rate) {
+  const { W, H, cells } = world, ek = world.exit.y * W + world.exit.x, wantB = r.chance(rate.bridge), wantS = r.chance(rate.swamp);
+  const beat = new Set(cells.flatMap(c => c.enemy && c.enemy.walk ? c.enemy.walk.beat : [])), rolls = new Set((world.rollers || []).map(o => o.k));
+  const quiet = k => moverBare(world, k) && !beat.has(k) && !rolls.has(k);
+  const calm = (x, y) => DIRS.every(([dx, dy]) => { const a = x + dx, b = y + dy; return a < 0 || b < 0 || a >= W || b >= H || !cells[b * W + a].slick; });
+  if (wantB) {
+    const hk = world.hollow ? world.hollow.y * W + world.hollow.x : -1, n = world.size === 'nook' ? 1 : world.size === 'wild' ? 3 : 2;
+    for (const e of r.shuffle(pe.slice(1))) {
+      const k = e.y * W + e.x, c = cells[k]; if (!quiet(k) || !region.has(k) || !calm(e.x, e.y)) continue;
+      // the only way on: with this step walled up and everything else opened (the rain's hollow filled too), no portal
+      c.t = 'wall'; if (hk >= 0) cells[hk].t = 'floor'; const only = lockHolds(world, k); if (hk >= 0) cells[hk].t = 'wall';
+      c.t = 'bridge'; const near = only ? planSolve(world) : null;
+      const spots = near && !near.has(ek) && !near.bad ? [...near.keys()].filter(j => quiet(j) && pathFrom(near, j).length > 2) : [];
+      if (spots.length < n) { c.t = 'floor'; continue; }
+      world.bridge = { x: e.x, y: e.y }; world.planks = r.shuffle(spots).slice(0, n).map(j => { cells[j].item = { k: 'plank', keep: true }; return { x: j % W, y: (j - j % W) / W }; });
+      break;
+    }
+  }
+  if (wantS && world.rule !== 'gloamglass' && !world.slick) {
+    // a tile may be hidden if it is a plain wall or bare floor; a find, a blocker or a gloom may stand in the swamp in
+    // plain sight; anything else (a gate, a plate, a pad, a hole, a portal and so on) keeps the swamp away
+    const way = new Set(pathFrom(region, ek)), nothing = c => Object.keys(c).every(f => f === 't' || !c[f]);
+    const fixed = new Set([world.start, world.exit, world.plate, world.secret, world.bridge, ...(world.song || [])].filter(Boolean).map(p => p.y * W + p.x));
+    const shown = (c, k) => !fixed.has(k) && !beat.has(k) && !rolls.has(k) && (c.t === 'ob' || c.t === 'islet' || c.t === 'floor') && Object.keys(c).every(f => !c[f] || ['t', 'ob', 'crit', 'lock', 'item', 'enemy', 'cleared', 'planKind'].includes(f)) && !(c.enemy && (c.enemy.walk || c.enemy.boss || c.enemy.giant)) && !(c.item && (c.item.k === 'lost' || c.item.k === 'plank' || c.item.look));
+    const fits = (x0, y0, w, h) => {
+      let firm = 0, on = 0;
+      for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) { const k = y * W + x, c = cells[k]; if (c.t === 'floor' && nothing(c) && !fixed.has(k) && !beat.has(k) && !rolls.has(k)) { if (region.has(k)) firm++; if (way.has(k)) on++; } else if (!(c.t === 'wall' && nothing(c)) && !shown(c, k)) return false; }
+      return firm >= 3 && on >= 1;
+    };
+    const all = sizes => sizes.flatMap(([w, h]) => { const o = []; for (let y = 0; y + h <= H; y++) for (let x = 0; x + w <= W; x++) if (fits(x, y, w, h)) o.push({ x, y, w, h }); return o; });
+    let ok = all(SWAMP_SIZES); if (!ok.length) ok = all([[3, 3]]);
+    if (ok.length) { const P = r.pick(ok); world.swamp = P; for (let y = P.y; y < P.y + P.h; y++) for (let x = P.x; x < P.x + P.w; x++) cells[y * W + x].bog = true; }
+  }
 }
 /* ---------- two ways out (section 4.4.20) ----------
    Some worlds have a second, quick portal near the start as well as the far one. Both wake with the star shards; the
@@ -1870,4 +1917,4 @@ if (typeof module !== 'undefined') Object.assign(module.exports, { WHACK, whackP
 if (typeof module !== 'undefined') Object.assign(module.exports, { PUTT, puttAt, puttStep, puttRoll, puttFar, puttShots, puttLeast, puttHole, puttPoints });
 if (typeof module !== 'undefined') Object.assign(module.exports, { HOP, hopLanes, hopLeft, hopSunk, hopUnder, hopNew, hopTick, hopMove });
 if (typeof module !== 'undefined') Object.assign(module.exports, { WIND, windDist, windScene, windSpot, windChanges, windHit, windFound });
-if (typeof module !== 'undefined') Object.assign(module.exports, { SHAPES, SHAPE_IDS, SHAPE_RATE, rollShape });
+if (typeof module !== 'undefined') Object.assign(module.exports, { SHAPES, SHAPE_IDS, SHAPE_RATE, rollShape, CROSS_RATE, crossingsFor, bogHidden });

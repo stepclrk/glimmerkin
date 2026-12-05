@@ -251,6 +251,8 @@ function drawItem(c, it, x, y, s, t) { // x,y = centre
   } else if (it.k === 'berry') {
     const fr = it.el === 'frost', h = fr ? 196 : EL_HUE[it.el], n = it.n > 1 ? 2 : 1;
     for (let i = 0; i < n; i++) { const bx = x + (n > 1 ? (i ? 0.11 : -0.11) * s : 0), by = y + (i ? 0.03 : 0) * s, r = s * 0.15; glow(c, bx, by, r * 2.2, h, 100, 65, 0.3); c.fillStyle = fr ? hsl(h, 75, 82) : hsl(h, 80, 58); c.strokeStyle = hsl(h + 20, 55, 24); c.lineWidth = Math.max(1, s * 0.028); c.beginPath(); c.arc(bx, by, r, 0, TAU); c.fill(); c.stroke(); c.fillStyle = 'rgba(255,255,255,.7)'; c.beginPath(); c.arc(bx - r * 0.35, by - r * 0.35, r * 0.25, 0, TAU); c.fill(); c.fillStyle = fr ? '#e8f6ff' : '#7fd47a'; c.beginPath(); c.ellipse(bx + r * 0.3, by - r * 1.0, r * 0.5, r * 0.22, -0.6, 0, TAU); c.fill(); c.stroke(); if (fr) { c.fillStyle = '#fff'; starPath(c, bx + r * 0.25, by + r * 0.2, r * 0.45, r * 0.15, 6, 0); c.fill(); } }
+  } else if (it.k === 'plank') {
+    glow(c, x, y, s * 0.36, 36, 90, 70, 0.35 + 0.15 * Math.sin(t * 4 + x)); drawPlank(c, x, y, s);
   } else if (it.k === 'dew') {
     glow(c, x, y, s * 0.4, 190, 100, 75, 0.5); c.fillStyle = '#9fefff'; c.strokeStyle = '#1f7f9a'; c.lineWidth = Math.max(1, s * 0.03);
     c.beginPath(); c.moveTo(x, y - s * 0.26); c.bezierCurveTo(x + s * 0.2, y - s * 0.02, x + s * 0.16, y + s * 0.2, x, y + s * 0.2); c.bezierCurveTo(x - s * 0.16, y + s * 0.2, x - s * 0.2, y - s * 0.02, x, y - s * 0.26); c.fill(); c.stroke();

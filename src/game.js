@@ -322,6 +322,8 @@ function paintIcons(root) {
     if (kind === 'berry') drawItem(c, { k: 'berry', el: a }, m, m + size * 0.08, size * 2.1, 0);
     else if (kind === 'shard') drawItem(c, { k: 'shard' }, m, m, size * 1.5, 0.4);
     else if (kind === 'dew') drawItem(c, { k: 'dew' }, m, m, size * 1.5, 0);
+    else if (kind === 'plank') drawItem(c, { k: 'plank' }, m, m, size * 1.4, 0);
+    else if (kind === 'bridge') drawBridge(c, size * 0.08, size * 0.08, size * 0.84, 0, false, true);
     else if (kind === 'egg') drawItem(c, { k: 'egg', hue: +a }, m, m, size * 1.5, 0);
     else if (kind === 'thing') { c.save(); c.beginPath(); c.arc(m, m, size / 2, 0, TAU); c.clip(); drawThing(c, k.dataset.ic.slice(6), m, m, size * 0.84, 0.5); c.restore(); }
     else if (kind === 'kind') drawCreature(c, lookFor(a, 4000 + Object.keys(KINDS).indexOf(a) * 17), m, size * 0.93, size * 0.54, 0, { still: true, noShadow: true, glow: 0.2 });
