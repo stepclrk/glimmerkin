@@ -1659,9 +1659,74 @@ function whackPlan(seed) {
   return pops;
 }
 
+/* Pebble Putt: mini golf over six holes. A hole is a course of tiles 8 wide and 12 deep: '#' hedge, '.' lawn, '~' pond,
+   with a tee and a burrow to putt into, and now and then a little standing on the lawn as a bumper. The pebble rolls,
+   slows on the grass and bounces off hedges and littles. Rolling into the pond puts it back where the shot began, a
+   stroke more. It drops into the burrow when it rolls over it slowly enough. Each hole's par is the fewest shots a
+   searching player needs, plus one. A hole is picked up at par + 3 strokes; two picked up end the round early. A hole
+   scores par + 3 less the strokes taken (a hole in one 5), never below 0. */
+const PUTT = { cols: 8, rows: 12, holes: 6, r: 0.18, cup: 0.3, sink: 6, drag: 2.4, most: 10, bounce: 0.7, bump: 0.42, over: 3, pickups: 2, goal: 15, dt: 1 / 120 };
+const puttAt = (h, x, y) => { const i = Math.floor(x), j = Math.floor(y); return i < 0 || j < 0 || i >= PUTT.cols || j >= PUTT.rows ? '#' : h.t[j * PUTT.cols + i]; };
+/* Carve a course: a straight, a bend or a dogleg of lawn two or three tiles wide, from the tee near the bottom to the
+   burrow near the top; maybe a pond tile beside the way, maybe a little or two as bumpers. */
+function puttCarve(r) {
+  const C = PUTT.cols, R = PUTT.rows, t = new Array(C * R).fill('#'), lawn = (x0, y0, x1, y1) => { for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) if (x > 0 && y > 0 && x < C - 1 && y < R - 1) t[y * C + x] = '.'; };
+  const w = r.int(1, 2), shape = r.pick(['straight', 'bend', 'bend', 'dogleg', 'dogleg']), side = r.chance(0.5);
+  let tee, cup;
+  if (shape === 'straight') { const x = r.int(2, C - 3 - w); lawn(x, 1, x + w, R - 2); tee = [x + w / 2 + 0.5, R - 2.5]; cup = [x + w / 2 + 0.5, 1.5 + r.int(0, 1)]; }
+  else if (shape === 'bend') { const x = side ? 1 : C - 2 - w, y = r.int(1, 3), x2 = side ? C - 2 : 1; lawn(x, y, x + w, R - 2); lawn(x, y, x2, y + w); tee = [x + w / 2 + 0.5, R - 2.5]; cup = [x2 + 0.5 + (side ? -0.5 : 0.5), y + w / 2 + 0.5]; }
+  else { const xa = side ? 1 : C - 2 - w, xb = side ? C - 2 - w : 1, ym = r.int(5, 7); lawn(xa, ym, xa + w, R - 2); lawn(xa, ym, xb + w, ym + w); lawn(xb, 1, xb + w, ym + w); tee = [xa + w / 2 + 0.5, R - 2.5]; cup = [xb + w / 2 + 0.5, 1.5 + r.int(0, 1)]; }
+  const h = { t, tee, cup, bumps: [] }, open = []; t.forEach((v, k) => { if (v === '.') open.push(k); });
+  const far = (k, p, d) => Math.hypot(k % C + 0.5 - p[0], Math.floor(k / C) + 0.5 - p[1]) > d;
+  if (w === 2 && r.chance(0.5)) { const ok = open.filter(k => far(k, tee, 2.5) && far(k, cup, 2.5)); if (ok.length) t[r.pick(ok)] = '~'; }
+  for (let n = r.int(0, 2); n > 0; n--) { const ok = open.filter(k => t[k] === '.' && far(k, tee, 2) && far(k, cup, 1.6) && h.bumps.every(b => far(k, [b.x, b.y], 2))); if (ok.length) { const k = r.pick(ok); h.bumps.push({ x: k % C + 0.5, y: Math.floor(k / C) + 0.5 }); } }
+  return h;
+}
+/* One step of a rolling pebble, s: { x, y, vx, vy }. Returns 'cup', 'pond' or 'rest' when the shot is over, else null. */
+function puttStep(h, s) {
+  const P = PUTT, sp = Math.hypot(s.vx, s.vy); if (sp < 0.05) { s.vx = s.vy = 0; return 'rest'; }
+  const k = Math.max(0, sp - P.drag * P.dt) / sp; s.vx *= k; s.vy *= k;
+  let nx = s.x + s.vx * P.dt; if (puttAt(h, nx + Math.sign(s.vx) * P.r, s.y) === '#') { s.vx = -s.vx * P.bounce; nx = s.x; } s.x = nx;
+  let ny = s.y + s.vy * P.dt; if (puttAt(h, s.x, ny + Math.sign(s.vy) * P.r) === '#') { s.vy = -s.vy * P.bounce; ny = s.y; } s.y = ny;
+  for (const b of h.bumps) { const dx = s.x - b.x, dy = s.y - b.y, d = Math.hypot(dx, dy), m = P.bump + P.r; if (d < m && d > 1e-6) { const ux = dx / d, uy = dy / d, dot = s.vx * ux + s.vy * uy; if (dot < 0) { s.vx -= 2 * dot * ux; s.vy -= 2 * dot * uy; s.vx *= 0.9; s.vy *= 0.9; s.hit = b; } s.x = b.x + ux * m; s.y = b.y + uy * m; } }
+  if (Math.hypot(s.x - h.cup[0], s.y - h.cup[1]) < P.cup && Math.hypot(s.vx, s.vy) < P.sink) return 'cup';
+  if (puttAt(h, s.x, s.y) === '~') return 'pond';
+  return null;
+}
+/* Roll one shot to rest: 'cup', 'pond' or 'rest'. */
+function puttRoll(h, s, max) { for (let n = 0; n < (max || 2400); n++) { const e = puttStep(h, s); if (e) return e; } s.vx = s.vy = 0; return 'rest'; }
+/* Steps from each lawn tile to the burrow's, walking round hedges and ponds: how far a ball is from home. */
+function puttFar(h) {
+  const C = PUTT.cols, d = new Array(C * PUTT.rows).fill(99), q = [Math.floor(h.cup[1]) * C + Math.floor(h.cup[0])]; d[q[0]] = 0;
+  while (q.length) { const k = q.shift(), x = k % C; for (const n of [k - C, k + C, x ? k - 1 : -1, x < C - 1 ? k + 1 : -1]) if (n >= 0 && n < d.length && h.t[n] === '.' && d[n] > d[k] + 1) { d[n] = d[k] + 1; q.push(n); } }
+  return (x, y) => { const k = Math.floor(y) * C + Math.floor(x); return k >= 0 && k < d.length ? d[k] + Math.hypot(x - h.cup[0], y - h.cup[1]) * 0.01 : 99; };
+}
+/* The shots a searching player tries: angles all round, and a few strengths. */
+const puttShots = (na, np) => { const out = []; for (let a = 0; a < na; a++) for (let p = 1; p <= np; p++) out.push({ a: a / na * Math.PI * 2, p: p / np }); return out; };
+/* Fewest shots to sink it, searching from the best few places each stroke; 0 when not found in four. */
+function puttLeast(h) {
+  const far = puttFar(h), shots = puttShots(36, 6); let front = [{ x: h.tee[0], y: h.tee[1] }];
+  for (let n = 1; n <= 4; n++) {
+    const next = [];
+    for (const at of front) for (const sh of shots) { const s = { x: at.x, y: at.y, vx: Math.cos(sh.a) * sh.p * PUTT.most, vy: Math.sin(sh.a) * sh.p * PUTT.most }, e = puttRoll(h, s); if (e === 'cup') return n; if (e === 'rest') next.push({ x: s.x, y: s.y, f: far(s.x, s.y) }); }
+    next.sort((a, b) => a.f - b.f); front = []; for (const p of next) if (front.length < 6 && front.every(q => Math.hypot(q.x - p.x, q.y - p.y) > 0.6)) front.push(p);
+  }
+  return 0;
+}
+/* Hole n of the round from seed: carved until one can be sunk in four, with its par. */
+function puttHole(seed, n) {
+  const r = RNG(seed * 13 + n * 7919 + 1);
+  for (let t = 0; t < 40; t++) { const h = puttCarve(r), least = puttLeast(h); if (least) { h.par = Math.min(5, least + 1); h.n = n; return h; } }
+  const h = { t: new Array(PUTT.cols * PUTT.rows).fill('#'), tee: [4, 9.5], cup: [4, 2.5], bumps: [], par: 2, n };
+  for (let y = 1; y < PUTT.rows - 1; y++) for (let x = 3; x <= 4; x++) h.t[y * PUTT.cols + x] = '.'; return h;
+}
+/* What a hole scores: par + 3 less the strokes, a hole in one 5, never below 0; picked up scores 0. */
+const puttPoints = (par, strokes, up) => up ? 0 : strokes === 1 ? 5 : Math.max(0, par + PUTT.over - strokes);
+
 if (typeof module !== 'undefined') module.exports = { PRISM_MIN, PRISM_SHARE, prismBalance, WEATHER_RATE, WEATHERS, weatherFor, TWO_WAYS_RATE, TWO_WAYS_FAR, quickWay, MOVER_RATE, MOVER_WILD, moverBare, moversFor, LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, POTION_RGB, POTION_WARM, POTION_ALL, potionColour, potionRight, potionWarmth, potionMarks, potionPick, MIRROR_W, MIRROR_H, mirrorBeam, mirrorBoard, POOL_SIZES, poolsPour, poolsLeast, poolsPuzzle, SONG_PADS, SONG_ROUNDS, stepTune, BOULDER_W, BOULDER_H, boulderPush, boulderReach, boulderDone, boulderSolve, boulderBoard, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };
 if (typeof module !== 'undefined') Object.assign(module.exports, { BOUNCE, bounceWall, bounceLeft, bounceNew, bounceLaunch, bounceStep });
 if (typeof module !== 'undefined') Object.assign(module.exports, { KITE, kiteNew, kiteStep, kiteTurn, kiteTaken, kiteDist, kiteStepSecs });
 if (typeof module !== 'undefined') Object.assign(module.exports, { PEEK, peekSize, peekNew, peekFlip, peekHide, peekNext });
 if (typeof module !== 'undefined') Object.assign(module.exports, { MERGE, MERGE_DIRS, mergeNew, mergeSlide, mergeMove, mergeCan });
 if (typeof module !== 'undefined') Object.assign(module.exports, { WHACK, whackPlan });
+if (typeof module !== 'undefined') Object.assign(module.exports, { PUTT, puttAt, puttStep, puttRoll, puttFar, puttShots, puttLeast, puttHole, puttPoints });
