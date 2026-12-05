@@ -118,6 +118,7 @@ source parts below into `dist/index.html`.
 | `src/starweave.js` | The bonus world Starweave, and the kept constellations drawn over the nest |
 | `src/skyglide.js` | The bonus world Skyglide |
 | `src/wander.js` | The bonus world Wanderlings |
+| `src/emberbounce.js` | The little game Ember Bounce |
 | `src/lgames.js` | Little games: the daily ask, playing in the bonus world's frame, what it pays, and playing at any time from the journal's page or a little's sheet |
 | `src/berryswap.js` | The little game Berry Swap |
 | `src/pebblepile.js` | The little game Pebble Pile |
@@ -525,11 +526,16 @@ one line under In the nest, "Fingertip play: 2 big hugs, 1 boop."
 ### 4.3.3 Little games
 
 Once a day one little asks to play a short game of its own (`src/lgames.js`, with each game in a file of its own).
-Little games open with the fifth finished quest (4.4.3). What's new (news version 40, 41 for Pebble Pile, 42 for Bubble Pop, 43 for Lantern Link and 44 for playing at any time) and How it works tell of them.
+Little games open with the fifth finished quest (4.4.3). What's new (news version 40, 41 for Pebble Pile, 42 for Bubble Pop, 43 for Lantern Link, 44 for playing at any time, and from 79 one for each of the second round of games) and How it works tell of them.
+
+**Two games for every kind.** Added 5 December 2026. Every kind of little has two games of its own: the first four
+(Berry Swap, Pebble Pile, Bubble Pop, Lantern Link) and a second round of eight, each a familiar kind of game made with
+the game's own pieces. Each arrives in a pull request of its own and is listed in the table below as it lands.
 
 **The ask.** Each local day one little is chosen from the day and the creature's seed, never the little with today's
-little wish when there are two or more, and saved as `gask` (`day`, `id`, `g` the game, `done`). It asks for its own
-kind's game; a little whose kind has no game yet asks for the game played least. While the Glimmerkin is awake, a
+little wish when there are two or more, and saved as `gask` (`day`, `id`, `g` the game, `done`). It asks for one of its
+own kind's games, the one played fewer times (either, chosen from the day, when they are even); a little whose kind
+has no game yet asks for the game played least. While the Glimmerkin is awake, a
 bubble beside the little shows the game, on the side away from the Glimmerkin. Tapping it opens "[name] wants to play"
 with the game, what playing gives, "Not now" and "Play with [name]". Not now leaves the bubble where it is. The ask
 lasts until it is played or the day ends; a little who leaves on an adventure takes it with it.
@@ -537,7 +543,10 @@ lasts until it is played or the day ends; a little who leaves on an adventure ta
 **Playing.** A game plays in the bonus world's frame (4.4.6): its name at the top, "A game with [name]", a count, and its
 rule's one word, which opens the rule when tapped. The bar holds "Back to the nest", which ends the game with the score
 so far; the back button does the same. Leaving before the first move that counts ends nothing: the ask stays. Nobody
-can lose a little game. One in progress is not kept if the page is closed.
+can lose a little game: nothing the player has is ever taken away. The first four play to a goal or a clock. The
+second round can also end early, when the sparks, splashes or misses a game gives run out, and they quicken the longer
+they are played; each such game's rule sheet says how it ends, and what it pays is by its score as for any other. One in
+progress is not kept if the page is closed.
 
 **What it gives.** A game a little asked for pays 5 to 15 stardust (5, and 1 more for every tenth of the way to its
 goal), which raises the bond as all stardust does, gives that little 3 experience and the Glimmerkin 8 Joy, and uses up
@@ -550,7 +559,7 @@ has a Little games button: a page of every game, each played with a little of it
 best and its plays, or "Not played yet". A little's sheet, under Littles, has a "Little game" card for a little whose
 kind has a game: it plays that game with that little, unless the little is the one asking today, when it opens the ask
 instead. And the results sheet of any game has "Play again for fun", which starts the same game again, unpaid.
-Little games do not count towards friends.
+A little whose kind has two games has a card for each. Little games do not count towards friends.
 
 **Every game is built by code and checked to be fair.** Its rules sit in `src/core.js`, and `test/littlegames.test.js`
 plays 1,500 of each.
@@ -561,6 +570,7 @@ plays 1,500 of each.
 | Pebble Pile | Stone | Pebbles fall into a burrow 7 wide and 12 deep, three at a time, in a line or a bend, each pebble in an element's colour. Dragging sideways moves them, a tap turns them (nudging aside if they would bump something), and a swipe down drops them to the bottom; a dotted outline shows where they would land, and a panel shows the next three. A row filled from side to side sings and goes, and everything above drops. About one piece in seven has a glowing pebble, which makes its row count twice. When the next piece cannot come in, the little hops on the pile and stamps it down: the top five rows go, and play goes on. They fall a row every 0.85 seconds at first, quickening to 0.42. It starts on the first touch, or after 1.5 seconds, and lasts 90 seconds | Pieces come from a shuffled bag of two lines and four bends, so neither stays away long. A turn or a move only ever leaves a piece inside the burrow. The test plays every game twice for 36 pieces (about what 90 seconds holds): placed with some thought, the goal is sung in nearly every game; dropped anywhere, the pile is stamped down and the next piece always has room | 10 rows sung. The game ends when the clock runs out |
 | Bubble Pop | Tide | A pool 7 wide and 9 deep full of bubbles in four colours. Tapping a bubble that touches another of its colour, across or up and down, pops the whole group; a press shows the group first. Bubbles float, so the ones below rise into the gap, and an empty column lets the ones to its right move along. Six or more at once leave a pearl, counted at the top. A lone bubble says it has nobody of its colour beside it. After 10 seconds without a tap, a group that can be popped glimmers. The Puddlefin swims along under the pool. The game ends when no two touching bubbles match | A pool is kept only when popping the biggest group every time pops at least the goal, so the goal can always be reached (about one pool in five is thrown away). The test taps 1,500 pools at random: after every pop the bubbles sit packed to the top and the columns to the left, every game ends, and the goal is reached in most of them | 50 of the 63 bubbles popped; every one of them clears the pool |
 | Lantern Link | Glow | A frame 6 wide and 7 deep of lanterns in five colours. A finger put on a lantern and dragged through others of its colour that touch it, across, up and down or at the corners, lays a glowing chain; a lantern counts only when the finger is near its middle, so a diagonal does not catch its neighbours. Dragging back onto the one before takes the last lantern off. Lifting lights a chain of three or more: they float off and new lanterns drop in from the top. A chain of two lights nothing and costs nothing. A chain of five or more lights every lantern beside it as well, of any colour. 12 chains. After 10 seconds without one, a chain of three glimmers | A new frame always holds a chain of three, and when lighting one leaves none, the lanterns swap places until there is one. The test plays 1,500 frames with a player who drags short, wandering chains of three to six: every chain is one colour and touching, a long chain lights its neighbours, a frame never runs out of chains, and the moon fills in most games | 50 lanterns lit fills the moon. The game ends when the chains run out |
+| Ember Bounce | Ember | A brick breaker. A bramble wall 7 bricks across and 5 down stands at the top of a field 1 wide and 1.5 deep. The little holds a leaf up on its head; a finger anywhere moves the leaf, and a tap (or 1.6 seconds) sends the spark up from it. The spark burns a brick it touches and bounces back; where it lands on the leaf sets its angle. Gloom fog takes two touches, some brambles hold a berry, and one is a cage with a little in it, freed when burned. A wall burned away brings the next, mirrored like the first, 8% quicker, with a little more fog, and every bounce off the leaf quickens the spark by 1.2%, up to a limit. Three sparks; one that falls past the leaf is gone, and the game ends with the third | The spark never climbs or falls more gently than 38% of its speed, so it cannot skim sideways for ever, and after 8 seconds without burning anything the leaf sends it straight at the nearest brick. The test plays 1,500 games with a player who follows the spark with a small wobble: the goal is reached in 75 to 98 games in 100 (about 90), nothing burns wrongly, the spark never leaves the field, and no game goes 30 seconds without burning; a careless player loses all three sparks | 40 bricks burned (`BOUNCE.goal`). The game ends when the last spark is lost |
 
 ### 4.3.4 The cooking pot
 

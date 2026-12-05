@@ -1,0 +1,94 @@
+# More little games (spec 4.3.3): two games for every kind of little, and games that can end early.
+# Each game: its frame, its moves in the browser, how it ends early or on time, and its results. Also: a little whose
+# kind has two games asks for the one it has played less, and its sheet offers both.
+import os, pathlib, tempfile, asyncio
+from playwright.async_api import async_playwright
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PAGE = (ROOT / "dist" / "index.html").as_uri()           # run `sh build.sh` first
+CHROME = os.environ.get('CHROME_PATH')
+SHOTS = os.environ.get('SHOTS_DIR', tempfile.gettempdir())
+LAUNCH = dict(args=['--no-sandbox'], **({'executable_path': CHROME} if CHROME else {}))
+R = {}
+def rec(label, value):
+    print(label, value); R[label] = value; return value
+def finish(checks):
+    failed = [name for name, ok in checks if not ok]
+    print('FAILED: ' + ', '.join(failed) if failed else 'ALL CHECKS PASSED')
+    raise SystemExit(1 if failed else 0)
+
+SETUP = """() => { window.__fast = true; closeSheet(); const r = RNG(5); for (const k of Object.keys(KINDS)) if (!S.littles.some(l => l.kind === k)) S.littles.push(newLittle(k, r));
+  S.littles = S.littles.slice(0, 6); S.quests = 12; S.seen = UNLOCKS.map(u => u.id); S.news = NEWS_V; S.pet.rest = 100; S.pet.asleep = false; S.pet.joy = 40; S.gask = null; S.j.games = {}; afterLoad(); closeSheet(); }"""
+FRAME = "() => ({ name: document.querySelector('#q-name').textContent, sub: document.querySelector('#q-biome').textContent, rule: document.querySelector('#q-rule').textContent, count: document.querySelector('#q-shards').textContent })"
+START = "(o) => { startGame(o[0], S.littles.find(l => l.kind === o[1]), false); }"
+
+async def main():
+    errs = []
+    async with async_playwright() as p:
+        b = await p.chromium.launch(**LAUNCH)
+        ctx = await b.new_context(viewport={'width': 390, 'height': 760}, device_scale_factor=2, has_touch=True)
+        page = await ctx.new_page()
+        page.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'ERR_' not in m.text else None)
+        page.on('pageerror', lambda e: errs.append('PAGEERROR ' + str(e)))
+        await page.goto(PAGE); await page.wait_for_timeout(600)
+        ev = page.evaluate
+        await ev(SETUP)
+
+        async def start(gid, kind):
+            await ev(START, [gid, kind]); await page.wait_for_function("(g) => scene === 'bonus' && BW && BW.gid === g", arg=gid, timeout=5000)
+        async def results(gid):
+            await page.wait_for_function("(g) => BW && BW.over && !!S.j.games[g] && !ui.sheet.hidden", arg=gid, timeout=15000)
+            out = await ev("(g) => ({ text: ui.sheet.innerText.slice(0, 200), n: S.j.games[g].n, best: S.j.games[g].best })", gid)
+            await page.click('#sheet [data-do="ok"]'); await page.wait_for_function("scene === 'home'", timeout=5000)
+            return out
+
+        # every kind's games: a Cinderkit's sheet offers its own
+        rec('ember card', await ev("() => { const l = S.littles.find(l => l.kind === 'ember'); openLittle(l.id); const out = [...ui.sheet.querySelectorAll('[data-do=\"game\"]')].map(e => e.dataset.id); closeSheet(); return out; }"))
+
+        # Ember Bounce: the leaf follows a finger, a tap sends the spark, a brick burns, fog takes two touches, a caged
+        # little is freed, a spark past the leaf is lost, and losing the third ends the game
+        await start('bounce', 'ember')
+        await page.screenshot(path=os.path.join(SHOTS, 'games2-1-bounce.png'))
+        bo = {'frame': await ev(FRAME)}
+        bo['rule'] = await ev("() => { openGameRule(); const t = ui.sheet.innerText; closeSheet(); return t; }")
+        pt = await ev("() => ({ x: GAMES.bounce.X(BW, 0.3), y: GAMES.bounce.Y(BW, BOUNCE.py - 0.2) })")
+        await page.mouse.move(pt['x'], pt['y']); await page.mouse.down(); await page.mouse.move(pt['x'] + 60, pt['y'], steps=4); await page.mouse.up()
+        bo['leaf'] = await ev("() => ({ px: BW.s.px, held: BW.s.held })")
+        await page.mouse.click(pt['x'], pt['y']); await page.wait_for_timeout(100)
+        bo['sent'] = await ev("() => ({ held: BW.s.held, vy: BW.s.vy, played: BW.played })")
+        # a spark rising into a bramble, then into fog, then into the cage
+        HIT = "(v) => { const s = BW.s, C = BOUNCE.cols; s.g.fill(0); s.g[0] = 1; s.g[4 * C + 3] = v; s.x = 3.5 / C; s.y = BOUNCE.top + 6 * BOUNCE.bh; s.vx = 0; s.vy = -s.sp; s.held = false; s.px = 3.5 / C; return s.score; }"
+        sc0 = await ev(HIT, 1); await page.wait_for_function("(n) => BW.s.score > n", arg=sc0, timeout=4000)
+        bo['burn'] = await ev("() => ({ score: BW.s.score, cell: BW.s.g[4 * BOUNCE.cols + 3] })")
+        sc1 = await ev(HIT, 3); await page.wait_for_function("() => BW.s.g[4 * BOUNCE.cols + 3] !== 3", timeout=4000)
+        bo['fog'] = await ev("(n) => ({ cell: BW.s.g[4 * BOUNCE.cols + 3], same: BW.s.score === n })", sc1)
+        await ev(HIT, 5); await page.wait_for_function("() => BW.s.freed > 0", timeout=4000)
+        bo['freed'] = await ev("() => BW.s.freed")
+        # three sparks fall past the leaf
+        DROP = "() => { const s = BW.s; s.held = false; s.x = 0.5; s.y = BOUNCE.py + 0.05; s.vx = 0; s.vy = s.sp; s.px = 0.12; }"
+        await ev(DROP); await page.wait_for_function("() => BW.s.sparks === 2", timeout=4000)
+        bo['lost'] = await ev("() => ({ sparks: BW.s.sparks, held: BW.s.held, count: document.querySelector('#q-shards').textContent })")
+        await ev(DROP); await page.wait_for_function("() => BW.s.sparks === 1", timeout=4000)
+        await ev(DROP)
+        bo['end'] = await results('bounce')
+        rec('bounce', bo)
+
+        await b.close()
+
+    bo = R['bounce']
+    checks = [
+        ('a Cinderkit\'s sheet offers its game', 'bounce' in R['ember card']),
+        ('Ember Bounce has its frame', bo['frame']['name'] == 'Ember Bounce' and bo['frame']['rule'] == 'Bounce' and bo['frame']['count'] == '3 sparks left' and bo['frame']['sub'].startswith('A game with')),
+        ('its rule says how it ends', 'three sparks have fallen' in bo['rule'] and 'is ever lost' in bo['rule']),
+        ('the leaf follows a finger and the spark waits on it', bo['leaf']['px'] > 0.35 and bo['leaf']['held']),
+        ('a tap sends the spark up', not bo['sent']['held'] and bo['sent']['vy'] < 0 and bo['sent']['played']),
+        ('the spark burns a bramble', bo['burn']['score'] >= 1 and bo['burn']['cell'] == 0),
+        ('gloom fog takes two touches', bo['fog']['cell'] == 4 and bo['fog']['same']),
+        ('a caged little is freed', bo['freed'] >= 1),
+        ('a spark past the leaf is lost, and the next waits', bo['lost']['sparks'] == 2 and bo['lost']['held'] and bo['lost']['count'] == '2 sparks left'),
+        ('the third spark lost ends the game with its score', 'Ember Bounce' in bo['end']['text'] and 'burned' in bo['end']['text'] and bo['end']['n'] == 1 and bo['end']['best'] >= 2),
+        ('no errors', not errs),
+    ]
+    if errs: print('errors:', errs[:5])
+    finish(checks)
+
+asyncio.run(main())

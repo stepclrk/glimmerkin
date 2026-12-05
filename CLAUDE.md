@@ -65,6 +65,7 @@ python3 test/story.py       # browser: the story of the glooms: chapters, calmin
 python3 test/village.py     # browser: Glimmer village: opening with an elder, roles, the gardener, the fire, the stall, the board
 python3 test/notes.py       # browser: notes from the nest: the switches, all off at first, the list for the service worker
 python3 test/games.py       # browser: little games: the daily ask, playing, what it pays, playing at any time from the journal or a little's sheet
+python3 test/games2.py      # browser: the second round of little games: two per kind, each game's moves, ending early, results
 python3 test/hatchery.py    # browser: the hatchery: eggs in Littles, berries choosing one kind or a twin, hatching what was chosen
 python3 test/builds.py      # browser: big builds: the mooring post, the observatory, the lantern tower
 python3 test/picnic.py      # browser: the picnic basket: packing, setting out, berries for sparks, what is left coming home
