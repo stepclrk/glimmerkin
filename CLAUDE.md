@@ -31,7 +31,7 @@ before changing anything.
 ```sh
 sh build.sh                 # build the game into dist/index.html
 node test/syntax.js         # the built script parses
-node test/gen.test.js       # 10,500 generated worlds (3,000 of them deeper, for later generations, 1,500 wild), none unfinishable
+node test/gen.test.js       # 13,500 generated worlds (3,000 of them deeper, for later generations, 1,500 wild, 3,000 shaped), none unfinishable
 node test/bonus.test.js     # secret doors and every bonus world's generator are fair
 node test/grounds.test.js   # 4,000 gardens, every one walkable all over, every bed and hidden place in reach
 node test/notes.test.js     # notes from the nest, the service worker's half: one a day, 8 to 20, only kinds switched on
@@ -75,6 +75,7 @@ python3 test/trials.py      # browser: trials: the arch after eight quests, carv
 python3 test/wild.py        # browser: wild worlds: offered from the journey's third region, nine by thirteen, the view following, the corner map, the rest spot, finishing one
 python3 test/movers.py      # browser: things that move: the unlock at ten, the wandering gloom's beat and manners, the rolling boulder waiting, a lost little brought home
 python3 test/twoways.py     # browser: two ways out: the unlock at twelve, the quick portal asleep and awake, the far way's doubled bright finish
+python3 test/shapes.py      # browser: shaped worlds: the unlock at nine, half the portals, the card, each outline, open air, finishing one
 python3 test/weather.py     # browser: weather: the unlock at fourteen, named beside the rule, rain's new path, fog, a gust of wind
 python3 test/pot.py         # browser: the cooking pot: the unlock at fifteen, cooking, mush, learning by cooking, eating treats, the next quest, recipes found
 python3 test/vbuilds.py     # browser: village builds: the Builds sheet, buying and refusing, the well, bakery, workshop and bandstand and their days

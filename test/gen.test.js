@@ -145,6 +145,20 @@ function vaultProblem(w) {
 }
 // A wild world (4.4.18) is nine by thirteen, with one rest spot on bare floor the planned route reaches, away from the start.
 let wilds = 0, rests = 0;
+// A shaped world (4.4.30) keeps to its outline: every tile outside it is open air with nothing set in it, every room inside
+// it is part of the maze, and the play-through below finishes it like any other world.
+const rsh = C.RNG(113), shapes = {}; let shapesLost = 0;
+function shapeProblem(w, id) {
+  if (!w.shape) { shapesLost++; return null; }   // the plain fallback world, which is a rectangle
+  const S = C.SHAPES[id]; if (w.shape !== id || w.W !== S.W || w.H !== S.H || (!w.errand && w.need !== S.need)) return 'the wrong shape';
+  shapes[id] = (shapes[id] || 0) + 1;
+  for (let k = 0; k < w.cells.length; k++) { const c = w.cells[k], x = k % w.W, y = (k - x) / w.W, inside = S.in(x, y);
+    if (!inside && (!c.out || c.t !== 'wall' || Object.keys(c).some(f => f !== 't' && f !== 'out' && c[f]))) return 'something set in the open air';
+    if (inside && c.out) return 'open air inside the outline';
+    if (inside && x % 2 === 0 && y % 2 === 0 && c.t === 'wall') return 'a room the maze never reached'; }
+  if (!S.in(w.start.x, w.start.y) || !S.in(w.exit.x, w.exit.y)) return 'the start or the portal outside the outline';
+  return null;
+}
 function wildProblem(w) {
   wilds++;
   if (w.W !== 9 || w.H !== 13) return 'a wild world that is not nine by thirteen';
@@ -159,17 +173,18 @@ function wildProblem(w) {
 // 6,000 worlds as a first generation sees them, then 3,000 deeper ones for later generations (DEEP in core.js), whose
 // littles have grown and carry more sparks.
 const deepStats = C.DEEP.map(() => ({ n: 0, crit: 0, foes: 0, hearts: 0, bosses: 0, most: 0 }));
-for (let t = 0; t < 10500; t++) {
-  const deep = t < 6000 ? 0 : t < 9000 ? 1 + (t % 2) : t % 3, wild = t >= 9000;   // and 1,500 wild worlds (4.4.18), last so the others stay as they were
+for (let t = 0; t < 13500; t++) {
+  const shape = t >= 10500 ? rsh.pick(C.SHAPE_IDS) : undefined;   // and 3,000 shaped worlds (4.4.30), last of all
+  const deep = t < 6000 ? 0 : t < 9000 ? 1 + (t % 2) : t % 3, wild = t >= 9000 && !shape;   // and 1,500 wild worlds (4.4.18), last so the others stay as they were
   const size = wild ? 'wild' : r.pick(['nook', 'vale', 'realm']), q = deep ? r.int(15, 40) : r.int(0, 14), ps = r.int(1, 3);
   const party = []; for (let i = 0; i < ps; i++) { const kind = r.pick(kinds), kind2 = r.chance(0.2) ? r.pick(kinds.filter(k => k !== kind)) : undefined; party.push({ kind, kind2, max: 3 + (kind === 'stone' || kind2 === 'stone' ? 1 : 0), sp: 0 }); }
   if (deep) party.forEach(p => { p.max += r.int(0, 2); });   // grown-up littles
-  const rare = !wild && r.chance(0.2), gifts = ['a', 'b', 'c'].slice(0, r.int(0, 3)), noRule = r.chance(0.15), noPair = r.chance(0.15);   // a gentle start holds rules and pairs back
+  const rare = !wild && r.chance(0.2) && !shape, gifts = ['a', 'b', 'c'].slice(0, r.int(0, 3)), noRule = r.chance(0.15), noPair = r.chance(0.15);   // a gentle start holds rules and pairs back
   // a journey errand in some of the worlds, rolled from numbers of its own so the other worlds stay as they were
   const errand = !rare && re.chance(0.4) ? { id: re.pick(C.ERRAND_IDS), el: re.pick(C.ELS) } : null;
   const vaultAsked = rv.chance(0.5), puzzleAsked = rp.chance(0.35), relicAsked = ra.chance(0.35), relicIds = relicAsked ? (ra.chance(0.3) ? [ra.pick(C.RELIC_IDS)] : C.RELIC_IDS) : undefined, puzzleIds = puzzleAsked ? (rp.chance(0.3) ? [rp.pick(C.PUZZLE_IDS)] : C.PUZZLE_IDS) : undefined;
-  const locks = !rare && rl.chance(0.15) ? rl.shuffle(C.LOCK_TOOLS.slice()).slice(0, rl.int(1, 2)) : undefined;
-  const w = C.genWorld(r.int(1, 2 ** 31 - 1), party, q, rare ? 'realm' : size, r.pick(C.BIOMES).id, { eggOk: true, rare, gifts, twin: 0.2, fly: party.some(p => p.kind === 'gale'), noRule, noPair, deep, errand, secret: errand ? true : undefined, vault: vaultAsked ? 1 : undefined, vaultTools: vaultAsked && rv.chance(0.5) ? [rv.pick(C.VAULT_TOOLS)] : undefined, locks, puzzle: puzzleAsked ? 1 : undefined, puzzles: puzzleIds, relic: relicAsked ? 1 : undefined, relics: relicIds });
+  const locks = !rare && !shape && rl.chance(0.15) ? rl.shuffle(C.LOCK_TOOLS.slice()).slice(0, rl.int(1, 2)) : undefined;
+  const w = C.genWorld(r.int(1, 2 ** 31 - 1), party, q, rare ? 'realm' : size, r.pick(C.BIOMES).id, { eggOk: true, rare, gifts, twin: 0.2, fly: party.some(p => p.kind === 'gale'), noRule, noPair, deep, errand, secret: errand ? true : undefined, vault: vaultAsked ? 1 : undefined, vaultTools: vaultAsked && rv.chance(0.5) ? [rv.pick(C.VAULT_TOOLS)] : undefined, locks, puzzle: puzzleAsked ? 1 : undefined, puzzles: puzzleIds, relic: relicAsked ? 1 : undefined, relics: relicIds, shape });
   if (w && errand) { const bad = errandProblem(w, errand); if (bad) { fail++; console.log('ERRAND', errand.id, bad); continue; } }
   if (w && noRule && w.rule) { fail++; console.log('a rule in a world that holds rules back'); }
   if (w && noPair && w.cells.some(c => c.t === 'ob' && C.PAIRS[c.ob])) { fail++; console.log('a pair blocker in a world that holds pairs back'); }
@@ -185,6 +200,7 @@ for (let t = 0; t < 10500; t++) {
   if (relicAsked && !rare) { relicsAsked++; const bad = relicProblem(w, relicIds); if (bad) { fail++; console.log('RELIC', bad); continue; } }
   if (puzzleAsked && !rare) { puzzlesAsked++; const bad = puzzleProblem(w, puzzleIds); if (bad) { fail++; console.log('PUZZLE', bad); continue; } }
   if (vaultAsked && !rare) { vaultsAsked++; const bad = vaultProblem(w); if (bad) { fail++; console.log('VAULT', bad); continue; } }
+  if (shape) { const bad = shapeProblem(w, shape); if (bad) { fail++; console.log('SHAPE', shape, bad); continue; } }
   if (wild) { const bad = wildProblem(w); if (bad) { fail++; console.log('WILD', bad); continue; } }
   if (w.rule) { rules[w.rule] = (rules[w.rule] || 0) + 1; const bad = ruleProblem(w); if (bad) { fail++; if (fail < 6) console.log('RULE', w.rule, bad); continue; } }
   party.forEach(p => p.sp = p.max);
@@ -232,6 +248,8 @@ console.log('pair blockers cleared', pairs, 'of them by a twin alone', twinPairs
 console.log('rules', rules, 'song doors opened', songs, 'gust worlds with a cut', gusted, 'where only a gust gets through', gustNeeded, 'fire worlds where a fire can spread', fireSpreads);
 console.log('by depth', deepStats.map((d, i) => ({ depth: i, worlds: d.n, blockersOnTheWay: +(d.crit / d.n).toFixed(2), most: d.most, withGloom: +(d.foes / d.n).toFixed(2), mostHearts: d.hearts })));
 if (!(deepStats[1].crit / deepStats[1].n > deepStats[0].crit / deepStats[0].n && deepStats[2].most > deepStats[0].most && deepStats[2].hearts > deepStats[0].hearts)) { fail++; console.log('deeper worlds are not deeper'); }
+console.log('shaped worlds', shapes, 'that fell back to a plain world', shapesLost);
+if (C.SHAPE_IDS.some(id => !shapes[id]) || shapesLost > 150) { fail++; console.log('shaped worlds do not hold their shape'); }
 console.log('errands', errands, 'keepsakes carried home', delivered, 'errand worlds that fell back to star shards', errandsLost);
 if (C.ERRAND_IDS.some(id => !errands[id])) { fail++; console.log('an errand never came up'); }
 console.log('locked worlds', lockedMade, 'of', lockedAsked, 'asked for', 'locks opened', locksOpened, 'locks that were the only way through', locksNeeded);

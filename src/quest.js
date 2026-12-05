@@ -8,7 +8,7 @@ const ITEM_ICON = it => it.look ? 'errand:' + it.look + ':' + (it.el || 'bloom')
 function questWorld(portal, party) {
   const B = BIOMES.find(b => b.id === portal.biome) || BIOMES[0], can = new Set(); party.forEach(l => kindsOf(l).forEach(k => can.add(k)));
   const flier = l => kindsOf(l).includes('gale') || l.charm === 'feather';
-  return genWorld(portal.seed, party.map(l => ({ kind: l.kind, kind2: l.kind2, max: maxSparks(l) })), S.quests, portal.rare ? 'realm' : portal.size, B.id, { eggOk: eggRoom() > 0 || (!!portal.rare && !portal.region), rare: !!portal.rare, gifts: rollGifts(portal, B), can: [...can], fly: party.some(flier), held: S.tools, twin: S.quests >= 3 ? 0.15 : 0, noRule: !unlocked('rules'), noPair: !unlocked('together'), deep: worldDepth(), secret: unlocked('bonus') && !portal.region && (portal.secret || true), errand: journeyErrand(portal), vault: portal.locked ? 1 : S.quests >= VAULT_FROM && !portal.region, vaultTools: Object.keys(TOOLS).filter(k => (S.tools[k] || 0) - (portal.locked && portal.needs.includes(k) ? 1 : 0) > 0), locks: portal.locked ? portal.needs : undefined, puzzle: S.quests >= PUZZLE_FROM && !portal.region, puzzles: puzzlesFor(portal, party.some(flier)), relic: S.quests >= RELIC_FROM && !portal.region, relics: relicsFor(), trial: trialsOpen() && !portal.region, movers: movesOpen(), twoWays: twoWaysOpen(), weather: weatherOpen() });
+  return genWorld(portal.seed, party.map(l => ({ kind: l.kind, kind2: l.kind2, max: maxSparks(l) })), S.quests, portal.rare ? 'realm' : portal.size, B.id, { shape: portal.rare || portal.locked || portal.size === 'wild' ? undefined : portal.shape, eggOk: eggRoom() > 0 || (!!portal.rare && !portal.region), rare: !!portal.rare, gifts: rollGifts(portal, B), can: [...can], fly: party.some(flier), held: S.tools, twin: S.quests >= 3 ? 0.15 : 0, noRule: !unlocked('rules'), noPair: !unlocked('together'), deep: worldDepth(), secret: unlocked('bonus') && !portal.region && (portal.secret || true), errand: journeyErrand(portal), vault: portal.locked ? 1 : S.quests >= VAULT_FROM && !portal.region, vaultTools: Object.keys(TOOLS).filter(k => (S.tools[k] || 0) - (portal.locked && portal.needs.includes(k) ? 1 : 0) > 0), locks: portal.locked ? portal.needs : undefined, puzzle: S.quests >= PUZZLE_FROM && !portal.region, puzzles: puzzlesFor(portal, party.some(flier)), relic: S.quests >= RELIC_FROM && !portal.region, relics: relicsFor(), trial: trialsOpen() && !portal.region, movers: movesOpen(), twoWays: twoWaysOpen(), weather: weatherOpen() });
 }
 function startQuest(portal) {
   const p = S.pet, party = partyLittles();
@@ -47,14 +47,30 @@ function layoutQuest() {
   const g = c.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, B.bg[0]); g.addColorStop(1, B.bg[1]); c.fillStyle = g; c.fillRect(0, 0, VW, VH);
   glow(c, VW * 0.2, VH * 0.3, VW * 0.7, B.accent[0], B.accent[1], B.accent[2], 0.1); glow(c, VW * 0.85, VH * 0.75, VW * 0.6, B.fl[0], 60, 50, 0.14);
   if (Q.rare) { const rs = RNG(w.seed); for (let i = 0; i < 90; i++) { c.fillStyle = 'rgba(255,245,220,' + (0.25 + rs.f() * 0.6) + ')'; c.beginPath(); c.arc(rs.f() * VW, rs.f() * VH, 0.6 + rs.f() * 1.4, 0, TAU); c.fill(); } }
+  if (w.shape) shapeGround(c, Q);   // a shaped world (4.4.30) stands by itself in the open: no scenery beyond its outline
   for (let y = -2; y <= w.H + 1; y++) for (let x = -2; x <= w.W + 1; x++) {
     const out = x < 0 || y < 0 || x >= w.W || y >= w.H, X = Q.ox + x * ts, Y = Q.oy + y * ts;
+    if (w.shape && (out || w.cells[y * w.W + x].out)) continue;
     if (out) { c.globalAlpha = Q.rare ? 0.3 : 0.55; drawWall(c, X, Y, ts, B, w.seed + x * 131 + y * 17); c.globalAlpha = 1; continue; }
     const cell = w.cells[y * w.W + x];
     if (cell.t === 'wall') drawWall(c, X, Y, ts, B, w.seed + x * 131 + y * 17);
     else if (cell.t === 'floor') drawFloor(c, X, Y, ts, B, w.seed + y * w.W + x);
   }
 }
+/* The ground under a shaped world: a soft dark plate the shape of its outline, and a ring's lake in the middle. */
+function shapeGround(c, q) {
+  const w = q.world, ts = q.ts, B = q.B;
+  for (const [grow, col] of [[ts * 0.2, 'rgba(0,0,0,.22)'], [ts * 0.09, hsl(B.wc[0], B.wc[1] * 0.5, Math.max(6, B.wc[2] * 0.3), 0.9)]]) {
+    c.fillStyle = col; for (let k = 0; k < w.cells.length; k++) { if (w.cells[k].out) continue; const x = k % w.W, y = (k - x) / w.W; rrect(c, q.ox + x * ts - grow, q.oy + y * ts - grow * 0.6, ts + grow * 2, ts + grow * 2, ts * 0.3); c.fill(); }
+  }
+  if (w.shape === 'ring') {
+    const cx = q.ox + w.W * ts / 2, cy = q.oy + w.H * ts / 2, R = ts * 1.36, g = c.createRadialGradient(cx, cy - R * 0.2, 2, cx, cy, R); g.addColorStop(0, hsl(196, 60, 52)); g.addColorStop(1, hsl(202, 58, 30));
+    c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.fill(); c.strokeStyle = 'rgba(210,240,255,.45)'; c.lineWidth = Math.max(1, ts * 0.04); c.stroke();
+    const r = RNG(w.seed ^ 0x1a4e); for (let i = 0; i < 3; i++) { const a = r.f() * TAU, d = R * (0.25 + r.f() * 0.45), px = cx + Math.cos(a) * d, py = cy + Math.sin(a) * d; c.fillStyle = hsl(118, 42, 42); c.beginPath(); c.ellipse(px, py, ts * 0.2, ts * 0.14, a, 0.5, TAU - 0.2); c.lineTo(px, py); c.fill(); }
+    c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = 1.2; for (let i = 0; i < 3; i++) { const px = cx - R * 0.4 + i * R * 0.3, py = cy - R * 0.3 + i * R * 0.28; c.beginPath(); c.moveTo(px, py); c.quadraticCurveTo(px + ts * 0.1, py - ts * 0.06, px + ts * 0.2, py); c.stroke(); }
+  }
+}
+const sizeLabel = w => w.shape && SHAPES[w.shape] ? SHAPES[w.shape].label + ' world' : SIZES[w.size].label;
 const qKey = (x, y) => y * Q.world.W + x;
 const qXY = k => { const x = k % Q.world.W; return [x, (k - x) / Q.world.W]; };
 const cellMid = (x, y) => [Q.ox + (x + 0.5) * Q.ts, Q.oy + (y + 0.5) * Q.ts];
@@ -141,7 +157,7 @@ function afraidNear(w, f) {
 /* ---------- HUD + bar ---------- */
 function updateQuestHud() {
   const q = Q, w = q.world, left = Math.max(0, w.need - q.loot.shards);
-  $('#q-name').textContent = w.name; $('#q-biome').textContent = (q.region ? 'Journey · ' : q.rare ? 'Rare · ' : q.locked ? 'Locked world · ' : '') + q.B.name + ' · ' + SIZES[w.size].label;
+  $('#q-name').textContent = w.name; $('#q-biome').textContent = (q.region ? 'Journey · ' : q.rare ? 'Rare · ' : q.locked ? 'Locked world · ' : '') + q.B.name + ' · ' + sizeLabel(w);
   updateRuleChip(); $('#q-shards').textContent = q.errand ? '✦ ' + errandProgress(q) : '✦ ' + Math.min(q.loot.shards, w.need) + ' / ' + w.need + ' star shards';
   $('#q-hint').textContent = !q.acted && S.quests === 0 && q.loot.shards === 0 ? 'Tap a tile to walk. Tap anything in your way to send a little.' : left ? (q.errand ? errandLeft(q) : 'Find ' + left + ' more star shard' + (left > 1 ? 's' : '') + ' to wake the way out.') : 'The way out is awake. Step into the ring of light.';
   const bag = Object.keys(TOOLS).filter(k => S.tools[k] > 0).map(k => k + S.tools[k] + '.' + (q.kept[k] || 0)).join() + '|' + (q.basket || []).join(), kept = k => q.kept[k] ? (q.kept[k] >= S.tools[k] ? q.kept[k] + ' kept' : S.tools[k] + ', ' + q.kept[k] + ' kept') : S.tools[k];

@@ -95,6 +95,20 @@ const SIZES = {
   wild: { W: 9, H: 13, label: 'Wild world', need: 4 }   // bigger than the screen: the view follows the Glimmerkin (4.4.18)
 };
 
+/* Shaped worlds (4.4.30): the same maze, grown inside an outline that is not a rectangle. `in` says which tiles belong to
+   the shape; everything else is open air. Rooms sit on the even tiles, as in every world, so each outline here keeps
+   every room joined to its neighbours. `like` is the plain size the shape goes by for counts that depend on size. */
+const SHAPES = {
+  round: { W: 9, H: 9, label: 'Round', need: 3, like: 'realm', text: 'a round world, with no corners to hide in', in: (x, y) => (x - 4) * (x - 4) + (y - 4) * (y - 4) <= 20 },
+  ring: { W: 9, H: 9, label: 'Ring', need: 3, like: 'realm', text: 'a ring round a lake, with two ways round', in: (x, y) => (x - 4) * (x - 4) + (y - 4) * (y - 4) <= 20 && Math.max(Math.abs(x - 4), Math.abs(y - 4)) > 1 },
+  hourglass: { W: 9, H: 9, label: 'Hourglass', need: 3, like: 'vale', text: 'two halves joined by one narrow neck', in: (x, y) => Math.abs(x - 4) <= Math.abs(y - 4) },
+  diamond: { W: 9, H: 9, label: 'Diamond', need: 2, like: 'nook', text: 'a small diamond, widest in the middle', in: (x, y) => Math.abs(x - 4) + Math.abs(y - 4) <= 5 },
+  peak: { W: 9, H: 11, label: 'Peak', need: 3, like: 'vale', text: 'a peak, wide at the foot and one tile at the top', in: (x, y) => Math.abs(x - 4) <= Math.floor((y + 2) * 0.4) }
+};
+const SHAPE_IDS = Object.keys(SHAPES), SHAPE_RATE = 0.5;
+/* The shape a portal's world has, if any: rolled from numbers of the portal's own, so its other rolls are as they were. */
+function rollShape(seed, rate) { const r = RNG((seed ^ 0x5ba9e5) >>> 0); return r.chance(rate === undefined ? SHAPE_RATE : rate) ? r.pick(SHAPE_IDS) : null; }
+
 /* World rules: each world type has one, from the second quest on. */
 const RULES = {
   emberfall: { name: 'Wildfire', short: 'Fire', text: 'Fire spreads. Burning a bramble wall sets alight every bramble and dry thicket touching it, even at the corners. A burnt thicket leaves open ground, a new way through, and any gloom beside the blaze runs from it.', intro: 'Emberfall burns. Fire spreads from bramble to bramble and through dry thickets.' },
@@ -261,20 +275,24 @@ function genWorld(seed, party, q, sizeKey, biomeId, opts) {
   return tryGen(seed >>> 0, party, 0, 'vale', biomeId, { plain: true, eggOk: opts.eggOk, rare: opts.rare, gifts: opts.gifts, can: opts.can, fly: opts.fly, errand: opts.errand }) || tryGen(1, party, 0, 'vale', biomeId, { plain: true, errand: opts.errand }) || tryGen(1, party, 0, 'vale', biomeId, { plain: true });
 }
 function tryGen(seed, party, q, sizeKey, biomeId, opts) {
-  const r = RNG(seed), S = SIZES[sizeKey], W = S.W, H = S.H;
+  const SH = opts.shape && SHAPES[opts.shape] ? SHAPES[opts.shape] : null, sk = SH ? SH.like : sizeKey;   // a shaped world (4.4.30) has its own outline
+  const r = RNG(seed), S = SH || SIZES[sizeKey], W = S.W, H = S.H;
+  const inS = SH ? (x, y) => x >= 0 && y >= 0 && x < W && y < H && SH.in(x, y) : () => true;
   const biome = BIOMES.find(b => b.id === biomeId) || BIOMES[0];
   const cells = []; for (let i = 0; i < W * H; i++) cells.push({ t: 'wall' });
+  if (SH) cells.forEach((c, k) => { if (!inS(k % W, (k - k % W) / W)) c.out = true; });   // open air: a wall nothing is ever set in, and nothing is drawn on
   const at = (x, y) => cells[y * W + x];
   const nx = (W + 1) / 2, ny = (H + 1) / 2, nid = (i, j) => j * nx + i;
   // growing-tree maze over the even-coordinate lattice
   const start = { i: r.int(0, nx - 1), j: ny - 1 };
+  if (SH) { let row = []; for (let j = ny - 1; j >= 0 && !row.length; j--) { for (let i = 0; i < nx; i++) if (inS(i * 2, j * 2)) row.push(i); if (row.length) start.j = j; } start.i = row[start.i % row.length]; }   // the lowest row the shape has
   const parent = new Map(), depth = new Map(), deg = new Map(), carved = new Set();
   parent.set(nid(start.i, start.j), null); depth.set(nid(start.i, start.j), 0);
   at(start.i * 2, start.j * 2).t = 'floor';
   const live = [start];
   while (live.length) {
     const idx = r.chance(0.6) ? live.length - 1 : r.int(0, live.length - 1), cur = live[idx];
-    const o = r.shuffle(DIRS.slice()).filter(([dx, dy]) => { const i = cur.i + dx, j = cur.j + dy; return i >= 0 && j >= 0 && i < nx && j < ny && !parent.has(nid(i, j)); });
+    const o = r.shuffle(DIRS.slice()).filter(([dx, dy]) => { const i = cur.i + dx, j = cur.j + dy; return i >= 0 && j >= 0 && i < nx && j < ny && !parent.has(nid(i, j)) && inS(i * 2, j * 2) && inS(cur.i * 2 + dx, cur.j * 2 + dy); });
     if (!o.length) { live.splice(idx, 1); continue; }
     const [dx, dy] = o[0], n = { i: cur.i + dx, j: cur.j + dy };
     parent.set(nid(n.i, n.j), cur); depth.set(nid(n.i, n.j), depth.get(nid(cur.i, cur.j)) + 1);
@@ -282,9 +300,10 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
     at(n.i * 2, n.j * 2).t = 'floor'; at(cur.i * 2 + dx, cur.j * 2 + dy).t = 'floor';
     carved.add((cur.i * 2 + dx) + ',' + (cur.j * 2 + dy)); live.push(n);
   }
+  const has = (i, j) => parent.has(nid(i, j));   // a room of this world: in a shaped world, not every lattice point is one
   // exit: deep and high
   let exit = null, best = -1;
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const s = depth.get(nid(i, j)) + (ny - 1 - j) * 0.75 + r.f() * 0.5; if (s > best && (i !== start.i || j !== start.j)) { best = s; exit = { i, j }; } }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { if (!has(i, j)) continue; const s = depth.get(nid(i, j)) + (ny - 1 - j) * 0.75 + r.f() * 0.5; if (s > best && (i !== start.i || j !== start.j)) { best = s; exit = { i, j }; } }
   const path = []; for (let n = exit; n; n = parent.get(nid(n.i, n.j))) path.push(n); path.reverse();
   if (path.length < 4) return null;
   const pathKeys = new Set(path.map(n => nid(n.i, n.j)));
@@ -331,7 +350,8 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
     if (ok.length) { pairOb = ok[0]; payPair(...PAIRS[pairOb].pair); pairIdx = cand.shift(); }
   }
   const target = clamp(2 + Math.floor(q / 3), 2, D.gates) - (pairOb ? 1 : 0);
-  const world = { seed, W, H, cells, start: { x: start.i * 2, y: start.j * 2 }, exit: { x: exit.i * 2, y: exit.j * 2 }, need: S.need, plate: null, gate: null, biome: biome.id, name: worldName(r, biome), size: sizeKey };
+  const world = { seed, W, H, cells, start: { x: start.i * 2, y: start.j * 2 }, exit: { x: exit.i * 2, y: exit.j * 2 }, need: S.need, plate: null, gate: null, biome: biome.id, name: worldName(r, biome), size: sk };
+  if (SH) world.shape = opts.shape;
   let gates = 0;
   if (pairIdx >= 0) { const c = at(pe[pairIdx].x, pe[pairIdx].y); c.t = 'ob'; c.ob = pairOb; c.crit = true; gates++; }
   for (const k of cand) { if (gates >= target) break; const kind = takeKind(1); if (!kind) break; const c = at(pe[k].x, pe[k].y); c.t = 'ob'; c.ob = KINDS[kind].clears; c.crit = true; gates++; }
@@ -356,7 +376,7 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
     const beyond = path[moonIdx + 1], bKey = nid(beyond.i, beyond.j);
     const before = [];
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      if (i === start.i && j === start.j) continue;
+      if ((i === start.i && j === start.j) || !has(i, j)) continue;
       let ok = true; for (let n = { i, j }; n; n = parent.get(nid(n.i, n.j))) if (nid(n.i, n.j) === bKey) { ok = false; break; }
       if (ok) before.push({ i, j });
     }
@@ -374,11 +394,11 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
   if (doorIdx >= 0) {
     const bKey = nid(path[doorIdx + 1].i, path[doorIdx + 1].j), before = [];
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      if ((i === start.i && j === start.j) || (world.plate && world.plate.x === i * 2 && world.plate.y === j * 2)) continue;
+      if ((i === start.i && j === start.j) || !has(i, j) || (world.plate && world.plate.x === i * 2 && world.plate.y === j * 2)) continue;
       let ok = true; for (let n = { i, j }; n; n = parent.get(nid(n.i, n.j))) if (nid(n.i, n.j) === bKey) { ok = false; break; }
       if (ok) before.push({ i, j });
     }
-    const want = sizeKey === 'nook' ? 2 : 3; if (before.length < want) return null;
+    const want = sk === 'nook' ? 2 : 3; if (before.length < want) return null;
     const off = r.shuffle(before.filter(n => !pathKeys.has(nid(n.i, n.j)))), on = r.shuffle(before.filter(n => pathKeys.has(nid(n.i, n.j))));
     const picks = (r.chance(0.7) ? off.concat(on) : on.concat(off)).slice(0, want);
     world.song = picks.map(n => ({ x: n.i * 2, y: n.j * 2 })); world.door = { x: pe[doorIdx].x, y: pe[doorIdx].y }; at(world.door.x, world.door.y).t = 'door';
@@ -386,7 +406,7 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
   }
 
   // gusts: one step of the route becomes a wall, and a pair of wind pads carries you over it
-  const nodeOk = n => !(n.i === start.i && n.j === start.j) && !(n.i === exit.i && n.j === exit.j) && !(world.plate && world.plate.x === n.i * 2 && world.plate.y === n.j * 2) && !(world.song && world.song.some(p => p.x === n.i * 2 && p.y === n.j * 2));
+  const nodeOk = n => has(n.i, n.j) && !(n.i === start.i && n.j === start.j) && !(n.i === exit.i && n.j === exit.j) && !(world.plate && world.plate.x === n.i * 2 && world.plate.y === n.j * 2) && !(world.song && world.song.some(p => p.x === n.i * 2 && p.y === n.j * 2));
   if (ruleId === 'cloudspire') {
     const free = r.shuffle(pe.map((e, k) => k).filter(k => k >= 1 && k !== bossIdx && at(pe[k].x, pe[k].y).t === 'floor' && !at(pe[k].x, pe[k].y).enemy));
     const pads = [], near = n => pads.some(p => Math.abs(p.i - n.i) + Math.abs(p.j - n.j) <= 1);
@@ -398,7 +418,7 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
       at(pe[cut].x, pe[cut].y).t = 'wall'; world.cut = { x: pe[cut].x, y: pe[cut].y };
       const A = r.pick(side[0]), B = r.pick(side[1].filter(n => Math.abs(n.i - A.i) + Math.abs(n.j - A.j) > 1).concat(side[1]).slice(0, side[1].length)); pair(A, B);
     }
-    if (sizeKey !== 'nook') { const all = r.shuffle([]); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (nodeOk({ i, j }) && !near({ i, j })) all.push({ i, j }); r.shuffle(all); const A = all[0], B = A && all.find(n => !near(n) && Math.abs(n.i - A.i) + Math.abs(n.j - A.j) > 2); if (A && B) pair(A, B); }
+    if (sk !== 'nook') { const all = r.shuffle([]); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (nodeOk({ i, j }) && !near({ i, j })) all.push({ i, j }); r.shuffle(all); const A = all[0], B = A && all.find(n => !near(n) && Math.abs(n.i - A.i) + Math.abs(n.j - A.j) > 2); if (A && B) pair(A, B); }
     world.pads = pads.length / 2; if (!world.pads) return null;
   }
 
@@ -416,16 +436,16 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
   if (!opts.plain) {
     const unc = [];
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      if (i + 1 < nx && !carved.has((i * 2 + 1) + ',' + (j * 2))) unc.push([i * 2 + 1, j * 2]);
-      if (j + 1 < ny && !carved.has((i * 2) + ',' + (j * 2 + 1))) unc.push([i * 2, j * 2 + 1]);
+      if (i + 1 < nx && !carved.has((i * 2 + 1) + ',' + (j * 2)) && has(i, j) && has(i + 1, j) && inS(i * 2 + 1, j * 2)) unc.push([i * 2 + 1, j * 2]);
+      if (j + 1 < ny && !carved.has((i * 2) + ',' + (j * 2 + 1)) && has(i, j) && has(i, j + 1) && inS(i * 2, j * 2 + 1)) unc.push([i * 2, j * 2 + 1]);
     }
-    r.shuffle(unc); const n = Math.min(unc.length, r.int(1, sizeKey === 'nook' ? 2 : 3));
+    r.shuffle(unc); const n = Math.min(unc.length, r.int(1, sk === 'nook' ? 2 : 3));
     for (let k = 0; k < n; k++) { const c = at(unc[k][0], unc[k][1]); c.t = 'ob'; c.ob = ruleId === 'emberfall' && r.chance(0.5) ? 'bramble' : r.pick(OB_TYPES); }
   }
   // islets on pillar cells
   const islets = [];
   if (!opts.plain) {
-    const pil = []; for (let y = 1; y < H; y += 2) for (let x = 1; x < W; x += 2) pil.push([x, y]);
+    const pil = []; for (let y = 1; y < H; y += 2) for (let x = 1; x < W; x += 2) if (inS(x, y)) pil.push([x, y]);
     r.shuffle(pil); const n = r.int(1, 2);
     for (let k = 0; k < n && k < pil.length; k++) { const c = at(pil[k][0], pil[k][1]); c.t = 'islet'; islets.push(c); }
   }
@@ -437,19 +457,19 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
     // sandy flats, some of them on the way to the portal: crossable only while the tide is out
     const onPath = r.shuffle(pe.map(e => e.y * W + e.x).concat(path.map(n => n.j * 2 * W + n.i * 2)).filter(spot));
     const off = r.shuffle(cells.map((_, k) => k).filter(k => spot(k) && !onPath.includes(k)));
-    const want = { nook: 3, vale: 4, realm: 5, wild: 7 }[sizeKey], picks = onPath.slice(0, Math.min(2, onPath.length)).concat(off).slice(0, want);
+    const want = { nook: 3, vale: 4, realm: 5, wild: 7 }[sk], picks = onPath.slice(0, Math.min(2, onPath.length)).concat(off).slice(0, want);
     for (const k of picks) cells[k].flat = true;
     world.flats = picks.length;
   } else if (world.rule === 'gloamglass') {
     // crystal lamps, mostly in dead ends and side passages, that stay lit once passed
     const ends = r.shuffle(cells.map((_, k) => k).filter(k => spot(k) && (k % W) % 2 === 0 && ((k - k % W) / W) % 2 === 0)).sort((a, b) => ((deg.get(nid((a % W) / 2, (a - a % W) / W / 2)) || 0) - (deg.get(nid((b % W) / 2, (b - b % W) / W / 2)) || 0)));
-    const n = { nook: 2, vale: 3, realm: 3, wild: 5 }[sizeKey]; for (const k of ends.slice(0, n)) cells[k].lamp = true;
+    const n = { nook: 2, vale: 3, realm: 3, wild: 5 }[sk]; for (const k of ends.slice(0, n)) cells[k].lamp = true;
     world.lamps = Math.min(n, ends.length);
   }
 
   if (world.rule === 'emberfall') {
     // dry thickets on the pillars between paths: walls that burn away to open ground when fire reaches them
-    let n = 0; for (let y = 1; y < H; y += 2) for (let x = 1; x < W; x += 2) { const c = at(x, y); if (c.t === 'wall' && r.chance(0.6)) { c.t = 'thicket'; n++; } }
+    let n = 0; for (let y = 1; y < H; y += 2) for (let x = 1; x < W; x += 2) { const c = at(x, y); if (c.t === 'wall' && !c.out && r.chance(0.6)) { c.t = 'thicket'; n++; } }
     world.thickets = n;
   }
   if (world.rule === 'mossroot') {
@@ -476,7 +496,7 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
   if (region.bad || !region.has(world.exit.y * W + world.exit.x)) return null;
   const nodes = [];
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    const x = i * 2, y = j * 2;
+    const x = i * 2, y = j * 2; if (!has(i, j)) continue;
     if ((x === world.start.x && y === world.start.y) || (x === world.exit.x && y === world.exit.y)) continue;
     if (world.plate && world.plate.x === x && world.plate.y === y) continue;
     if (at(x, y).lamp || at(x, y).pad !== undefined || (world.song && world.song.some(p => p.x === x && p.y === y))) continue;
@@ -545,7 +565,7 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
     const rv = RNG((seed ^ 0x7a0175) >>> 0);
     if (rv.chance(opts.vault === true ? VAULT_RATE : opts.vault)) {
       const cut = world.cut ? world.cut.y * W + world.cut.x : -1, ok = [];
-      for (let k = 0; k < cells.length; k++) { const x = k % W, y = (k - x) / W; if (cells[k].t === 'wall' && k !== cut && (x + y) % 2 === 1 && nearIn(world, region, x, y) >= 0) ok.push(k); }
+      for (let k = 0; k < cells.length; k++) { const x = k % W, y = (k - x) / W; if (cells[k].t === 'wall' && !cells[k].out && k !== cut && (x + y) % 2 === 1 && nearIn(world, region, x, y) >= 0) ok.push(k); }
       if (ok.length) {
         const k = rv.pick(ok), tools = opts.vaultTools && opts.vaultTools.length ? opts.vaultTools : VAULT_TOOLS;
         world.vault = { x: k % W, y: (k - k % W) / W, tool: rv.pick(tools) }; cells[k].vault = { tool: world.vault.tool };
@@ -558,7 +578,7 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
     const rp = RNG((seed ^ 0x9a221e) >>> 0), ids = (opts.puzzles || PUZZLE_IDS).filter(id => PUZZLES[id]);
     if (ids.length && rp.chance(opts.puzzle === true ? PUZZLE_RATE : opts.puzzle)) {
       const cut = world.cut ? world.cut.y * W + world.cut.x : -1, ok = [];
-      for (let k = 0; k < cells.length; k++) { const x = k % W, y = (k - x) / W; if (cells[k].t === 'wall' && !cells[k].vault && k !== cut && (x + y) % 2 === 1 && nearIn(world, region, x, y) >= 0) ok.push(k); }
+      for (let k = 0; k < cells.length; k++) { const x = k % W, y = (k - x) / W; if (cells[k].t === 'wall' && !cells[k].out && !cells[k].vault && k !== cut && (x + y) % 2 === 1 && nearIn(world, region, x, y) >= 0) ok.push(k); }
       if (ok.length) { const k = rp.pick(ok), id = rp.pick(ids); world.puzzle = { x: k % W, y: (k - k % W) / W, id }; cells[k].puzzle = { id, step: 0 }; }
     }
   }
@@ -568,7 +588,7 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
     const ra = RNG((seed ^ 0x5e11c5) >>> 0), ids = (opts.relics || RELIC_IDS).filter(id => RELIC_IDS.includes(id));
     if (ids.length && ra.chance(opts.relic === true ? RELIC_RATE : opts.relic)) {
       const cut = world.cut ? world.cut.y * W + world.cut.x : -1, ok = [];
-      for (let k = 0; k < cells.length; k++) { const x = k % W, y = (k - x) / W; if (cells[k].t === 'wall' && !cells[k].vault && !cells[k].puzzle && k !== cut && (x + y) % 2 === 1 && nearIn(world, region, x, y) >= 0) ok.push(k); }
+      for (let k = 0; k < cells.length; k++) { const x = k % W, y = (k - x) / W; if (cells[k].t === 'wall' && !cells[k].out && !cells[k].vault && !cells[k].puzzle && k !== cut && (x + y) % 2 === 1 && nearIn(world, region, x, y) >= 0) ok.push(k); }
       if (ok.length) { const k = ra.pick(ok), id = ra.pick(ids); world.relic = { x: k % W, y: (k - k % W) / W, id }; cells[k].relic = { id, done: false }; }
     }
   }
@@ -585,7 +605,7 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
     const rt = RNG((seed ^ 0x7c1a15) >>> 0), id = (opts.trials || TRIAL_IDS).find(i => TRIALS[i] && TRIALS[i].biome === biome.id);
     if (id && rt.chance(opts.trial === true ? TRIAL_RATE : opts.trial)) {
       const cut = world.cut ? world.cut.y * W + world.cut.x : -1, ok = [];
-      for (let k = 0; k < cells.length; k++) { const x = k % W, y = (k - x) / W; if (cells[k].t === 'wall' && !cells[k].vault && !cells[k].puzzle && !cells[k].relic && k !== cut && (x + y) % 2 === 1 && nearIn(world, region, x, y) >= 0) ok.push(k); }
+      for (let k = 0; k < cells.length; k++) { const x = k % W, y = (k - x) / W; if (cells[k].t === 'wall' && !cells[k].out && !cells[k].vault && !cells[k].puzzle && !cells[k].relic && k !== cut && (x + y) % 2 === 1 && nearIn(world, region, x, y) >= 0) ok.push(k); }
       const T = ok.length ? { id, tries: 0, done: false, sealed: false, past: [], sel: [] } : null;
       if (T && id === 'rune') {
         // three carved stones, each with one clue, on bare floor the planned route reaches
@@ -601,7 +621,7 @@ function tryGen(seed, party, q, sizeKey, biomeId, opts) {
     }
   }
   if (opts.movers && !opts.plain && !opts.rare) moversFor(world, region, pe, RNG((seed ^ 0x3a7d2e) >>> 0), !!E);
-  if (opts.twoWays && !opts.plain && !opts.rare && sizeKey !== 'nook') quickWay(world, region, RNG((seed ^ 0x2a7e5) >>> 0), opts.twoWays === true ? TWO_WAYS_RATE : opts.twoWays);
+  if (opts.twoWays && !opts.plain && !opts.rare && sk !== 'nook') quickWay(world, region, RNG((seed ^ 0x2a7e5) >>> 0), opts.twoWays === true ? TWO_WAYS_RATE : opts.twoWays);
   if (opts.weather && !opts.plain && !opts.rare) weatherFor(world, region, RNG((seed ^ 0x3e47e5) >>> 0));
   return world;
 }
@@ -667,7 +687,7 @@ function moversFor(world, region, pe, r, errand) {
   }
   // a rolling boulder: one bare step of the way to the portal, with plain walls either side to roll in and out of
   if (r.chance(rate.roll)) {
-    const wall = (x, y) => x >= 0 && y >= 0 && x < W && y < H && (() => { const c = cells[y * W + x]; return c.t === 'wall' && !c.vault && !c.puzzle && !c.relic && !c.trial && !c.hole; })();
+    const wall = (x, y) => x >= 0 && y >= 0 && x < W && y < H && (() => { const c = cells[y * W + x]; return c.t === 'wall' && !c.out && !c.vault && !c.puzzle && !c.relic && !c.trial && !c.hole; })();
     const beat = new Set(cells.flatMap(c => c.enemy && c.enemy.walk ? c.enemy.walk.beat : []));
     const ok = pe.filter(e => { const k = e.y * W + e.x; if (!moverBare(world, k) || !region.has(k) || beat.has(k)) return false; const [dx, dy] = e.x % 2 ? [0, 1] : [1, 0]; return wall(e.x - dx, e.y - dy) && wall(e.x + dx, e.y + dy); });
     const n = Math.min(ok.length, world.size === 'wild' ? 2 : 1), picks = r.shuffle(ok.slice()).slice(0, n);
@@ -1850,3 +1870,4 @@ if (typeof module !== 'undefined') Object.assign(module.exports, { WHACK, whackP
 if (typeof module !== 'undefined') Object.assign(module.exports, { PUTT, puttAt, puttStep, puttRoll, puttFar, puttShots, puttLeast, puttHole, puttPoints });
 if (typeof module !== 'undefined') Object.assign(module.exports, { HOP, hopLanes, hopLeft, hopSunk, hopUnder, hopNew, hopTick, hopMove });
 if (typeof module !== 'undefined') Object.assign(module.exports, { WIND, windDist, windScene, windSpot, windChanges, windHit, windFound });
+if (typeof module !== 'undefined') Object.assign(module.exports, { SHAPES, SHAPE_IDS, SHAPE_RATE, rollShape });
