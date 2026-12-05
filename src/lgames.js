@@ -2,19 +2,24 @@
 /* Each game adds itself to GAMES with: name, kind (the kind of little it belongs to), rule (one word for the top),
    line (one sentence for the ask), hint, text (its rule in full), icon(c, x, y, r), start(b), draw(b, c, dt), end(b, early)
    which returns { score, goal, label, line }, and any of down(b, pt), move(b, pt), up(b, pt, tap). A game sets b.played
-   on the first move that counts. Games are played in the bonus world's frame (scene 'bonus', BW with lg set). */
+   on the first move that counts. A game that can end early (sparks, splashes or misses running out) also gives ends,
+   one sentence on how. Games are played in the bonus world's frame (scene 'bonus', BW with lg set). Each kind of
+   little has two games. */
 const GAMES = {};
 const GAME_XP = 3, GAME_JOY = 8;
 const gameIds = () => Object.keys(GAMES);
-const gameOf = l => { const g = gameIds().find(id => GAMES[id].kind === l.kind); return g || null; };
-/* Today's ask: a little, chosen from the day and the creature's seed, and its game. A little whose kind has no game
-   of its own yet asks for the game played least. */
+const gamesOf = l => gameIds().filter(id => GAMES[id].kind === l.kind);
+const gameOf = l => gamesOf(l)[0] || null;
+/* Today's ask: a little, chosen from the day and the creature's seed, and one of its kind's games, the one it has played
+   less (either, from the day, when they are even). A little whose kind has no game of its own asks for the game played
+   least. */
 function ensureGameAsk() {
   const day = localDay(); if (S.gask && S.gask.day === day) return S.gask;
   S.gask = null; if (!unlocked('games') || !S.littles.length || !gameIds().length) return null;
   const r = RNG((day * 733 + S.pet.seed * 11) >>> 0), pool = S.littles.length > 1 && S.lwish ? S.littles.filter(l => l.id !== S.lwish.id) : S.littles, l = r.pick(pool);
   const played = id => ((S.j.games || {})[id] || {}).n || 0, least = gameIds().sort((a, b) => played(a) - played(b) || a.localeCompare(b));
-  S.gask = { day, id: l.id, g: gameOf(l) || least[0], done: false };
+  const own = gamesOf(l).sort((a, b) => played(a) - played(b)), even = own.filter(id => played(id) === played(own[0]));
+  S.gask = { day, id: l.id, g: own.length ? even[r.int(0, even.length - 1)] : least[0], done: false };
   return S.gask;
 }
 const gameAskLive = () => { const a = S.gask; return unlocked('games') && a && !a.done && a.day === localDay() && GAMES[a.g] && petById(a.id) ? a : null; };
@@ -28,7 +33,7 @@ function drawGameAsk(c, H, bs) {
 function openGameAsk() {
   const a = gameAskLive(); if (!a) return; const l = petById(a.id), D = GAMES[a.g];
   openSheet('<h2>' + esc(l.name) + ' wants to play</h2><div class="card"><canvas data-ic="little:' + l.id + '" data-size="64"></canvas><div class="tx"><strong>' + esc(D.name) + '</strong><small>' + esc(D.line) + '</small></div></div>' +
-    '<p class="dim">A few minutes, and nothing can go wrong. Playing gives ' + esc(l.name) + ' ' + GAME_XP + ' experience, cheers up ' + esc(S.pet.name) + ' and earns 5 to 15 stardust.</p>' +
+    '<p class="dim">A few minutes, and nothing you have can be lost. Playing gives ' + esc(l.name) + ' ' + GAME_XP + ' experience, cheers up ' + esc(S.pet.name) + ' and earns 5 to 15 stardust.</p>' +
     '<div class="btns"><button class="btn" data-do="no">Not now</button><button class="btn main" data-do="go">Play with ' + esc(l.name) + '</button></div>', { no: closeSheet, go: () => { closeSheet(); const b = gameAskLive(); if (b) startGame(b.g, petById(b.id), true); } });
 }
 function startGame(id, l, paid) {
@@ -61,7 +66,7 @@ function gameLeave(b) {
   const f = litOf(b.l.id); if (f) { f.moodT = 1.6; burst(f.x, f.y - home.baseS * 0.3, 14, 330, { kind: 'heart', v: 100, size: 4, life: 1 }); }
 }
 function openGameRule() {
-  const D = BW.D; openSheet('<h2>' + esc(D.name) + '</h2><p>' + esc(D.text) + '</p><p class="dim">A little game. Nothing can go wrong, and there is no losing: only a better or a smaller score.</p><div class="btns"><button class="btn main" data-do="ok">Got it</button></div>', { ok: closeSheet });
+  const D = BW.D; openSheet('<h2>' + esc(D.name) + '</h2><p>' + esc(D.text) + '</p><p class="dim">' + (D.ends ? esc(D.ends) + ' Nothing you have is ever lost: only a better or a smaller score.' : 'A little game. Nothing can go wrong, and there is no losing: only a better or a smaller score.') + '</p><div class="btns"><button class="btn main" data-do="ok">Got it</button></div>', { ok: closeSheet });
 }
 /* Playing at any time: the journal's page lists every game from the day little games open, and a little's sheet offers
    its own kind's game. Both are just for fun; when the little is the one asking today, its sheet opens the ask. */
@@ -69,11 +74,12 @@ function gamePlayer(id) { const D = GAMES[id]; return S.littles.find(l => l.kind
 const gamesOpen = () => unlocked('games') && S.littles.length > 0 && gameIds().length > 0;
 const playedLine = n => 'Played ' + (n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times');
 function gameSection(l) {
-  const id = gamesOpen() && gameOf(l); if (!id) return ''; const D = GAMES[id], J = (S.j.games || {})[id], a = gameAskLive(), asks = a && a.id === l.id && a.g === id;
-  return '<h3>Little game</h3><button class="card" data-do="game"><canvas data-ic="game:' + id + '" data-size="48"></canvas><span class="tx"><strong>' + esc(D.name) + '</strong><small>' + (asks ? esc(l.name) + ' is asking to play today.' : 'Play at any time, just for fun.') + '</small><small>' + (J && J.n ? 'Best: ' + esc(D.best(J.best)) : 'Not played yet') + '</small></span><span class="tag">Play</span></button>';
+  const ids = gamesOpen() ? gamesOf(l) : []; if (!ids.length) return ''; const a = gameAskLive();
+  return '<h3>Little game' + (ids.length > 1 ? 's' : '') + '</h3>' + ids.map(id => { const D = GAMES[id], J = (S.j.games || {})[id], asks = a && a.id === l.id && a.g === id;
+    return '<button class="card" data-do="game" data-id="' + id + '" style="margin-bottom:8px"><canvas data-ic="game:' + id + '" data-size="48"></canvas><span class="tx"><strong>' + esc(D.name) + '</strong><small>' + (asks ? esc(l.name) + ' is asking to play today.' : 'Play at any time, just for fun.') + '</small><small>' + (J && J.n ? 'Best: ' + esc(D.best(J.best)) : 'Not played yet') + '</small></span><span class="tag">Play</span></button>'; }).join('');
 }
-function playLittleGame(lid) {
-  const l = petById(lid), id = l && gamesOpen() && gameOf(l); if (!id) return; const a = gameAskLive();
+function playLittleGame(lid, gid) {
+  const l = petById(lid), ids = l && gamesOpen() ? gamesOf(l) : [], id = ids.includes(gid) ? gid : ids[0]; if (!id) return; const a = gameAskLive();
   if (a && a.id === lid && a.g === id) { openGameAsk(); return; }
   closeSheet(); startGame(id, l, false);
 }

@@ -1433,4 +1433,75 @@ function linkLight(g, chain, r) {
 }
 function linkFill(r) { for (;;) { const g = []; for (let i = 0; i < LINK.cols * LINK.rows; i++) g.push(r.int(1, LINK.hues)); if (linkFind(g)) return g; } }
 
+/* Ember Bounce: a spark bounces off a leaf to burn a bramble wall. The field is 1 wide and BOUNCE.h deep; the wall is
+   cols × rows bricks from BOUNCE.top down. A brick is 0 gone, 1 bramble, 2 a bramble with a berry in it, 3 gloom fog,
+   4 fog already hit once, 5 a bramble cage with a little in it. Burning a brick counts one; fog takes two hits. A
+   cleared wall brings the next, a little quicker, and every bounce off the leaf quickens the spark a touch. After
+   BOUNCE.help seconds without burning anything, the leaf sends the spark straight at the nearest bramble. Three
+   sparks: a spark that falls past the leaf is gone. */
+const BOUNCE = { cols: 7, rows: 5, h: 1.5, top: 0.12, bh: 0.065, py: 1.34, pw: 0.12, r: 0.02, speed: 0.95, faster: 1.08, quicken: 1.012, most: 1.7, sparks: 3, goal: 40, steep: 0.38, help: 8 };
+/* Wall n (0 for the first): mirrored left and right, a few gaps, more fog as the walls go on, and one caged little. */
+function bounceWall(seed, n) {
+  const r = RNG(seed * 31 + n * 977 + 5), C = BOUNCE.cols, R = BOUNCE.rows, g = new Array(C * R).fill(0), fog = Math.min(0.3, 0.1 + n * 0.04);
+  for (let y = 0; y < R; y++) for (let x = 0; x <= (C >> 1); x++) {
+    const v = r.chance(y === R - 1 ? 0.35 : 0.1) ? 0 : r.chance(fog) ? 3 : r.chance(0.12) ? 2 : 1; g[y * C + x] = v; g[y * C + C - 1 - x] = v;
+  }
+  g[r.int(0, 2) * C + (C >> 1)] = 5;
+  return g;
+}
+const bounceLeft = g => g.filter(v => v).length;
+/* A fresh game: wall 0, the spark held on the leaf. */
+function bounceNew(seed) { const B = BOUNCE; return { seed, n: 0, g: bounceWall(seed, 0), sp: B.speed, idle: 0, x: 0.5, y: B.py - B.r, vx: 0, vy: 0, px: 0.5, held: true, sparks: B.sparks, score: 0, freed: 0 }; }
+/* Let the spark go from the leaf, leaning a little to one side. */
+function bounceLaunch(s, lean) { const a = clamp(lean, -0.5, 0.5); s.held = false; s.vx = s.sp * Math.sin(a); s.vy = -s.sp * Math.cos(a); }
+/* Keep the spark from skimming sideways for ever: its climb or fall is never less than a share of its speed. */
+function bounceSteep(s) {
+  const m = s.sp * BOUNCE.steep; if (Math.abs(s.vy) >= m) return; const sy = s.vy < 0 ? -1 : 1, sx = s.vx < 0 ? -1 : 1;
+  s.vy = sy * m; s.vx = sx * Math.sqrt(Math.max(0, s.sp * s.sp - m * m));
+}
+/* The brick the spark's box at (x, y) overlaps, nearest its middle first, or -1. */
+function bounceBrick(g, x, y) {
+  const B = BOUNCE, C = B.cols, cw = 1 / C; let best = -1, bd = 9;
+  for (const yy of [y - B.r, y + B.r]) for (const xx of [x - B.r, x + B.r]) {
+    const j = Math.floor((yy - B.top) / B.bh), i = Math.floor(xx / cw); if (j < 0 || j >= B.rows || i < 0 || i >= C || !g[j * C + i]) continue;
+    const d = Math.hypot((i + 0.5) * cw - x, B.top + (j + 0.5) * B.bh - y); if (d < bd) { bd = d; best = j * C + i; }
+  }
+  return best;
+}
+/* Burn brick k: what it was, and what it counts. */
+function bounceBurn(s, k) {
+  const v = s.g[k]; if (v === 3) { s.g[k] = 4; return { k, v, burnt: false }; }
+  s.g[k] = 0; s.score++; s.idle = 0; if (v === 5) s.freed++; return { k, v, burnt: true };
+}
+/* The angle from upright that sends the spark from the leaf to the nearest brick, or null. */
+function bounceAim(s) {
+  const B = BOUNCE, C = B.cols; let best = null, bd = 9;
+  s.g.forEach((v, k) => { if (!v) return; const x = (k % C + 0.5) / C, y = B.top + (Math.floor(k / C) + 0.5) * B.bh, d = Math.hypot(x - s.x, y - B.py); if (d < bd) { bd = d; best = Math.atan2(x - s.x, B.py - y); } });
+  return best === null ? null : clamp(best, -1.2, 1.2);
+}
+/* Move the spark on by dt seconds, the leaf at s.px. Returns what happened: bricks hit, the leaf, a spark lost, a wall cleared. */
+function bounceStep(s, dt) {
+  const B = BOUNCE, ev = []; if (s.held) { s.x = s.px; s.y = B.py - B.r; return ev; } s.idle += dt;
+  const n = Math.max(1, Math.ceil(s.sp * dt / (B.r * 0.5))), h = dt / n;
+  for (let k = 0; k < n; k++) {
+    let nx = s.x + s.vx * h; const hx = bounceBrick(s.g, nx, s.y);
+    if (hx >= 0) { s.vx = -s.vx; ev.push(bounceBurn(s, hx)); nx = s.x; }
+    if (nx < B.r) { nx = B.r; s.vx = Math.abs(s.vx); } else if (nx > 1 - B.r) { nx = 1 - B.r; s.vx = -Math.abs(s.vx); }
+    s.x = nx;
+    let ny = s.y + s.vy * h; const hy = bounceBrick(s.g, s.x, ny);
+    if (hy >= 0) { s.vy = -s.vy; ev.push(bounceBurn(s, hy)); ny = s.y; }
+    if (ny < B.r) { ny = B.r; s.vy = Math.abs(s.vy); }
+    if (s.vy > 0 && ny + B.r >= B.py && s.y + B.r <= B.py + 0.02 && Math.abs(s.x - s.px) <= B.pw + B.r) {
+      s.sp = Math.min(B.most, s.sp * B.quicken); let u = clamp((s.x - s.px) / B.pw, -1, 1) * 1.05, help = false;
+      if (s.idle > B.help) { const t = bounceAim(s); if (t !== null) { u = t; help = true; } }
+      s.vx = s.sp * Math.sin(u); s.vy = -s.sp * Math.cos(u); ny = B.py - B.r; ev.push({ paddle: true, help });
+    }
+    s.y = ny; bounceSteep(s);
+    if (!bounceLeft(s.g)) { s.n++; s.g = bounceWall(s.seed, s.n); s.sp = Math.min(B.most, s.sp * B.faster); s.held = true; s.x = s.px; s.y = B.py - B.r; ev.push({ wall: s.n }); return ev; }
+    if (s.y > B.h + B.r) { s.sparks--; s.held = s.sparks > 0; s.x = s.px; s.y = B.py - B.r; s.vx = s.vy = 0; ev.push({ lost: true, over: s.sparks <= 0 }); return ev; }
+  }
+  return ev;
+}
+
 if (typeof module !== 'undefined') module.exports = { PRISM_MIN, PRISM_SHARE, prismBalance, WEATHER_RATE, WEATHERS, weatherFor, TWO_WAYS_RATE, TWO_WAYS_FAR, quickWay, MOVER_RATE, MOVER_WILD, moverBare, moversFor, LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, POTION_RGB, POTION_WARM, POTION_ALL, potionColour, potionRight, potionWarmth, potionMarks, potionPick, MIRROR_W, MIRROR_H, mirrorBeam, mirrorBoard, POOL_SIZES, poolsPour, poolsLeast, poolsPuzzle, SONG_PADS, SONG_ROUNDS, stepTune, BOULDER_W, BOULDER_H, boulderPush, boulderReach, boulderDone, boulderSolve, boulderBoard, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };
+if (typeof module !== 'undefined') Object.assign(module.exports, { BOUNCE, bounceWall, bounceLeft, bounceNew, bounceLaunch, bounceStep });

@@ -58,11 +58,11 @@ async def main():
         rec('locked', await ev("() => ({ ask: S.gask, unlock: unlocked('games') })"))
         await ev(SETUP, 5); await page.wait_for_function("!!home.gbubble", timeout=5000)
         ask = rec('ask', await ev("() => ({ g: S.gask && S.gask.g, little: !!petById(S.gask.id), notWish: !S.lwish || S.littles.length < 2 || S.lwish.id !== S.gask.id, bubble: !!home.gbubble })"))
-        rec('own game', await ev("() => { const l = petById(S.gask.id); return S.gask.g === (gameOf(l) || S.gask.g) && (!gameOf(l) || GAMES[S.gask.g].kind === l.kind); }"))
+        rec('own game', await ev("() => { const l = petById(S.gask.id); return !gamesOf(l).length || gamesOf(l).includes(S.gask.g); }"))
         rec('same all day', await ev("() => { const k = JSON.stringify(S.gask); S.gask = null; ensureGameAsk(); const a = JSON.stringify(S.gask); S.gask = null; ensureGameAsk(); return JSON.stringify(S.gask) === a; }"))
         # any time: before a single game is played the journal lists every game, and a little's sheet offers its own
         await ev("() => openJournal()")
-        rec('any time, journal', await ev("() => { const b = ui.sheet.querySelector('[data-do=\"games\"]'); if (!b) return null; b.click(); return { games: [...ui.sheet.querySelectorAll('[data-do=\"play\"]')].map(e => e.dataset.id), fresh: ui.sheet.innerText.split('Not played yet').length - 1, text: ui.sheet.innerText.slice(0, 120) }; }"))
+        rec('any time, journal', await ev("() => { const b = ui.sheet.querySelector('[data-do=\"games\"]'); if (!b) return null; b.click(); return { all: Object.keys(GAMES), games: [...ui.sheet.querySelectorAll('[data-do=\"play\"]')].map(e => e.dataset.id), fresh: ui.sheet.innerText.split('Not played yet').length - 1, text: ui.sheet.innerText.slice(0, 120) }; }"))
         await ev("() => closeSheet()")
         # the rest of the ask is played as Berry Swap, with a Sproutling
         await ev("() => { S.gask = { day: localDay(), id: S.littles.find(l => l.kind === 'bloom').id, g: 'swap', done: false }; }"); await page.wait_for_timeout(300)
@@ -219,7 +219,7 @@ async def main():
 
     checks = [
         ('nobody asks before the fifth quest', RESULTS['locked']['ask'] is None and not RESULTS['locked']['unlock']),
-        ('a little asks from the fifth quest', ask['g'] in ('swap', 'pile', 'pop', 'link') and ask['little'] and ask['bubble']),
+        ('a little asks from the fifth quest', ask['g'] in RESULTS['any time, journal']['all'] and ask['little'] and ask['bubble']),
         ('the asking little is not the one with a wish', ask['notWish']),
         ('the ask is the same all day', RESULTS['same all day']),
         ('a little asks for its own kind\'s game', RESULTS['own game']),
@@ -234,7 +234,7 @@ async def main():
         ('the ask is used up', res['done'] and not RESULTS['home again']['live'] and not RESULTS['home again']['bubble']),
         ('the best is kept', res['j']['n'] == 1 and res['j']['best'] > 0),
         ('the journal has Little games', jbtn and 'Berry Swap' in page_txt),
-        ('every game is in the journal before any is played', RESULTS['any time, journal'] and sorted(RESULTS['any time, journal']['games']) == ['link', 'pile', 'pop', 'swap'] and RESULTS['any time, journal']['fresh'] == 4),
+        ('every game is in the journal before any is played', RESULTS['any time, journal'] and sorted(RESULTS['any time, journal']['games']) == sorted(RESULTS['any time, journal']['all']) and RESULTS['any time, journal']['fresh'] == len(RESULTS['any time, journal']['all'])),
         ('a little\'s sheet plays its own game, just for fun', 'Berry Swap' in (RESULTS['any time, a little']['card'] or '') and 'just for fun' in RESULTS['any time, a little']['card'] and not RESULTS['any time, a little']['paid'] and not RESULTS['any time, a little']['sheet'] and RESULTS['any time, a little']['with'] == 'bloom'),
         ('Play again for fun starts another game, unpaid', not RESULTS['any time, again']['paid'] and not RESULTS['any time, again']['played'] and RESULTS['any time, again']['left'] == 20 and RESULTS['any time, again']['dust'] == 0),
         ('the little asking today gets its ask from its sheet', RESULTS['any time, asking'] is None or ('asking to play today' in RESULTS['any time, asking']['card'] and RESULTS['any time, asking']['ask'] and RESULTS['any time, asking']['scene'] == 'home')),

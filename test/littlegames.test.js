@@ -115,5 +115,42 @@ let fail = 0; const bad = (...a) => { fail++; if (fail < 12) console.log('FAIL',
   console.log('lantern link', { games: T, moonFull: reach, longChains: big, shuffles });
 }
 
+/* ---------- Ember Bounce ---------- */
+// Every wall is mirrored, holds one caged little and has bricks to burn; the spark never leaves the field except past
+// the leaf, a burned brick is gone and fog takes two touches. A player who follows the spark, with a little wobble,
+// burns the goal's brambles in most games; a careless one loses all three sparks; and the leaf's aim means no game ever
+// goes 30 seconds without burning something.
+{
+  const T = 1500, B = C.BOUNCE; let reach = 0, over = 0, walls = 0, freed = 0, helps = 0, lostAll = 0;
+  for (let t = 0; t < 40; t++) for (let n = 0; n < 6; n++) {
+    const g = C.bounceWall(500 + t, n);
+    if (g.length !== B.cols * B.rows || g.some(v => v < 0 || v > 5 || v === 4)) bad('bounce: a wall with something odd in it', t, n);
+    if (g.filter(v => v === 5).length !== 1) bad('bounce: a wall without exactly one caged little', t, n);
+    for (let y = 0; y < B.rows; y++) for (let x = 0; x < B.cols; x++) if (!!g[y * B.cols + x] !== !!g[y * B.cols + B.cols - 1 - x]) bad('bounce: a wall not mirrored', t, n);
+    if (C.bounceLeft(g) < 15) bad('bounce: a wall with too little to burn', t, n);
+  }
+  for (const careful of [true, false]) for (let t = 0; t < T; t++) {
+    const s = C.bounceNew(1000 + t), r = C.RNG(t), skill = careful ? 0.16 : 0.5; let time = 0, aim = 0, err = 0, last = 0;
+    while (time < 300 && s.sparks > 0) {
+      const dt = 1 / 60; time += dt; if (s.held) C.bounceLaunch(s, r.f() - 0.5);
+      if (s.vy > 0 && s.y > 0.5) { let tx = s.x + s.vx / s.vy * (B.py - s.y) + aim + err; tx = tx < 0 ? -tx : tx > 1 ? 2 - tx : tx; s.px += Math.max(-1.5 * dt, Math.min(1.5 * dt, tx - s.px)); }
+      s.px = Math.max(B.pw, Math.min(1 - B.pw, s.px));
+      const before = s.g.slice(), n0 = s.n;
+      for (const e of C.bounceStep(s, dt)) {
+        if (e.paddle) { aim = (r.f() - 0.5) * 0.16; err = (r.f() - 0.5) * skill; if (e.help) helps++; }
+        if (e.k !== undefined) { last = time; if (s.n === n0 && (e.burnt ? s.g[e.k] !== 0 : (before[e.k] !== 3 || s.g[e.k] !== 4))) bad('bounce: a brick burned wrongly', t); }
+        if (e.wall) { walls++; last = time; }
+      }
+      if (!s.held && (s.x < B.r - 1e-9 || s.x > 1 - B.r + 1e-9 || s.y < B.r - 1e-9)) { bad('bounce: the spark left the field', t); break; }
+      if (!s.held && time - last > 30) { bad('bounce: 30 seconds without burning anything', t); break; }
+    }
+    if (careful) { if (s.score >= B.goal) reach++; if (s.sparks <= 0) over++; freed += s.freed; } else if (s.sparks <= 0) lostAll++;
+  }
+  if (reach < T * 0.75 || reach > T * 0.98) bad('bounce: the goal reached in', reach, 'of', T, 'careful games');
+  if (lostAll < T * 0.95) bad('bounce: a careless player kept a spark in', T - lostAll, 'of', T, 'games');
+  if (!freed || !helps) bad('bounce: no little ever freed, or the leaf never aimed', freed, helps);
+  console.log('ember bounce', { games: T, goalReached: reach, sparksAllLost: over, carelessLostAll: lostAll, walls, freed, aimedByTheLeaf: helps });
+}
+
 if (fail) { console.log(fail + ' FAILED'); process.exit(1); }
 console.log('ALL CHECKS PASSED');
