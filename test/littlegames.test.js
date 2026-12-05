@@ -184,5 +184,41 @@ let fail = 0; const bad = (...a) => { fail++; if (fail < 12) console.log('FAIL',
   console.log('kite tail', { games: T, goalReached: reach, gusts, clouds, crashes });
 }
 
+/* ---------- Peekaboo ---------- */
+// Every round deals each face exactly twice; a cheeky swap only moves hidden leaves, once a round. A player who
+// remembers what it has seen, forgetting a leaf now and then, finds the goal's pairs in most games, and every game ends.
+{
+  const T = 1500; let reach = 0, rounds = 0, swaps = 0;
+  for (let t = 0; t < T; t++) {
+    const s = C.peekNew(50 + t), r = C.RNG(t); let mem = new Map(), guard = 0, roundSwaps = 0;
+    const check = () => { const n = {}; s.cards.forEach(q => { n[q.f] = (n[q.f] || 0) + 1; }); if (Object.values(n).some(v => v !== 2) || s.cards.length !== s.cols * s.rows) bad('peek: a face not dealt twice', t); };
+    const flip = k => { const e = C.peekFlip(s, k); if (!e) bad('peek: a hidden leaf would not turn', t); else mem.set(k, s.cards[k].f); return e; };
+    check();
+    while (!s.over && guard++ < 3000) {
+      const live = s.cards.map((q, k) => k).filter(k => !s.cards[k].done), seen = new Map(); let pair = null, e;
+      for (const [k, f] of mem) { if (s.cards[k].done) continue; if (seen.has(f)) { pair = [seen.get(f), k]; break; } seen.set(f, k); }
+      if (pair) { flip(pair[0]); e = flip(pair[1]); }
+      else {
+        const unk = live.filter(k => !mem.has(k)), a = unk.length ? r.pick(unk) : r.pick(live); if (!flip(a)) break;
+        const m = [...mem].find(([k, f]) => k !== a && f === s.cards[a].f && !s.cards[k].done), u2 = live.filter(k => k !== a && !mem.has(k));
+        e = flip(m ? m[0] : u2.length ? r.pick(u2) : r.pick(live.filter(k => k !== a)));
+      }
+      if (!e) break;
+      if (e.miss) {
+        const sw = C.peekHide(s);
+        if (sw) { swaps++; roundSwaps++; if (roundSwaps > 1) bad('peek: more than one swap in a round', t); if (sw.some(k => s.cards[k].done)) bad('peek: a swap moved a found leaf', t); const fa = mem.get(sw[0]), fb = mem.get(sw[1]); mem.delete(sw[0]); mem.delete(sw[1]); if (fa !== undefined) mem.set(sw[1], fa); if (fb !== undefined) mem.set(sw[0], fb); }
+        if (s.cards.some(q => q.up)) bad('peek: a leaf left up after a miss', t);
+      }
+      if (e.cleared) { rounds++; C.peekNext(s); check(); mem = new Map(); roundSwaps = 0; }
+      for (const k of [...mem.keys()]) if (r.f() < 0.15) mem.delete(k);
+    }
+    if (!s.over) bad('peek: a game that never ends', t);
+    if (s.found >= C.PEEK.goal) reach++;
+  }
+  if (reach < T * 0.75) bad('peek: the goal reached in only', reach, 'of', T, 'games');
+  if (!swaps) bad('peek: the cheeky one never swapped');
+  console.log('peekaboo', { games: T, goalReached: reach, rounds, swaps });
+}
+
 if (fail) { console.log(fail + ' FAILED'); process.exit(1); }
 console.log('ALL CHECKS PASSED');

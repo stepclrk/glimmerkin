@@ -97,6 +97,35 @@ async def main():
         ki['over'] = await ev("() => null")
         rec('kite', ki)
 
+        # Peekaboo: two the same stay found, two that differ cost a miss and hide, the cheeky one swaps once, a cleared
+        # round brings a bigger one with misses back, and the last miss ends the game
+        await start('peek', 'glow')
+        await page.screenshot(path=os.path.join(SHOTS, 'games2-3-peek.png'))
+        pk = {'frame': await ev(FRAME)}
+        async def tap(k):
+            m = await ev("(k) => GAMES.peek.mid(BW, k)", k); await page.mouse.click(m['x'], m['y']); await page.wait_for_timeout(60)
+        pair = await ev("() => { const c = BW.s.cards, a = 0, b = c.findIndex((q, k) => k && q.f === c[0].f); return [a, b]; }")
+        await tap(pair[0]); await tap(pair[1])
+        pk['pair'] = await ev("() => ({ found: BW.s.found, done: BW.s.cards.filter(q => q.done).length, played: BW.played })")
+        # a miss, with the cheeky face made one of the two
+        miss = await ev("() => { const c = BW.s.cards, a = c.findIndex(q => !q.done), b = c.findIndex((q, k) => k !== a && !q.done && q.f !== c[a].f); BW.s.cheeky = c[a].f; BW.s.swapped = false; return [a, b]; }")
+        await tap(miss[0]); await tap(miss[1])
+        pk['miss'] = await ev("() => ({ misses: BW.s.misses, count: document.querySelector('#q-shards').textContent })")
+        await page.wait_for_function("() => !BW.wait", timeout=4000)
+        pk['hid'] = await ev("() => ({ up: BW.s.cards.filter(q => q.up).length, swapped: BW.s.swapped, hint: document.querySelector('#q-hint').textContent })")
+        # clear the round: the next is bigger, with misses back
+        await ev("() => { const s = BW.s; s.cards.forEach(q => { if (!q.done) { q.done = true; } }); const k = s.cards.findIndex((q, j) => j && q.f === s.cards[0].f); s.cards[0].done = false; s.cards[k].done = false; s.found = 5; }")
+        last = await ev("() => { const s = BW.s, a = s.cards.findIndex(q => !q.done); return [a, s.cards.findIndex((q, k) => k !== a && !q.done)]; }")
+        await tap(last[0]); await tap(last[1])
+        await page.wait_for_function("() => BW.s.round === 1", timeout=4000)
+        pk['round2'] = await ev("() => ({ n: BW.s.cards.length, misses: BW.s.misses, found: BW.s.found })")
+        # run out of misses
+        await ev("() => { BW.s.misses = 1; }")
+        miss = await ev("() => { const c = BW.s.cards, a = 0, b = c.findIndex((q, k) => k && q.f !== c[0].f); return [a, b]; }")
+        await tap(miss[0]); await tap(miss[1])
+        pk['end'] = await results('peek')
+        rec('peek', pk)
+
         await b.close()
 
     bo = R['bounce']
@@ -116,6 +145,12 @@ async def main():
         ('it cannot turn straight back', R['kite']['back']['dir'] != '-1,0' and '-1,0' not in R['kite']['back']['turns']),
         ('ribbons grow the tail, and three of one colour make a gust', R['kite']['gust']['caught'] == 3 and R['kite']['gust']['gusts'] == 1 and R['kite']['gust']['score'] == 5 and R['kite']['gust']['tail'] == 5 and R['kite']['gust']['count'] == 'Tail 5'),
         ('flying into the tail ends Kite Tail with its score', 'Kite Tail' in R['kite']['end']['text'] and 'score of 5' in R['kite']['end']['text'] and R['kite']['end']['best'] == 5),
+        ('Peekaboo has its frame', R['peek']['frame']['name'] == 'Peekaboo' and R['peek']['frame']['rule'] == 'Pairs' and R['peek']['frame']['count'] == '10 misses left'),
+        ('two the same stay found', R['peek']['pair']['found'] == 1 and R['peek']['pair']['done'] == 2 and R['peek']['pair']['played']),
+        ('two that differ cost a miss', R['peek']['miss']['misses'] == 9 and R['peek']['miss']['count'] == '9 misses left'),
+        ('they hide again, and the cheeky one swaps places', R['peek']['hid']['up'] == 0 and R['peek']['hid']['swapped'] and 'cheeky' in R['peek']['hid']['hint']),
+        ('a round cleared brings a bigger one with misses back', R['peek']['round2']['n'] == 16 and R['peek']['round2']['misses'] == 10 and R['peek']['round2']['found'] == 6),
+        ('the last miss ends Peekaboo with its score', 'Peekaboo' in R['peek']['end']['text'] and '6 pairs found' in R['peek']['end']['text'] and R['peek']['end']['best'] == 6),
         ('no errors', not errs),
     ]
     if errs: print('errors:', errs[:5])
