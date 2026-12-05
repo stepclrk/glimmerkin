@@ -168,6 +168,35 @@ async def main():
         wh['end'] = await results('whack')
         rec('whack', wh)
 
+        # Pebble Putt: pulling back and letting go rolls the pebble the other way, it drops into the burrow, a pond puts
+        # it back with a stroke more, and two holes picked up end the round
+        await start('putt', 'stone')
+        await page.screenshot(path=os.path.join(SHOTS, 'games2-6-putt.png'))
+        pu = {'frame': await ev(FRAME), 'par': await ev("() => BW.course.par")}
+        b0 = await ev("() => ({ x: GAMES.putt.X(BW, BW.at.x), y: GAMES.putt.Y(BW, BW.at.y), ax: BW.at.x, ay: BW.at.y })")
+        await page.mouse.move(b0['x'], b0['y']); await page.mouse.down(); await page.mouse.move(b0['x'], b0['y'] + 40, steps=4); await page.mouse.up()
+        await page.wait_for_function("() => !BW.roll", timeout=6000)
+        pu['shot'] = await ev("(o) => ({ strokes: BW.strokes, dy: BW.at.y - o.ay, played: BW.played })", b0)
+        # a gentle roll straight into the burrow
+        b1 = await ev("() => { const h = BW.course; h.bumps = []; for (const [dx, dy] of [[0, 0.9], [0, -0.9], [0.9, 0], [-0.9, 0]]) { const x = h.cup[0] + dx, y = h.cup[1] + dy; if (puttAt(h, x, y) === '.' && puttAt(h, x + dx * 0.4, y + dy * 0.4) === '.') { BW.at = { x, y }; return { x: GAMES.putt.X(BW, x), y: GAMES.putt.Y(BW, y), dx, dy }; } } return null; }")
+        await page.mouse.move(b1['x'], b1['y']); await page.mouse.down(); await page.mouse.move(b1['x'] + b1['dx'] * 33, b1['y'] + b1['dy'] * 33, steps=3); await page.mouse.up()
+        await page.wait_for_function("() => BW.cards.length === 1 || (BW.strokes === 2 && !BW.roll)", timeout=6000)
+        pu['sunk'] = await ev("() => ({ sunk: BW.sunk, cards: BW.cards.slice(), score: BW.score })")
+        await page.wait_for_function("() => BW.n === 1", timeout=6000)
+        pu['next'] = await ev("() => ({ n: BW.n, strokes: BW.strokes, count: document.querySelector('#q-shards').textContent })")
+        # into a pond: back where the shot began, a stroke more
+        await ev("() => { const h = BW.course, C = PUTT.cols, x = Math.floor(BW.at.x), y = Math.floor(BW.at.y) - 1; h.t[y * C + x] = '~'; h.bumps = []; }")
+        b2 = await ev("() => ({ x: GAMES.putt.X(BW, BW.at.x), y: GAMES.putt.Y(BW, BW.at.y), ax: BW.at.x, ay: BW.at.y })")
+        await page.mouse.move(b2['x'], b2['y']); await page.mouse.down(); await page.mouse.move(b2['x'], b2['y'] + 30, steps=3); await page.mouse.up()
+        await page.wait_for_function("() => !BW.roll", timeout=6000)
+        pu['pond'] = await ev("(o) => ({ strokes: BW.strokes, back: Math.abs(BW.at.x - o.ax) < 1e-6 && Math.abs(BW.at.y - o.ay) < 1e-6, hint: document.querySelector('#q-hint').textContent })", b2)
+        # two holes picked up end the round
+        await ev("() => { BW.strokes = BW.course.par + PUTT.over; }")
+        await page.wait_for_function("() => BW.n === 2", timeout=6000)
+        await ev("() => { BW.strokes = BW.course.par + PUTT.over; }")
+        pu['end'] = await results('putt')
+        rec('putt', pu)
+
         await b.close()
 
     bo = R['bounce']
@@ -204,6 +233,12 @@ async def main():
         ('a tap calms a gloom', R['whack']['calm']['score'] == 1 and R['whack']['calm']['st'] == 1 and R['whack']['calm']['played']),
         ('booping a little costs two seconds', R['whack']['boop']['lost'] == 2 and R['whack']['boop']['score'] == 1 and 'two seconds' in R['whack']['boop']['hint'].lower()),
         ('five glooms slipping away end Gloom Peek with its score', '1 gloom calmed' in R['whack']['end']['text'] and R['whack']['end']['best'] == 1),
+        ('Pebble Putt has its frame', R['putt']['frame']['name'] == 'Pebble Putt' and R['putt']['frame']['rule'] == 'Putt' and R['putt']['frame']['count'] == 'Hole 1 of 6' and R['putt']['par'] >= 2),
+        ('pulling back rolls the pebble the other way', R['putt']['shot']['strokes'] == 1 and R['putt']['shot']['dy'] < -0.3 and R['putt']['shot']['played']),
+        ('a gentle roll drops into the burrow and scores', R['putt']['sunk']['sunk'] and len(R['putt']['sunk']['cards']) == 1 and R['putt']['sunk']['score'] >= 1),
+        ('the next hole follows', R['putt']['next']['n'] == 1 and R['putt']['next']['strokes'] == 0 and R['putt']['next']['count'] == 'Hole 2 of 6'),
+        ('a pond puts the pebble back with a stroke more', R['putt']['pond']['strokes'] == 2 and R['putt']['pond']['back'] and 'pond' in R['putt']['pond']['hint']),
+        ('two holes picked up end Pebble Putt with its score', 'Pebble Putt' in R['putt']['end']['text'] and 'over 3 holes' in R['putt']['end']['text']),
         ('no errors', not errs),
     ]
     if errs: print('errors:', errs[:5])

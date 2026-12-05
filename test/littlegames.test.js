@@ -278,5 +278,34 @@ let fail = 0; const bad = (...a) => { fail++; if (fail < 12) console.log('FAIL',
   console.log('gloom peek', { games: T, goalReached: reach, slowPlayerSlippedFive: slowOver, popsPerGame: (pops / T).toFixed(1), littlesPerGame: (littles / T).toFixed(1) });
 }
 
+/* ---------- Pebble Putt ---------- */
+// Every hole has a tee and a burrow on open lawn, hedges all round, and can be sunk in four shots (its par less one).
+// A player who picks the best shot it can find and then misses it by a little reaches the goal in most rounds.
+{
+  const T = 600, P = C.PUTT; let reach = 0, pars = {}, ponds = 0, early = 0;
+  for (let t = 0; t < T; t++) {
+    let score = 0, ups = 0;
+    for (let n = 0; n < P.holes && ups < P.pickups; n++) {
+      const h = C.puttHole(500 + t, n), far = C.puttFar(h), r = C.RNG(t * 10 + n); pars[h.par] = (pars[h.par] || 0) + 1;
+      if (C.puttAt(h, ...h.tee) !== '.' || C.puttAt(h, ...h.cup) !== '.') bad('putt: a tee or burrow not on the lawn', t, n);
+      for (let x = 0; x < P.cols; x++) for (const y of [0, P.rows - 1]) if (C.puttAt(h, x + 0.5, y + 0.5) !== '#') bad('putt: a course open at the edge', t, n);
+      if (h.par < 2 || h.par > 5) bad('putt: an odd par', h.par);
+      let at = { x: h.tee[0], y: h.tee[1] }, strokes = 0, sunk = false;
+      while (!sunk && strokes < h.par + P.over) {
+        strokes++; let best = null, bf = 1e9;
+        for (const sh of C.puttShots(36, 6)) { const s = { x: at.x, y: at.y, vx: Math.cos(sh.a) * sh.p * P.most, vy: Math.sin(sh.a) * sh.p * P.most }, e = C.puttRoll(h, s), f = e === 'cup' ? -1 : e === 'pond' ? 50 : far(s.x, s.y); if (f < bf) { bf = f; best = sh; } }
+        const a = best.a + (r.f() - 0.5) * 0.1, p = Math.min(1, best.p * (1 + (r.f() - 0.5) * 0.15));
+        const s = { x: at.x, y: at.y, vx: Math.cos(a) * p * P.most, vy: Math.sin(a) * p * P.most }, e = C.puttRoll(h, s);
+        if (e === 'cup') sunk = true; else if (e === 'pond') { strokes++; ponds++; } else { at = { x: s.x, y: s.y }; if (C.puttAt(h, s.x, s.y) === '#') bad('putt: the pebble came to rest in a hedge', t, n); }
+      }
+      if (!sunk) ups++; score += C.puttPoints(h.par, strokes, !sunk);
+    }
+    if (ups >= P.pickups) early++;
+    if (score >= P.goal) reach++;
+  }
+  if (reach < T * 0.8) bad('putt: the goal reached in only', reach, 'of', T, 'rounds');
+  console.log('pebble putt', { rounds: T, goalReached: reach, endedEarly: early, pars, ponds });
+}
+
 if (fail) { console.log(fail + ' FAILED'); process.exit(1); }
 console.log('ALL CHECKS PASSED');
