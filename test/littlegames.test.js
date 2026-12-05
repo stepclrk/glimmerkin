@@ -250,5 +250,33 @@ let fail = 0; const bad = (...a) => { fail++; if (fail < 12) console.log('FAIL',
   console.log('seed to starfruit', { games: T, goalReached: reach, starfruitGrown: stars, weeds, starbursts: bursts });
 }
 
+/* ---------- Gloom Peek ---------- */
+// Every plan keeps one pop to a burrow at a time, with a moment between, and never more than three up together. A
+// quick player calms the goal's glooms in nearly every game; a slow one lets five slip in most.
+{
+  const T = 1500, W = C.WHACK; let reach = 0, slowOver = 0, pops = 0, littles = 0;
+  for (let t = 0; t < T; t++) {
+    const plan = C.whackPlan(700 + t); pops += plan.length; littles += plan.filter(p => p.who === 'little').length;
+    for (let i = 0; i < plan.length; i++) {
+      const p = plan[i]; if (p.t < 0 || p.t > W.secs || p.up <= 0.3 || p.h < 0 || p.h >= W.holes) bad('whack: an odd pop', t, i);
+      if (plan.filter(q => q.t <= p.t && q.t + q.up > p.t).length > W.most) bad('whack: more than three up at once', t);
+      if (plan.some((q, j) => j < i && q.h === p.h && q.t + q.up + 0.2 > p.t)) bad('whack: two in one burrow at once', t);
+    }
+    for (const [react, gap] of [[0.4, 0.3], [0.6, 0.45]]) {
+      const done = new Set(), r = C.RNG(t); let score = 0, slips = 0, free = 0, over = false;
+      for (let clock = 0; clock < W.secs; clock += 1 / 60) {
+        if (clock >= free) { const up = plan.map((p, i) => [p, i]).filter(([p, i]) => !done.has(i) && p.who === 'gloom' && clock >= p.t + react && clock < p.t + p.up).sort((a, b) => a[0].t + a[0].up - b[0].t - b[0].up); if (up.length) { done.add(up[0][1]); score++; free = clock + gap * (0.8 + r.f() * 0.4); } }
+        for (let i = 0; i < plan.length; i++) { const p = plan[i]; if (!done.has(i) && p.who === 'gloom' && clock >= p.t + p.up) { done.add(i); slips++; } }
+        if (slips >= W.slips) { over = true; break; }
+      }
+      if (react < 0.5 && score >= W.goal) reach++; if (react > 0.5 && over) slowOver++;
+    }
+  }
+  if (reach < T * 0.9) bad('whack: the goal reached in only', reach, 'of', T, 'quick games');
+  if (slowOver < T * 0.5) bad('whack: a slow player let five slip in only', slowOver, 'of', T);
+  if (littles < pops * 0.1 || littles > pops * 0.26) bad('whack: littles in', littles, 'of', pops, 'pops');
+  console.log('gloom peek', { games: T, goalReached: reach, slowPlayerSlippedFive: slowOver, popsPerGame: (pops / T).toFixed(1), littlesPerGame: (littles / T).toFixed(1) });
+}
+
 if (fail) { console.log(fail + ' FAILED'); process.exit(1); }
 console.log('ALL CHECKS PASSED');
