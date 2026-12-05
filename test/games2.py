@@ -150,6 +150,24 @@ async def main():
         mg['end'] = await results('merge')
         rec('merge', mg)
 
+        # two games for a kind: a Cinderkit asks for the one it has played less, and its sheet offers both
+        rec('ember two', await ev("() => { const l = S.littles.find(l => l.kind === 'ember'); S.lwish = null; S.j.games = { bounce: { n: 3, best: 1 } }; S.gask = null; const keep = S.littles; S.littles = [l]; ensureGameAsk(); const g = S.gask.g; S.littles = keep; S.gask = null; S.j.games = {}; openLittle(l.id); const cards = [...ui.sheet.querySelectorAll('[data-do=\"game\"]')].map(e => e.dataset.id); closeSheet(); return { g, cards }; }"))
+        # Gloom Peek: a tap calms a gloom, a boop on a little costs two seconds, five slips end the game
+        await start('whack', 'ember')
+        wh = {'frame': await ev(FRAME)}
+        await ev("() => { BW.go = true; BW.plan = [{ t: 0, h: 4, who: 'gloom', up: 999 }, { t: 0, h: 0, who: 'little', up: 999 }]; BW.st = [0, 0]; BW.clock = 0.5; }")
+        await page.wait_for_timeout(200)
+        await page.screenshot(path=os.path.join(SHOTS, 'games2-5-whack.png'))
+        g = await ev("() => { const m = GAMES.whack.hole(BW, 4), s = Math.min(BW.cw * 0.5, BW.ch * 0.6); return { x: m.x, y: m.y - s * 0.5 }; }")
+        await page.mouse.click(g['x'], g['y']); await page.wait_for_timeout(60)
+        wh['calm'] = await ev("() => ({ score: BW.score, st: BW.st[0], played: BW.played })")
+        l = await ev("() => { const m = GAMES.whack.hole(BW, 0), s = Math.min(BW.cw * 0.5, BW.ch * 0.6); return { x: m.x, y: m.y - s * 0.5 }; }")
+        await page.mouse.click(l['x'], l['y']); await page.wait_for_timeout(60)
+        wh['boop'] = await ev("() => ({ lost: BW.lost, score: BW.score, hint: document.querySelector('#q-hint').textContent })")
+        await ev("() => { BW.plan = [0, 1, 2, 3, 4].map(h => ({ t: BW.clock, h, who: 'gloom', up: 0.05 })); BW.st = BW.plan.map(() => 0); }")
+        wh['end'] = await results('whack')
+        rec('whack', wh)
+
         await b.close()
 
     bo = R['bounce']
@@ -180,6 +198,12 @@ async def main():
         ('a swipe that moves nothing does nothing', R['merge']['nothing']['g0'] == 2 and R['merge']['nothing']['count'] == 1 and 'Nothing can slide' in R['merge']['nothing']['hint']),
         ('two starfruits burst, and the weed beside them wilts at its second', R['merge']['burst']['score'] == 128 and R['merge']['burst']['bursts'] == 1 and R['merge']['burst']['weed'] != -1),
         ('no swipe left ends Seed to Starfruit with its score', 'Seed to Starfruit' in R['merge']['end']['text'] and R['merge']['end']['n'] == 1),
+        ('a little with two games asks for the one it has played less', R['ember two']['g'] == 'whack'),
+        ('its sheet offers both its games', R['ember two']['cards'] == ['bounce', 'whack']),
+        ('Gloom Peek has its frame', R['whack']['frame']['name'] == 'Gloom Peek' and R['whack']['frame']['rule'] == 'Calm' and R['whack']['frame']['count'] == '0:60 left'),
+        ('a tap calms a gloom', R['whack']['calm']['score'] == 1 and R['whack']['calm']['st'] == 1 and R['whack']['calm']['played']),
+        ('booping a little costs two seconds', R['whack']['boop']['lost'] == 2 and R['whack']['boop']['score'] == 1 and 'two seconds' in R['whack']['boop']['hint'].lower()),
+        ('five glooms slipping away end Gloom Peek with its score', '1 gloom calmed' in R['whack']['end']['text'] and R['whack']['end']['best'] == 1),
         ('no errors', not errs),
     ]
     if errs: print('errors:', errs[:5])

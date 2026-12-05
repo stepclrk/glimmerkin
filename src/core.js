@@ -1644,8 +1644,24 @@ function mergeMove(s, dir) {
   return { grew: res.grew, pts: res.pts, from: res.from, seed, weed, gone, over: s.over };
 }
 
+/* Gloom Peek: nine burrows in three rows. Sleepy glooms pop up, one after another and quicker as the minute goes on,
+   and duck back if nobody taps them; now and then a little pops up instead. A tap calms a gloom. Booping a little takes
+   two seconds off the clock. Five glooms slipping back down ends the game early; otherwise it lasts a minute. The plan
+   of who pops up where and when is made from the seed: never two in one burrow at once, never more than three up. */
+const WHACK = { holes: 9, secs: 60, slips: 5, goal: 60, boop: 2, most: 3, little: 0.18 };
+function whackPlan(seed) {
+  const r = RNG(seed), W = WHACK, pops = []; let t = 0.6;
+  while (t < W.secs) {
+    const u = t / W.secs, up = 1.25 - 0.7 * u, busy = new Set(pops.filter(p => p.t + p.up + 0.25 > t).map(p => p.h)), live = pops.filter(p => p.t + p.up > t).length;
+    if (live < W.most) { const free = [...Array(W.holes).keys()].filter(h => !busy.has(h)); if (free.length) pops.push({ t, h: r.pick(free), who: r.chance(W.little) ? 'little' : 'gloom', up: up * (0.85 + r.f() * 0.3) }); }
+    t += (0.8 - 0.45 * u) * (0.75 + r.f() * 0.5);
+  }
+  return pops;
+}
+
 if (typeof module !== 'undefined') module.exports = { PRISM_MIN, PRISM_SHARE, prismBalance, WEATHER_RATE, WEATHERS, weatherFor, TWO_WAYS_RATE, TWO_WAYS_FAR, quickWay, MOVER_RATE, MOVER_WILD, moverBare, moversFor, LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, POTION_RGB, POTION_WARM, POTION_ALL, potionColour, potionRight, potionWarmth, potionMarks, potionPick, MIRROR_W, MIRROR_H, mirrorBeam, mirrorBoard, POOL_SIZES, poolsPour, poolsLeast, poolsPuzzle, SONG_PADS, SONG_ROUNDS, stepTune, BOULDER_W, BOULDER_H, boulderPush, boulderReach, boulderDone, boulderSolve, boulderBoard, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };
 if (typeof module !== 'undefined') Object.assign(module.exports, { BOUNCE, bounceWall, bounceLeft, bounceNew, bounceLaunch, bounceStep });
 if (typeof module !== 'undefined') Object.assign(module.exports, { KITE, kiteNew, kiteStep, kiteTurn, kiteTaken, kiteDist, kiteStepSecs });
 if (typeof module !== 'undefined') Object.assign(module.exports, { PEEK, peekSize, peekNew, peekFlip, peekHide, peekNext });
 if (typeof module !== 'undefined') Object.assign(module.exports, { MERGE, MERGE_DIRS, mergeNew, mergeSlide, mergeMove, mergeCan });
+if (typeof module !== 'undefined') Object.assign(module.exports, { WHACK, whackPlan });

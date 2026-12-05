@@ -32,6 +32,7 @@ function openUnlocks(due, then) {
 /* What's new: for players who were here before a change, shown once. Each entry has the news version it came in,
    and is left out while the thing it tells of is still locked: the unlock sheet tells of it later. */
 const NEWS = [
+  { v: 83, need: 'games', icon: 'game:whack', title: 'Gloom Peek', text: 'Cinderkits have a second little game: sleepy glooms pop out of nine burrows, and a tap calms each one before it ducks back down. Don\'t boop the littles who pop up too. Five glooms slipping away ends it early.' },
   { v: 82, need: 'games', icon: 'game:merge', title: 'Seed to Starfruit', text: 'Sproutlings have a second little game: swipe the bed so that two of a kind meet and grow, from seed to sprout to bud and on to starfruit. Two starfruits burst into stardust. Mind the gloom weeds, and keep a way to swipe, or the game is over.' },
   { v: 81, need: 'games', icon: 'game:peek', title: 'Peekaboo', text: 'Lanternbugs have a second little game: your littles hide in pairs under leaves, and you turn two at a time to find each one\'s twin. The cheeky one swaps places once, and the shy one peeks out. Ten misses, with some given back for every round cleared.' },
   { v: 80, need: 'games', icon: 'game:kite', title: 'Kite Tail', text: 'Zephyrmoths have a little game of their own: steer a kite across the sky to catch ribbons, and every ribbon makes its tail longer. Three of one colour together make a gust. Fly into the tail or a storm cloud and the game is over, though nothing you have is ever lost.' },
