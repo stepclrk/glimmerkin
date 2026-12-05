@@ -307,5 +307,55 @@ let fail = 0; const bad = (...a) => { fail++; if (fail < 12) console.log('FAIL',
   console.log('pebble putt', { rounds: T, goalReached: reach, endedEarly: early, pars, ponds });
 }
 
+/* ---------- Brook Hop ---------- */
+// Every crossing's brook is fair: each lane has its logs or pads no more than three cells apart, all the way round,
+// frogs' pads never dip, and the gloom rides one log only from the second crossing. A player who looks four hops ahead
+// (and re-thinks every 0.3 seconds), heading for the nearest empty burrow, brings the goal home in most games, and
+// lands only on what is there.
+{
+  const H = C.HOP; let gaps = 0, glooms = 0;
+  for (let t = 0; t < 300; t++) for (let n = 0; n < 5; n++) {
+    const lanes = C.hopLanes(400 + t, n);
+    for (const row of H.water) {
+      const lane = lanes[row]; if (!lane || !lane.plats.length) { bad('hop: an empty lane', t, n, row); continue; }
+      const ps = lane.plats; let worst = ps[0].x0 + lane.L - (ps[ps.length - 1].x0 + ps[ps.length - 1].len);
+      for (let k = 1; k < ps.length; k++) worst = Math.max(worst, ps[k].x0 - (ps[k - 1].x0 + ps[k - 1].len));
+      if (worst > 3) { gaps++; bad('hop: a gap of', worst.toFixed(2), 'cells', t, n, row); }
+      if (ps.some(p => p.x0 + p.len > lane.L + H.track / 2)) bad('hop: a platform wraps where it can be seen', t, n, row);
+      for (const p of ps) if (p.kind === 'frog') for (let s = 0; s < H.every * 2; s += 0.1) if (C.hopSunk(p, s, true)) { bad('hop: a frog\'s pad dipped', t, n); break; }
+      if (lane.gloom !== undefined) { glooms++; if (!n || lane.plats[lane.gloom].kind !== 'log') bad('hop: a gloom where it should not be', t, n, row); }
+    }
+    if (n && !Object.values(lanes).some(l => l.gloom !== undefined)) bad('hop: no gloom on a later crossing', t, n);
+  }
+  const T = 200, A = [[0, -1], [-1, 0], [1, 0], [0, 1], [0, 0]], react = 0.3, steps = Math.round(react * 30);
+  const copy = s => ({ ...s, homes: s.homes.slice() });
+  const run = s => { for (let k = 0; k < steps; k++) { const f = C.hopTick(s, 1 / 30); if (f && f.splash) return false; } return true; };
+  const look = (s, d) => {
+    if (!d) {
+      const aim = Math.min(...H.homes.filter((c, k) => !s.homes[k]).map(c => Math.abs(s.x - c - 0.5)));
+      return -s.row * 10 + s.home * 100 - aim * 2 - (s.lanes[s.row] ? Math.max(0, 1.5 - Math.min(s.x, H.cols - s.x)) * 3 : 0);
+    }
+    let best = -1e9;
+    for (const [dx, dy] of A) { const c = copy(s); if (dx || dy) { const e = C.hopMove(c, dx, dy); if (!e || e.blocked || e.splash) continue; if (e.home !== undefined) { best = Math.max(best, 1000 + d); continue; } } if (run(c)) best = Math.max(best, look(c, d - 1)); }
+    return best;
+  };
+  let reach = 0, homes = 0, why = {};
+  for (let t = 0; t < T; t++) {
+    const s = C.hopNew(900 + t); let time = 0, next = 0;
+    while (!s.over && time < 300) {
+      time += 1 / 30;
+      if (time >= next) {
+        next = time + react; let bv = -1e9, bm = [0, 0];
+        for (const [dx, dy] of A) { const c = copy(s); if (dx || dy) { const e = C.hopMove(c, dx, dy); if (!e || e.blocked || e.splash) continue; if (e.home !== undefined) { bm = [dx, dy]; break; } } if (!run(c)) continue; const v = look(c, 3) + (dy < 0 ? 1 : 0); if (v > bv) { bv = v; bm = [dx, dy]; } }
+        if (bm[0] || bm[1]) { const e = C.hopMove(s, bm[0], bm[1]); if (e && e.splash) bad('hop: the player hopped into the water when it looked safe', t); }
+      }
+      const e = C.hopTick(s, 1 / 30); if (e && e.splash) why[e.splash] = (why[e.splash] || 0) + 1;
+    }
+    if (s.home >= H.goal) reach++; homes += s.home;
+  }
+  if (reach < T * 0.8) bad('hop: the goal reached in only', reach, 'of', T, 'games');
+  console.log('brook hop', { games: T, goalReached: reach, homesAverage: +(homes / T).toFixed(2), splashes: why, glooms });
+}
+
 if (fail) { console.log(fail + ' FAILED'); process.exit(1); }
 console.log('ALL CHECKS PASSED');

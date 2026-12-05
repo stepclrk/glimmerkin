@@ -1723,6 +1723,68 @@ function puttHole(seed, n) {
 /* What a hole scores: par + 3 less the strokes, a hole in one 5, never below 0; picked up scores 0. */
 const puttPoints = (par, strokes, up) => up ? 0 : strokes === 1 ? 5 : Math.max(0, par + PUTT.over - strokes);
 
+/* Brook Hop: a little at a time crosses the brook to a burrow on the far bank. The bank is row 0 with four burrows,
+   rows 1 to 3 and 5 to 6 are water, row 4 a bank of stepping stones in the middle, row 7 the near bank. On the water,
+   logs and lily pads drift along their lane; a little must land on one, and rides it. Lily pads dip under for a moment
+   every few seconds (a ripple warns first), but a pad with a frog on it never does. From the second crossing a gloom
+   sits on one log, and landing on it is a splash. Drifting off the edge, landing in the water, or a pad dipping under
+   is a splash: the little swims back to the near bank. Every little home brings the next; four home is a crossing, and
+   the next drifts quicker. Three splashes end the game. */
+const HOP = { cols: 9, rows: 8, homes: [1, 3, 5, 7], water: [1, 2, 3, 5, 6], splashes: 3, goal: 8, track: 8, sink: 1.0, every: 4.2, warn: 0.6, faster: 1.15 };
+function hopLanes(seed, n) {
+  const r = RNG(seed * 7 + n * 101 + 3), H = HOP, lanes = {};
+  H.water.forEach((row, i) => {
+    const dir = i % 2 ? 1 : -1, logs = row === 1 || row === 3 || row === 6, speed = Math.min(2, (0.4 + r.f() * 0.3) * Math.pow(H.faster, n)), plats = [];
+    /* The lane loops round a track at least as long as the brook plus HOP.track hidden past its ends, and just long
+       enough that the gap where it joins up is an ordinary one. */
+    let x = 0;
+    while (x < H.cols + H.track) {
+      const len = logs ? r.int(3, 4) : 1, kind = logs ? 'log' : r.chance(0.3) ? 'frog' : 'pad';
+      plats.push({ x0: x, len, kind, ph: r.f() * H.every }); x += len + (logs ? r.int(1, 2) : r.chance(0.6) ? 1 : 0) + (logs ? 0 : 1);
+    }
+    lanes[row] = { row, dir, speed, plats, L: x };
+  });
+  if (n > 0) { const lane = lanes[r.pick([1, 3, 6])]; lane.gloom = r.int(0, lane.plats.length - 1); }
+  return lanes;
+}
+/* Where a platform's left end is at time t, along the visible stretch (it loops round a track a little longer). */
+const hopLeft = (lane, p, t) => { const L = lane.L, v = ((p.x0 + lane.dir * lane.speed * t) % L + L) % L; return v - HOP.track / 2; };
+/* Is a pad under water at time t, or about to be (warn: the ripple before)? */
+const hopSunk = (p, t, warn) => { if (p.kind !== 'pad') return false; const ph = (t + p.ph) % HOP.every; return ph >= HOP.every - HOP.sink - (warn ? HOP.warn : 0); };
+/* What a little landing at x in this lane at time t stands on: the platform (or null for water), and whether it is the
+   gloom's spot. */
+function hopUnder(lane, x, t) {
+  for (let k = 0; k < lane.plats.length; k++) { const p = lane.plats[k], a = hopLeft(lane, p, t); if (x >= a - 0.1 && x <= a + p.len + 0.1) { const gloom = lane.gloom === k && x < a + 1; return { p, k, a, gloom }; } }
+  return null;
+}
+function hopNew(seed) { return { seed, cross: 0, lanes: hopLanes(seed, 0), t: 0, row: HOP.rows - 1, x: HOP.cols / 2, homes: HOP.homes.map(() => false), home: 0, splashes: 0, over: false }; }
+function hopSplash(s, why) { s.splashes++; s.row = HOP.rows - 1; s.x = HOP.cols / 2; if (s.splashes >= HOP.splashes) s.over = true; return { splash: why, over: s.over }; }
+/* Time goes on: a little riding a log or pad drifts with it, and drifting off the edge or a pad dipping under is a splash. */
+function hopTick(s, dt) {
+  if (s.over) return null; s.t += dt; const lane = s.lanes[s.row]; if (!lane) return null;
+  /* The banks hold a rider back at the edge: it stays put while its log or pad slides on, and only goes in if
+     nothing is left under it. */
+  s.x = Math.min(HOP.cols - 0.5, Math.max(0.5, s.x + lane.dir * lane.speed * dt));
+  const u = hopUnder(lane, s.x, s.t); if (!u) return hopSplash(s, 'water'); if (hopSunk(u.p, s.t)) return hopSplash(s, 'dip');
+  return null;
+}
+/* A hop one cell up, down, left or right. Returns what came of it: blocked (nothing happens), a splash, home, or a landing. */
+function hopMove(s, dx, dy) {
+  if (s.over) return null; const H = HOP, row = s.row + dy; let x = s.x + dx;
+  if (row > H.rows - 1 || x < 0.2 || x > H.cols - 0.2) return { blocked: true };
+  if (row === 0) {
+    let i = -1; H.homes.forEach((c, k) => { if (!s.homes[k] && Math.abs(x - (c + 0.5)) <= 1 && (i < 0 || Math.abs(x - (c + 0.5)) < Math.abs(x - (H.homes[i] + 0.5)))) i = k; }); if (i < 0) return { blocked: true };
+    s.homes[i] = true; s.home++; s.row = H.rows - 1; s.x = H.cols / 2; const out = { home: i };
+    if (s.homes.every(Boolean)) { s.cross++; s.lanes = hopLanes(s.seed, s.cross); s.homes = H.homes.map(() => false); out.crossed = s.cross; }
+    return out;
+  }
+  const lane = s.lanes[row];
+  if (!lane) { x = Math.floor(x) + 0.5; s.row = row; s.x = Math.min(H.cols - 0.5, Math.max(0.5, x)); return { land: true }; }
+  const u = hopUnder(lane, x, s.t); s.row = row; s.x = x;
+  if (!u) return hopSplash(s, 'water'); if (u.gloom) return hopSplash(s, 'gloom'); if (hopSunk(u.p, s.t)) return hopSplash(s, 'dip');
+  return { land: true, on: u.p.kind };
+}
+
 if (typeof module !== 'undefined') module.exports = { PRISM_MIN, PRISM_SHARE, prismBalance, WEATHER_RATE, WEATHERS, weatherFor, TWO_WAYS_RATE, TWO_WAYS_FAR, quickWay, MOVER_RATE, MOVER_WILD, moverBare, moversFor, LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, POTION_RGB, POTION_WARM, POTION_ALL, potionColour, potionRight, potionWarmth, potionMarks, potionPick, MIRROR_W, MIRROR_H, mirrorBeam, mirrorBoard, POOL_SIZES, poolsPour, poolsLeast, poolsPuzzle, SONG_PADS, SONG_ROUNDS, stepTune, BOULDER_W, BOULDER_H, boulderPush, boulderReach, boulderDone, boulderSolve, boulderBoard, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };
 if (typeof module !== 'undefined') Object.assign(module.exports, { BOUNCE, bounceWall, bounceLeft, bounceNew, bounceLaunch, bounceStep });
 if (typeof module !== 'undefined') Object.assign(module.exports, { KITE, kiteNew, kiteStep, kiteTurn, kiteTaken, kiteDist, kiteStepSecs });
@@ -1730,3 +1792,4 @@ if (typeof module !== 'undefined') Object.assign(module.exports, { PEEK, peekSiz
 if (typeof module !== 'undefined') Object.assign(module.exports, { MERGE, MERGE_DIRS, mergeNew, mergeSlide, mergeMove, mergeCan });
 if (typeof module !== 'undefined') Object.assign(module.exports, { WHACK, whackPlan });
 if (typeof module !== 'undefined') Object.assign(module.exports, { PUTT, puttAt, puttStep, puttRoll, puttFar, puttShots, puttLeast, puttHole, puttPoints });
+if (typeof module !== 'undefined') Object.assign(module.exports, { HOP, hopLanes, hopLeft, hopSunk, hopUnder, hopNew, hopTick, hopMove });

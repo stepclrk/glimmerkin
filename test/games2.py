@@ -197,6 +197,39 @@ async def main():
         pu['end'] = await results('putt')
         rec('putt', pu)
 
+        # Brook Hop: a tap hops forward, a swipe hops sideways or back, logs carry the little, a burrow takes it home,
+        # open water is a splash, four home start a faster crossing with a gloom, and the third splash ends the game
+        await start('hop', 'tide')
+        await page.screenshot(path=os.path.join(SHOTS, 'games2-7-hop.png'))
+        ho = {'frame': await ev(FRAME)}
+        # still water: a log from bank to bank in every lane, so the moves can be checked where they land
+        STILL = "() => { const s = BW.s; for (const row of HOP.water) s.lanes[row] = { row, dir: 1, speed: 0, L: 20, plats: [{ x0: HOP.track / 2, len: HOP.cols, kind: 'log', ph: 0 }] }; s.row = HOP.rows - 1; s.x = HOP.cols / 2; }"
+        await ev(STILL)
+        mid = await ev("() => ({ x: GAMES.hop.X(BW, HOP.cols / 2), y: GAMES.hop.Y(BW, HOP.rows - 2) })")
+        await page.mouse.click(mid['x'], mid['y']); await page.wait_for_timeout(80)
+        ho['tap'] = await ev("() => ({ row: BW.s.row, x: BW.s.x, played: BW.played })")
+        await page.mouse.move(mid['x'], mid['y']); await page.mouse.down(); await page.mouse.move(mid['x'] + 50, mid['y'], steps=4); await page.mouse.up(); await page.wait_for_timeout(80)
+        ho['right'] = await ev("() => ({ row: BW.s.row, x: BW.s.x })")
+        # from the last lane, a hop up lands in the nearest empty burrow
+        await ev("() => { BW.s.row = 1; BW.s.x = 3.0; }")
+        await page.mouse.move(mid['x'], mid['y']); await page.mouse.down(); await page.mouse.move(mid['x'], mid['y'] - 50, steps=4); await page.mouse.up(); await page.wait_for_timeout(80)
+        ho['home'] = await ev("() => ({ homes: BW.s.homes.slice(), home: BW.s.home, row: BW.s.row, hint: document.querySelector('#q-hint').textContent })")
+        # open water: a splash, back to the near bank
+        await ev("() => { BW.s.lanes[HOP.rows - 2].plats = [{ x0: 0, len: 1, kind: 'log', ph: 0 }]; BW.s.row = HOP.rows - 1; BW.s.x = HOP.cols / 2; }")
+        await page.mouse.click(mid['x'], mid['y']); await page.wait_for_timeout(80)
+        ho['splash'] = await ev("() => ({ splashes: BW.s.splashes, row: BW.s.row, over: BW.s.over, hint: document.querySelector('#q-hint').textContent })")
+        # the fourth burrow filled: a new crossing, faster, with a gloom on a log
+        sp0 = await ev("() => Math.max(...Object.values(BW.s.lanes).map(l => l.speed))")
+        await ev("() => { const s = BW.s; s.lanes = hopLanes(s.seed, 0); for (const row of HOP.water) s.lanes[row].speed = 0; s.lanes[1].plats = [{ x0: HOP.track / 2, len: HOP.cols, kind: 'log', ph: 0 }]; s.homes = [true, true, true, false]; s.row = 1; s.x = 7.5; }")
+        await page.mouse.move(mid['x'], mid['y']); await page.mouse.down(); await page.mouse.move(mid['x'], mid['y'] - 50, steps=4); await page.mouse.up(); await page.wait_for_timeout(80)
+        ho['cross'] = await ev("() => ({ cross: BW.s.cross, homes: BW.s.homes.filter(Boolean).length, home: BW.s.home, gloom: Object.values(BW.s.lanes).some(l => l.gloom !== undefined), count: document.querySelector('#q-shards').textContent, moving: Object.values(BW.s.lanes).every(l => l.speed > 0) })")
+        # two more splashes end the game
+        SPLASH = "() => { const s = BW.s; s.lanes[HOP.rows - 2] = { row: HOP.rows - 2, dir: 1, speed: 0, L: 20, plats: [] }; s.row = HOP.rows - 1; s.x = HOP.cols / 2; }"
+        await ev(SPLASH); await page.mouse.click(mid['x'], mid['y']); await page.wait_for_function("() => BW.s.splashes === 2", timeout=4000)
+        await ev(SPLASH); await page.mouse.click(mid['x'], mid['y'])
+        ho['end'] = await results('hop')
+        rec('hop', ho)
+
         await b.close()
 
     bo = R['bounce']
@@ -239,6 +272,13 @@ async def main():
         ('the next hole follows', R['putt']['next']['n'] == 1 and R['putt']['next']['strokes'] == 0 and R['putt']['next']['count'] == 'Hole 2 of 6'),
         ('a pond puts the pebble back with a stroke more', R['putt']['pond']['strokes'] == 2 and R['putt']['pond']['back'] and 'pond' in R['putt']['pond']['hint']),
         ('two holes picked up end Pebble Putt with its score', 'Pebble Putt' in R['putt']['end']['text'] and 'over 3 holes' in R['putt']['end']['text']),
+        ('Brook Hop has its frame', R['hop']['frame']['name'] == 'Brook Hop' and R['hop']['frame']['rule'] == 'Hop' and R['hop']['frame']['count'] == 'Crossing 1'),
+        ('a tap hops forward onto a log', R['hop']['tap']['row'] == 6 and R['hop']['tap']['played']),
+        ('a swipe hops sideways', R['hop']['right']['row'] == 6 and abs(R['hop']['right']['x'] - R['hop']['tap']['x'] - 1) < 0.01),
+        ('a hop up from the last lane lands in the nearest burrow', R['hop']['home']['homes'] == [False, True, False, False] and R['hop']['home']['home'] == 1 and R['hop']['home']['row'] == 7 and 'Home' in R['hop']['home']['hint']),
+        ('open water is a splash, back to the near bank', R['hop']['splash']['splashes'] == 1 and R['hop']['splash']['row'] == 7 and not R['hop']['splash']['over'] and '2 splashes left' in R['hop']['splash']['hint']),
+        ('four home start a faster crossing with a gloom', R['hop']['cross']['cross'] == 1 and R['hop']['cross']['homes'] == 0 and R['hop']['cross']['home'] == 2 and R['hop']['cross']['gloom'] and R['hop']['cross']['count'] == 'Crossing 2' and R['hop']['cross']['moving']),
+        ('the third splash ends Brook Hop with its score', 'Brook Hop' in R['hop']['end']['text'] and '2 littles home' in R['hop']['end']['text'] and R['hop']['end']['best'] == 2),
         ('no errors', not errs),
     ]
     if errs: print('errors:', errs[:5])
