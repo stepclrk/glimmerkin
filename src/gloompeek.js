@@ -4,7 +4,7 @@ GAMES.whack = {
   line: 'Sleepy glooms pop out of the garden\'s burrows. Tap them to calm them, but don\'t boop the littles.',
   hint: 'Tap a gloom to calm it before it ducks back down. Don\'t boop the littles.',
   ends: 'The game ends early if five glooms slip back down without being calmed.',
-  text: 'Glooms pop out of the nine burrows, one after another, and duck back down if nobody taps them. Tap one to calm it, and it floats away smiling. Now and then a little pops up instead: booping it takes two seconds off the clock. It quickens as the minute goes on. Five glooms slipping back down end the game early; otherwise it lasts a minute. Calm 60 to reach the goal.',
+  text: 'Glooms pop out of the nine burrows, one after another, and duck back down if nobody taps them. Tap one to calm it, and it floats away smiling. Now and then a little pops up instead: booping it takes two seconds off the clock. It quickens as the minute goes on. Five glooms slipping back down end the game early; otherwise it lasts a minute. Calm 45 to reach the goal.',
   icon(c, x, y, r) { c.fillStyle = '#1a120c'; c.beginPath(); c.ellipse(x, y + r * 0.55, r * 0.75, r * 0.24, 0, 0, TAU); c.fill(); drawGloom(c, { g: 2 }, x, y + r * 0.55, r * 1.2, T); },
   best: s => s + (s === 1 ? ' gloom calmed' : ' glooms calmed'),
   start(b) { b.plan = whackPlan(b.seed); b.st = b.plan.map(() => 0); b.clock = 0; b.lost = 0; b.slips = 0; b.score = 0; b.go = false; b.done = 0; b.puffs = []; this.layout(b); bonusCount(this.left(b)); },

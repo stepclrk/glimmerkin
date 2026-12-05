@@ -15,13 +15,13 @@ GAMES.hop = {
   name: 'Brook Hop', kind: 'tide', rule: 'Hop',
   line: 'Hop across the brook on drifting logs and lily pads, and bring the littles home to the burrows.',
   hint: 'Swipe up, down, left or right to hop, or tap to hop forward. Ride the logs and lily pads to a burrow.',
-  ends: 'The game ends after three splashes.',
-  text: 'The little starts on the near bank. Swipe to hop one step up, down, left or right, or tap to hop forward. Logs and lily pads drift along the brook and carry the little with them; a step into open water is a splash. Some lily pads dip under now and then, with a ripple first, but a pad with a frog on it never does. The bank at each side holds the little back, though the log can slide away from under it. Halfway over there is a grassy bank to rest on. Reach an empty burrow on the far bank to bring one little home. With all four burrows full, a new crossing begins, drifting a little faster, and from the second crossing a gloom rides one of the logs: don\'t land on it. Three splashes and the game ends. Bring 8 home to reach the goal.',
+  ends: 'The game ends when both crossings are done, or after three splashes.',
+  text: 'The little starts on the near bank. Swipe to hop one step up, down, left or right, or tap to hop forward. Logs and lily pads drift along the brook and carry the little with them; a step into open water is a splash. A hop that lands close to one steps onto it. The bank at each side holds the little back, though the log can slide away from under it. Halfway over there is a grassy bank to rest on. Hop up from the last lane into an empty burrow on the far bank to bring one little home. With all four burrows full, the second crossing begins: a little faster, some lily pads dip under now and then (with a ripple first, and never one with a frog), and a gloom rides one of the logs, so don\'t land on its end. Fill the burrows on both crossings to finish; three splashes end the game early. Bring 8 home to reach the goal.',
   icon(c, x, y, r) { c.fillStyle = '#3d8fb8'; rrect(c, x - r, y - r * 0.4, r * 2, r * 0.9, r * 0.3); c.fill(); drawHopLog(c, x - r * 0.9, y + r * 0.05, r * 1.1, r * 0.6); drawHopPad(c, x + r * 0.55, y + r * 0.05, r * 0.3, true, 0); },
   best: s => s + (s === 1 ? ' little home' : ' littles home'),
   start(b) { b.s = hopNew(b.seed); b.go = false; b.done = 0; b.drag = null; b.hopT = 1; b.splash = null; this.layout(b); bonusCount(this.left(b)); },
   layout(b) { const top = b.y + 62, C = HOP.cols, R = HOP.rows, cell = Math.min((b.w - 16) / C, (b.y + b.h - top - 8) / R); b.cell = cell; b.sx = b.x + (b.w - cell * C) / 2; b.sy = top; },
-  left(b) { return 'Crossing ' + (b.s.cross + 1); },
+  left(b) { return 'Crossing ' + Math.min(HOP.crossings, b.s.cross + 1) + ' of ' + HOP.crossings; },
   X(b, x) { return b.sx + x * b.cell; },
   Y(b, row) { return b.sy + (row + 0.5) * b.cell; },
   hop(b, dx, dy) {
@@ -30,7 +30,8 @@ GAMES.hop = {
     b.played = true; b.hopT = 0; b.from = was;
     if (e.home !== undefined) {
       const m = { x: this.X(b, HOP.homes[e.home] + 0.5), y: this.Y(b, 0) }; b.hopT = 1; sfx('pick'); floatText(m.x, m.y - b.cell * 0.4, '+1', '#fff1cf'); burst(m.x, m.y, 10, 190, { kind: 'heart', v: 90, size: 3 });
-      if (e.crossed) { sfx('skill'); bonusHint('All four burrows are full! A new crossing, drifting a little faster.' + (e.crossed === 1 ? ' Watch out: a gloom rides one of the logs.' : '')); bonusCount(this.left(b)); }
+      if (e.won) { b.done = T; sfx('win'); bonusHint('Both crossings done! Every little is home.'); }
+      else if (e.crossed) { sfx('skill'); bonusHint('All four burrows are full! The second crossing drifts faster, some lily pads dip, and a gloom rides one of the logs.'); bonusCount(this.left(b)); }
       else bonusHint(s.home === 1 ? 'Home! Now bring the next one over.' : 'Home! ' + s.home + ' littles home.');
       return;
     }
@@ -48,7 +49,7 @@ GAMES.hop = {
     const d = b.drag; if (!d || d.moved || b.done) return; const dx = pt.x - d.x, dy = pt.y - d.y; if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
     d.moved = true; if (Math.abs(dx) > Math.abs(dy)) this.hop(b, Math.sign(dx), 0); else this.hop(b, 0, Math.sign(dy));
   },
-  up(b) { const d = b.drag; b.drag = null; if (d && !d.moved) this.hop(b, 0, -1); },
+  up(b, pt, tap) { const d = b.drag; b.drag = null; if (d && !d.moved && tap) this.hop(b, 0, -1); },
   tick(b, dt) {
     const sp = bonusSpeed(), s = b.s; b.hopT = Math.min(1, b.hopT + dt * sp * 6); if (b.done) return;
     if (!b.go && b.t > 1.5) b.go = true; if (!b.go) return;
@@ -74,7 +75,7 @@ GAMES.hop = {
       lane.plats.forEach((p, k) => {
         const a = hopLeft(lane, p, s.t); if (a > C + 0.5 || a + p.len < -0.5) return; const x = this.X(b, a);
         if (p.kind === 'log') drawHopLog(c, x, y, p.len * cell, cell);
-        else { const sunk = hopSunk(p, s.t), warn = hopSunk(p, s.t, true); if (warn && !sunk) { c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1.5; c.beginPath(); c.arc(x + cell / 2, y, cell * (0.4 + (T * 2 % 1) * 0.15), 0, TAU); c.stroke(); } if (!sunk) drawHopPad(c, x + cell / 2, y, cell * 0.38, p.kind === 'frog', warn ? 0.3 : 0); }
+        else { const sunk = hopSunk(p, s.t), warn = hopSunk(p, s.t, true); for (let j = 0; j < p.len; j++) { const px = x + (j + 0.5) * cell; if (warn && !sunk) { c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1.5; c.beginPath(); c.arc(px, y, cell * (0.4 + (T * 2 % 1) * 0.15), 0, TAU); c.stroke(); } if (!sunk) drawHopPad(c, px, y, cell * 0.42, p.kind === 'frog' && j === (p.len >> 1), warn ? 0.3 : 0); } }
         if (lane.gloom === k) drawGloom(c, { g: (b.seed + s.cross) % GLOOMS.length }, x + cell * 0.5, y + cell * 0.12, cell * 0.8, T);
       });
     }

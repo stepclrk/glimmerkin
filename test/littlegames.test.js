@@ -252,9 +252,10 @@ let fail = 0; const bad = (...a) => { fail++; if (fail < 12) console.log('FAIL',
 
 /* ---------- Gloom Peek ---------- */
 // Every plan keeps one pop to a burrow at a time, with a moment between, and never more than three up together. A
-// quick player calms the goal's glooms in nearly every game; a slow one lets five slip in most.
+// quick player, and an ordinary one (0.6 seconds to see and tap), calm the goal's glooms in nearly every game; a very
+// slow one (a second) lets five slip in most.
 {
-  const T = 1500, W = C.WHACK; let reach = 0, slowOver = 0, pops = 0, littles = 0;
+  const T = 1500, W = C.WHACK; let reach = 0, ordinary = 0, slowOver = 0, pops = 0, littles = 0;
   for (let t = 0; t < T; t++) {
     const plan = C.whackPlan(700 + t); pops += plan.length; littles += plan.filter(p => p.who === 'little').length;
     for (let i = 0; i < plan.length; i++) {
@@ -262,17 +263,18 @@ let fail = 0; const bad = (...a) => { fail++; if (fail < 12) console.log('FAIL',
       if (plan.filter(q => q.t <= p.t && q.t + q.up > p.t).length > W.most) bad('whack: more than three up at once', t);
       if (plan.some((q, j) => j < i && q.h === p.h && q.t + q.up + 0.2 > p.t)) bad('whack: two in one burrow at once', t);
     }
-    for (const [react, gap] of [[0.4, 0.3], [0.6, 0.45]]) {
+    for (const [react, gap] of [[0.4, 0.3], [0.6, 0.45], [1.0, 0.7]]) {
       const done = new Set(), r = C.RNG(t); let score = 0, slips = 0, free = 0, over = false;
       for (let clock = 0; clock < W.secs; clock += 1 / 60) {
         if (clock >= free) { const up = plan.map((p, i) => [p, i]).filter(([p, i]) => !done.has(i) && p.who === 'gloom' && clock >= p.t + react && clock < p.t + p.up).sort((a, b) => a[0].t + a[0].up - b[0].t - b[0].up); if (up.length) { done.add(up[0][1]); score++; free = clock + gap * (0.8 + r.f() * 0.4); } }
         for (let i = 0; i < plan.length; i++) { const p = plan[i]; if (!done.has(i) && p.who === 'gloom' && clock >= p.t + p.up) { done.add(i); slips++; } }
         if (slips >= W.slips) { over = true; break; }
       }
-      if (react < 0.5 && score >= W.goal) reach++; if (react > 0.5 && over) slowOver++;
+      if (react < 0.5 && score >= W.goal) reach++; if (react > 0.5 && react < 0.9 && score >= W.goal) ordinary++; if (react > 0.9 && over) slowOver++;
     }
   }
   if (reach < T * 0.9) bad('whack: the goal reached in only', reach, 'of', T, 'quick games');
+  if (ordinary < T * 0.9) bad('whack: the goal reached in only', ordinary, 'of', T, 'ordinary games');
   if (slowOver < T * 0.5) bad('whack: a slow player let five slip in only', slowOver, 'of', T);
   if (littles < pops * 0.1 || littles > pops * 0.26) bad('whack: littles in', littles, 'of', pops, 'pops');
   console.log('gloom peek', { games: T, goalReached: reach, slowPlayerSlippedFive: slowOver, popsPerGame: (pops / T).toFixed(1), littlesPerGame: (littles / T).toFixed(1) });
@@ -308,53 +310,58 @@ let fail = 0; const bad = (...a) => { fail++; if (fail < 12) console.log('FAIL',
 }
 
 /* ---------- Brook Hop ---------- */
-// Every crossing's brook is fair: each lane has its logs or pads no more than three cells apart, all the way round,
-// frogs' pads never dip, and the gloom rides one log only from the second crossing. A player who looks four hops ahead
-// (and re-thinks every 0.3 seconds), heading for the nearest empty burrow, brings the goal home in most games, and
-// lands only on what is there.
+// Every crossing's brook is fair: each lane has its logs or pads no more than two cells apart, all the way round, no pad
+// dips on the first crossing nor ever with a frog on it, and the gloom rides one log only on the second crossing. Two
+// players, one who looks a few hops ahead and re-thinks every 0.3 seconds and an ordinary one who looks one hop ahead
+// every 0.6 seconds, both heading for the nearest empty burrow, finish both crossings in nearly every game, and the
+// game ends there.
 {
-  const H = C.HOP; let gaps = 0, glooms = 0;
-  for (let t = 0; t < 300; t++) for (let n = 0; n < 5; n++) {
+  const H = C.HOP; let glooms = 0;
+  for (let t = 0; t < 300; t++) for (let n = 0; n < H.crossings; n++) {
     const lanes = C.hopLanes(400 + t, n);
     for (const row of H.water) {
       const lane = lanes[row]; if (!lane || !lane.plats.length) { bad('hop: an empty lane', t, n, row); continue; }
       const ps = lane.plats; let worst = ps[0].x0 + lane.L - (ps[ps.length - 1].x0 + ps[ps.length - 1].len);
       for (let k = 1; k < ps.length; k++) worst = Math.max(worst, ps[k].x0 - (ps[k - 1].x0 + ps[k - 1].len));
-      if (worst > 3) { gaps++; bad('hop: a gap of', worst.toFixed(2), 'cells', t, n, row); }
+      if (worst > 2) bad('hop: a gap of', worst.toFixed(2), 'cells', t, n, row);
       if (ps.some(p => p.x0 + p.len > lane.L + H.track / 2)) bad('hop: a platform wraps where it can be seen', t, n, row);
-      for (const p of ps) if (p.kind === 'frog') for (let s = 0; s < H.every * 2; s += 0.1) if (C.hopSunk(p, s, true)) { bad('hop: a frog\'s pad dipped', t, n); break; }
+      for (const p of ps) if (p.kind !== 'pad' || !n) for (let s = 0; s < H.every * 2; s += 0.1) if (C.hopSunk(p, s, true)) { bad('hop: a pad dipped that never should', t, n, p.kind); break; }
       if (lane.gloom !== undefined) { glooms++; if (!n || lane.plats[lane.gloom].kind !== 'log') bad('hop: a gloom where it should not be', t, n, row); }
     }
-    if (n && !Object.values(lanes).some(l => l.gloom !== undefined)) bad('hop: no gloom on a later crossing', t, n);
+    if (n && !Object.values(lanes).some(l => l.gloom !== undefined)) bad('hop: no gloom on the second crossing', t, n);
   }
-  const T = 200, A = [[0, -1], [-1, 0], [1, 0], [0, 1], [0, 0]], react = 0.3, steps = Math.round(react * 30);
-  const copy = s => ({ ...s, homes: s.homes.slice() });
-  const run = s => { for (let k = 0; k < steps; k++) { const f = C.hopTick(s, 1 / 30); if (f && f.splash) return false; } return true; };
-  const look = (s, d) => {
-    if (!d) {
-      const aim = Math.min(...H.homes.filter((c, k) => !s.homes[k]).map(c => Math.abs(s.x - c - 0.5)));
-      return -s.row * 10 + s.home * 100 - aim * 2 - (s.lanes[s.row] ? Math.max(0, 1.5 - Math.min(s.x, H.cols - s.x)) * 3 : 0);
-    }
-    let best = -1e9;
-    for (const [dx, dy] of A) { const c = copy(s); if (dx || dy) { const e = C.hopMove(c, dx, dy); if (!e || e.blocked || e.splash) continue; if (e.home !== undefined) { best = Math.max(best, 1000 + d); continue; } } if (run(c)) best = Math.max(best, look(c, d - 1)); }
-    return best;
-  };
-  let reach = 0, homes = 0, why = {};
-  for (let t = 0; t < T; t++) {
-    const s = C.hopNew(900 + t); let time = 0, next = 0;
-    while (!s.over && time < 300) {
-      time += 1 / 30;
-      if (time >= next) {
-        next = time + react; let bv = -1e9, bm = [0, 0];
-        for (const [dx, dy] of A) { const c = copy(s); if (dx || dy) { const e = C.hopMove(c, dx, dy); if (!e || e.blocked || e.splash) continue; if (e.home !== undefined) { bm = [dx, dy]; break; } } if (!run(c)) continue; const v = look(c, 3) + (dy < 0 ? 1 : 0); if (v > bv) { bv = v; bm = [dx, dy]; } }
-        if (bm[0] || bm[1]) { const e = C.hopMove(s, bm[0], bm[1]); if (e && e.splash) bad('hop: the player hopped into the water when it looked safe', t); }
+  const T = 150, A = [[0, -1], [-1, 0], [1, 0], [0, 1], [0, 0]], copy = s => ({ ...s, homes: s.homes.slice() });
+  for (const [react, depth] of [[0.3, 3], [0.6, 1]]) {
+    const steps = Math.round(react * 30);
+    const run = s => { for (let k = 0; k < steps && !s.over; k++) { const f = C.hopTick(s, 1 / 30); if (f && f.splash) return false; } return true; };
+    const look = (s, d) => {
+      if (s.won) return 1e6;
+      if (!d) {
+        const aim = Math.min(...H.homes.filter((c, k) => !s.homes[k]).map(c => Math.abs(s.x - c - 0.5)));
+        return -s.row * 10 + s.home * 100 - aim * 2 - (s.lanes[s.row] ? Math.max(0, 1.5 - Math.min(s.x, H.cols - s.x)) * 3 : 0);
       }
-      const e = C.hopTick(s, 1 / 30); if (e && e.splash) why[e.splash] = (why[e.splash] || 0) + 1;
+      let best = -1e9;
+      for (const [dx, dy] of A) { const c = copy(s); if (dx || dy) { const e = C.hopMove(c, dx, dy); if (!e || e.blocked || e.splash) continue; if (e.home !== undefined) { best = Math.max(best, 1000 * c.home + d); continue; } } if (run(c)) best = Math.max(best, look(c, d - 1)); }
+      return best;
+    };
+    let won = 0, homes = 0, why = {}, secs = 0;
+    for (let t = 0; t < T; t++) {
+      const s = C.hopNew(900 + t); let time = 0, next = 0;
+      while (!s.over && time < 300) {
+        time += 1 / 30;
+        if (time >= next) {
+          next = time + react; let bv = -1e9, bm = [0, 0];
+          for (const [dx, dy] of A) { const c = copy(s); if (dx || dy) { const e = C.hopMove(c, dx, dy); if (!e || e.blocked || e.splash) continue; if (e.home !== undefined) { bm = [dx, dy]; break; } } if (!run(c)) continue; const v = look(c, depth) + (dy < 0 ? 1 : 0); if (v > bv) { bv = v; bm = [dx, dy]; } }
+          if (bm[0] || bm[1]) { const e = C.hopMove(s, bm[0], bm[1]); if (e && e.splash) bad('hop: the player hopped into the water when it looked safe', t); }
+        }
+        const e = C.hopTick(s, 1 / 30); if (e && e.splash) why[e.splash] = (why[e.splash] || 0) + 1;
+      }
+      if (s.won && s.home !== H.goal) bad('hop: finished without every little home', t);
+      if (s.won) won++; homes += s.home; secs += time;
     }
-    if (s.home >= H.goal) reach++; homes += s.home;
+    if (won < T * 0.9) bad('hop: both crossings done in only', won, 'of', T, 'games, reacting in', react, 's');
+    console.log('brook hop', { react, games: T, finished: won, homesAverage: +(homes / T).toFixed(2), secondsAverage: Math.round(secs / T), splashes: why, glooms });
   }
-  if (reach < T * 0.8) bad('hop: the goal reached in only', reach, 'of', T, 'games');
-  console.log('brook hop', { games: T, goalReached: reach, homesAverage: +(homes / T).toFixed(2), splashes: why, glooms });
 }
 
 /* ---------- What the Wind Moved ---------- */

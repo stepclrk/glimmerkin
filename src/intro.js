@@ -35,6 +35,7 @@ function openUnlocks(due, then) {
 /* What's new: for players who were here before a change, shown once. Each entry has the news version it came in,
    and is left out while the thing it tells of is still locked: the unlock sheet tells of it later. */
 const NEWS = [
+  { v: 90, need: 'games', icon: 'game:hop', title: 'Little games you can finish', text: 'Brook Hop is gentler: lily pads float in clumps, a hop near a log lands on it, and two crossings finish the game. What the Wind Moved finishes after three gusts, Peekaboo after three rounds, Gloom Peek\'s glooms stay up longer, and Kite Tail flies a little slower.' },
   { v: 89, need: 'great', icon: 'biome:mossroot', title: 'Great worlds', text: 'Now and then a portal leads to a great world: the biggest there is, each with an outline of its own. The view follows your Glimmerkin, with a small map at the top, a fire to rest by and five star shards to find.' },
   { v: 88, need: 'crossings', icon: 'bridge', title: 'Bridges and swamps', text: 'Some worlds now have a broken bridge to mend, with its planks to find first, or a swamp to feel your way across one tile at a time. Both are named beside the world\'s rule.' },
   { v: 87, need: 'shapes', icon: 'biome:tidehollow', title: 'Shaped worlds', text: 'Not every world is a rectangle any more. About half the portals now lead to a world with a shape of its own: round, a ring round a lake, an hourglass with one narrow neck, a diamond, or a peak. The portal\'s card names the shape.' },
