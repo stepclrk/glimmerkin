@@ -1503,5 +1503,55 @@ function bounceStep(s, dt) {
   return ev;
 }
 
+/* Kite Tail: a kite flies over a sky 9 wide and 12 deep, a cell at a time, its tail behind it. Catching a ribbon makes
+   the tail one longer; three caught of one colour running together are a gust, worth two more. The sky wraps round at
+   its edges. A storm cloud comes with every fifth ribbon, never near the kite. Flying into the tail or a cloud brings
+   the kite down, and the game is over. It flies a little quicker with every ribbon. */
+const KITE = { cols: 9, rows: 12, len: 3, step: 0.32, quick: 0.008, fastest: 0.16, goal: 20, cloudEvery: 5, clouds: 4, gust: 2 };
+const kiteKey = (x, y) => y * KITE.cols + x;
+function kiteNew(seed) {
+  const K = KITE, x = K.cols >> 1, body = []; for (let i = 0; i < K.len; i++) body.push([x, K.rows - 3 + i]);
+  const s = { r: RNG(seed), body, cols: body.map((_, i) => i ? ELS[i % ELS.length] : null), dir: [0, -1], turns: [], clouds: [], ribbon: null, run: 0, last: null, caught: 0, gusts: 0, score: 0, over: null };
+  kiteRibbon(s); return s;
+}
+const kiteStepSecs = s => Math.max(KITE.fastest, KITE.step - s.caught * KITE.quick);
+/* Cells the kite and its tail fill, and the clouds. */
+function kiteTaken(s) { const t = new Set(); for (const [x, y] of s.body) t.add(kiteKey(x, y)); for (const [x, y] of s.clouds) t.add(kiteKey(x, y)); return t; }
+/* How far apart two cells are, the short way round the wrapping sky. */
+function kiteDist(a, b) { const dx = Math.abs(a[0] - b[0]), dy = Math.abs(a[1] - b[1]); return Math.max(Math.min(dx, KITE.cols - dx), Math.min(dy, KITE.rows - dy)); }
+/* A new ribbon on a free cell at least two from the kite. */
+function kiteRibbon(s) {
+  const t = kiteTaken(s), free = []; for (let y = 0; y < KITE.rows; y++) for (let x = 0; x < KITE.cols; x++) if (!t.has(kiteKey(x, y)) && kiteDist([x, y], s.body[0]) >= 2) free.push([x, y]);
+  const at = free.length ? s.r.pick(free) : null; s.ribbon = at ? { x: at[0], y: at[1], c: s.r.pick(ELS) } : null;
+}
+/* A storm cloud on a free cell at least four from the kite, not on the ribbon, and not in the line the kite is flying. */
+function kiteCloud(s) {
+  const t = kiteTaken(s), h = s.body[0], free = [];
+  for (let y = 0; y < KITE.rows; y++) for (let x = 0; x < KITE.cols; x++) {
+    if (t.has(kiteKey(x, y)) || kiteDist([x, y], h) < 4 || (s.ribbon && s.ribbon.x === x && s.ribbon.y === y)) continue;
+    if ((s.dir[0] && y === h[1]) || (s.dir[1] && x === h[0])) continue; free.push([x, y]);
+  }
+  if (free.length) s.clouds.push(s.r.pick(free));
+}
+/* Ask to turn: no turning straight back, and at most two turns wait for their step. */
+function kiteTurn(s, d) { const last = s.turns.length ? s.turns[s.turns.length - 1] : s.dir; if ((d[0] === -last[0] && d[1] === -last[1]) || (d[0] === last[0] && d[1] === last[1]) || s.turns.length >= 2) return false; s.turns.push(d); return true; }
+/* One step. Returns { caught, gust, crash } where crash is 'tail' or 'cloud'. */
+function kiteStep(s) {
+  if (s.over) return { crash: s.over }; if (s.turns.length) s.dir = s.turns.shift();
+  const K = KITE, h = s.body[0], nx = (h[0] + s.dir[0] + K.cols) % K.cols, ny = (h[1] + s.dir[1] + K.rows) % K.rows, rb = s.ribbon, eat = rb && rb.x === nx && rb.y === ny;
+  const tail = s.body[s.body.length - 1];
+  if (s.clouds.some(([x, y]) => x === nx && y === ny)) { s.over = 'cloud'; return { crash: 'cloud' }; }
+  if (s.body.some(([x, y], i) => x === nx && y === ny && (eat || i < s.body.length - 1 || tail[0] !== nx || tail[1] !== ny))) { s.over = 'tail'; return { crash: 'tail' }; }
+  s.body.unshift([nx, ny]); const out = { caught: false, gust: false };
+  if (eat) {
+    s.cols.splice(1, 0, rb.c); s.caught++; s.score++; out.caught = rb.c;
+    s.run = rb.c === s.last ? s.run + 1 : 1; s.last = rb.c; if (s.run === 3) { s.gusts++; s.score += K.gust; out.gust = true; s.run = 0; s.last = null; }
+    if (s.caught % K.cloudEvery === 0 && s.clouds.length < K.clouds) kiteCloud(s);
+    kiteRibbon(s);
+  } else s.body.pop();
+  return out;
+}
+
 if (typeof module !== 'undefined') module.exports = { PRISM_MIN, PRISM_SHARE, prismBalance, WEATHER_RATE, WEATHERS, weatherFor, TWO_WAYS_RATE, TWO_WAYS_FAR, quickWay, MOVER_RATE, MOVER_WILD, moverBare, moversFor, LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, POTION_RGB, POTION_WARM, POTION_ALL, potionColour, potionRight, potionWarmth, potionMarks, potionPick, MIRROR_W, MIRROR_H, mirrorBeam, mirrorBoard, POOL_SIZES, poolsPour, poolsLeast, poolsPuzzle, SONG_PADS, SONG_ROUNDS, stepTune, BOULDER_W, BOULDER_H, boulderPush, boulderReach, boulderDone, boulderSolve, boulderBoard, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };
 if (typeof module !== 'undefined') Object.assign(module.exports, { BOUNCE, bounceWall, bounceLeft, bounceNew, bounceLaunch, bounceStep });
+if (typeof module !== 'undefined') Object.assign(module.exports, { KITE, kiteNew, kiteStep, kiteTurn, kiteTaken, kiteDist, kiteStepSecs });

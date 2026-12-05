@@ -152,5 +152,37 @@ let fail = 0; const bad = (...a) => { fail++; if (fail < 12) console.log('FAIL',
   console.log('ember bounce', { games: T, goalReached: reach, sparksAllLost: over, carelessLostAll: lostAll, walls, freed, aimedByTheLeaf: helps });
 }
 
+/* ---------- Kite Tail ---------- */
+// A ribbon never lands on the kite, its tail or a cloud, nor right beside the kite; a cloud never lands near the kite,
+// on the ribbon or in the line it flies. A player who takes the shortest clear way to each ribbon reaches the goal in
+// most games, and every game ends with the kite down.
+{
+  const T = 1500, K = C.KITE, D = [[0, -1], [1, 0], [0, 1], [-1, 0]], wrap = (x, y) => [(x + K.cols) % K.cols, (y + K.rows) % K.rows], key = (x, y) => y * K.cols + x;
+  let reach = 0, gusts = 0, clouds = 0, crashes = { tail: 0, cloud: 0 };
+  for (let t = 0; t < T; t++) {
+    const s = C.kiteNew(100 + t); let steps = 0, nClouds = 0;
+    while (!s.over && steps < 4000) {
+      steps++; const taken = C.kiteTaken(s), h = s.body[0]; let nd = null;
+      if (s.ribbon) {
+        const prev = new Map([[key(...h), null]]), q = [h]; let end = null;
+        while (q.length) { const c = q.shift(); if (c[0] === s.ribbon.x && c[1] === s.ribbon.y) { end = c; break; } for (const d of D) { const n = wrap(c[0] + d[0], c[1] + d[1]), k = key(...n); if (prev.has(k) || taken.has(k)) continue; prev.set(k, c); q.push(n); } }
+        if (end) { let c = end, p = prev.get(key(...c)); while (p && (p[0] !== h[0] || p[1] !== h[1])) { c = p; p = prev.get(key(...c)); } nd = D.find(d => { const n = wrap(h[0] + d[0], h[1] + d[1]); return n[0] === c[0] && n[1] === c[1]; }); }
+      }
+      if (!nd) nd = D.find(d => !taken.has(key(...wrap(h[0] + d[0], h[1] + d[1])))) || s.dir;
+      if (nd[0] !== s.dir[0] || nd[1] !== s.dir[1]) C.kiteTurn(s, nd);
+      const dir = s.turns.length ? s.turns[0] : s.dir, e = C.kiteStep(s); if (e.gust) gusts++;
+      if (e.crash) break;
+      if (s.clouds.length > nClouds) { nClouds = s.clouds.length; clouds++; const cl = s.clouds[nClouds - 1], hh = s.body[0]; if (C.kiteDist(cl, hh) < 4) bad('kite: a cloud right by the kite', t); if (s.body.some(([x, y]) => x === cl[0] && y === cl[1])) bad('kite: a cloud on the tail', t); }
+      if (s.ribbon) { const rb = s.ribbon; if (s.body.some(([x, y]) => x === rb.x && y === rb.y) || s.clouds.some(([x, y]) => x === rb.x && y === rb.y)) bad('kite: a ribbon on the kite, tail or a cloud', t); }
+      if (new Set(s.body.map(([x, y]) => key(x, y))).size !== s.body.length) bad('kite: the tail through itself', t);
+    }
+    if (!s.over) bad('kite: a game that never ends', t); else crashes[s.over]++;
+    if (s.score >= K.goal) reach++;
+  }
+  if (reach < T * 0.8) bad('kite: the goal reached in only', reach, 'of', T, 'games');
+  if (!gusts || !clouds) bad('kite: no gusts or no clouds', gusts, clouds);
+  console.log('kite tail', { games: T, goalReached: reach, gusts, clouds, crashes });
+}
+
 if (fail) { console.log(fail + ' FAILED'); process.exit(1); }
 console.log('ALL CHECKS PASSED');
