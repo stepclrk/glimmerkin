@@ -77,7 +77,7 @@ async def main():
         before = await ev("() => [Q.px, Q.py]")
         await ev(TAP, air); await page.wait_for_timeout(500)
         rec('open air', await ev("b => ({ moved: Q.px !== b[0] || Q.py !== b[1], sheet: !ui.sheet.hidden })", before))
-        await ev("() => { Q.world.cells.forEach(c => { if (c.t === 'ob') c.cleared = true; c.enemy = null; }); Q.gateOpen = true; Q.songOpen = true; Q.doorLv = 1; Q.loot.shards = Q.world.need; updateQuestHud(); }")
+        await ev("() => { Q.world.cells.forEach(c => { if (c.t === 'ob') c.cleared = true; c.enemy = null; }); Q.gateOpen = true; Q.songOpen = true; Q.bridgeOpen = true; Q.bogSeen = null; Q.doorLv = 1; Q.loot.shards = Q.world.need; updateQuestHud(); }")
         ek = await ev("() => Q.world.exit.y * Q.world.W + Q.world.exit.x")
         for _ in range(12):
             await ev(TAP, ek)

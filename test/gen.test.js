@@ -150,7 +150,8 @@ let wilds = 0, rests = 0;
 const rsh = C.RNG(113), shapes = {}; let shapesLost = 0;
 function shapeProblem(w, id) {
   if (!w.shape) { shapesLost++; return null; }   // the plain fallback world, which is a rectangle
-  const S = C.SHAPES[id]; if (w.shape !== id || w.W !== S.W || w.H !== S.H || (!w.errand && w.need !== S.need)) return 'the wrong shape';
+  const S = id === 'great' ? C.greatShape(w.seed) : C.SHAPES[id]; if (id === 'great' && (S.rooms < 42 || S.rooms > 58 || !w.rest)) return 'a great world that is not great';
+  if (w.shape !== id || w.W !== S.W || w.H !== S.H || (!w.errand && w.need !== S.need)) return 'the wrong shape';
   shapes[id] = (shapes[id] || 0) + 1;
   for (let k = 0; k < w.cells.length; k++) { const c = w.cells[k], x = k % w.W, y = (k - x) / w.W, inside = S.in(x, y);
     if (!inside && (!c.out || c.t !== 'wall' || Object.keys(c).some(f => f !== 't' && f !== 'out' && c[f]))) return 'something set in the open air';
@@ -173,10 +174,11 @@ function wildProblem(w) {
 // 6,000 worlds as a first generation sees them, then 3,000 deeper ones for later generations (DEEP in core.js), whose
 // littles have grown and carry more sparks.
 const deepStats = C.DEEP.map(() => ({ n: 0, crit: 0, foes: 0, hearts: 0, bosses: 0, most: 0 }));
-for (let t = 0; t < 13500; t++) {
-  const shape = t >= 10500 ? rsh.pick(C.SHAPE_IDS) : undefined;   // and 3,000 shaped worlds (4.4.30), last of all
+for (let t = 0; t < 15000; t++) {
+  const great = t >= 13500;   // and 1,500 great worlds (4.4.32), last of all
+  const shape = great ? 'great' : t >= 10500 ? rsh.pick(C.SHAPE_IDS) : undefined;   // after 3,000 shaped worlds (4.4.30)
   const deep = t < 6000 ? 0 : t < 9000 ? 1 + (t % 2) : t % 3, wild = t >= 9000 && !shape;   // and 1,500 wild worlds (4.4.18), last so the others stay as they were
-  const size = wild ? 'wild' : r.pick(['nook', 'vale', 'realm']), q = deep ? r.int(15, 40) : r.int(0, 14), ps = r.int(1, 3);
+  const size = wild || great ? 'wild' : r.pick(['nook', 'vale', 'realm']), q = deep ? r.int(15, 40) : r.int(0, 14), ps = r.int(1, 3);
   const party = []; for (let i = 0; i < ps; i++) { const kind = r.pick(kinds), kind2 = r.chance(0.2) ? r.pick(kinds.filter(k => k !== kind)) : undefined; party.push({ kind, kind2, max: 3 + (kind === 'stone' || kind2 === 'stone' ? 1 : 0), sp: 0 }); }
   if (deep) party.forEach(p => { p.max += r.int(0, 2); });   // grown-up littles
   const rare = !wild && r.chance(0.2) && !shape, gifts = ['a', 'b', 'c'].slice(0, r.int(0, 3)), noRule = r.chance(0.15), noPair = r.chance(0.15);   // a gentle start holds rules and pairs back
@@ -249,7 +251,7 @@ console.log('rules', rules, 'song doors opened', songs, 'gust worlds with a cut'
 console.log('by depth', deepStats.map((d, i) => ({ depth: i, worlds: d.n, blockersOnTheWay: +(d.crit / d.n).toFixed(2), most: d.most, withGloom: +(d.foes / d.n).toFixed(2), mostHearts: d.hearts })));
 if (!(deepStats[1].crit / deepStats[1].n > deepStats[0].crit / deepStats[0].n && deepStats[2].most > deepStats[0].most && deepStats[2].hearts > deepStats[0].hearts)) { fail++; console.log('deeper worlds are not deeper'); }
 console.log('shaped worlds', shapes, 'that fell back to a plain world', shapesLost);
-if (C.SHAPE_IDS.some(id => !shapes[id]) || shapesLost > 150) { fail++; console.log('shaped worlds do not hold their shape'); }
+if (C.SHAPE_IDS.some(id => !shapes[id]) || shapesLost > 150 || !(shapes.great > 1400)) { fail++; console.log('shaped worlds do not hold their shape'); }
 console.log('errands', errands, 'keepsakes carried home', delivered, 'errand worlds that fell back to star shards', errandsLost);
 if (C.ERRAND_IDS.some(id => !errands[id])) { fail++; console.log('an errand never came up'); }
 console.log('locked worlds', lockedMade, 'of', lockedAsked, 'asked for', 'locks opened', locksOpened, 'locks that were the only way through', locksNeeded);

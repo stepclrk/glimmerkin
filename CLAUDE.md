@@ -31,7 +31,7 @@ before changing anything.
 ```sh
 sh build.sh                 # build the game into dist/index.html
 node test/syntax.js         # the built script parses
-node test/gen.test.js       # 13,500 generated worlds (3,000 of them deeper, for later generations, 1,500 wild, 3,000 shaped), none unfinishable
+node test/gen.test.js       # 15,000 generated worlds (3,000 of them deeper, for later generations, 1,500 wild, 3,000 shaped, 1,500 great), none unfinishable
 node test/bonus.test.js     # secret doors and every bonus world's generator are fair
 node test/grounds.test.js   # 4,000 gardens, every one walkable all over, every bed and hidden place in reach
 node test/notes.test.js     # notes from the nest, the service worker's half: one a day, 8 to 20, only kinds switched on
@@ -39,6 +39,7 @@ node test/littlegames.test.js  # little games: 1,500 of each played, every board
 node test/trials.test.js    # trials: 20,000 rune locks each with one answer, 4,000 worlds unchanged by their trial, every potion mix, mirror board, tide pools puzzle, tune and boulder board fair
 node test/movers.test.js    # things that move: 6,000 worlds the same with and without them, every gloom's beat, boulder track and lost little fair
 node test/twoways.test.js   # two ways out: 5,000 worlds the same with and without a quick portal, always near the start and the far one far
+node test/crossings.test.js # crossings: 6,000 worlds the same with and without a broken bridge or a swamp, the bridge the only way on, its planks on the near side
 node test/weather.test.js   # weather: 5,000 worlds the same with and without it, every rain world's hollow only a shortcut
 python3 test/smoke.py       # browser: full quests in every world type
 python3 test/features.py    # browser: tools, charms, toys, trader, journal, boss worlds
@@ -77,6 +78,8 @@ python3 test/movers.py      # browser: things that move: the unlock at ten, the 
 python3 test/twoways.py     # browser: two ways out: the unlock at twelve, the quick portal asleep and awake, the far way's doubled bright finish
 python3 test/shapes.py      # browser: shaped worlds: the unlock at nine, half the portals, the card, each outline, open air, finishing one
 python3 test/weather.py     # browser: weather: the unlock at fourteen, named beside the rule, rain's new path, fog, a gust of wind
+python3 test/great.py       # browser: great worlds: the unlock at thirteen, one portal now and then, the outline, the view across and down, the map, finishing one
+python3 test/crossings.py   # browser: crossings: the unlock at eleven, the broken bridge and its planks, mending it, testing a swamp tile by tile, the Tide little
 python3 test/pot.py         # browser: the cooking pot: the unlock at fifteen, cooking, mush, learning by cooking, eating treats, the next quest, recipes found
 python3 test/vbuilds.py     # browser: village builds: the Builds sheet, buying and refusing, the well, bakery, workshop and bandstand and their days
 python3 test/showers.py     # browser: rain showers: the first hour, one every three hours, watering beds, rain and dancing, the rainbow over a hidden place

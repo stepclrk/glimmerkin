@@ -110,7 +110,7 @@ async def fire(page, ev):
     await page.wait_for_timeout(400); await page.screenshot(path=SHOTS + '/d9_fire.png')
     rec('fire world', await ev("({rule: Q.rule, thickets: Q.world.cells.filter(c => c.t === 'thicket').length})"))
     # burn a bramble that touches others: the fire spreads; give one if this world has none in reach
-    rec('fire spread', await ev("async () => { const w = Q.world, prev = flood(w, Q.px, Q.py, Q); let k = -1; for (let i = 0; i < w.cells.length; i++) { const c = w.cells[i]; if (c.t === 'ob' && c.ob === 'bramble' && !c.cleared && nearIn(w, prev, i % w.W, Math.floor(i / w.W)) >= 0) { k = i; if (fireFrom(w, i).length > 1) break; } } if (k < 0) return {k}; const x = k % w.W, y = Math.floor(k / w.W); let t = -1; for (let dy = -1; dy <= 1 && t < 0; dy++) for (let dx = -1; dx <= 1; dx++) { const a = x + dx, b = y + dy; if ((dx || dy) && a >= 0 && b >= 0 && a < w.W && b < w.H && (w.cells[b * w.W + a].t === 'thicket')) { t = b * w.W + a; break; } } if (t < 0) { for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const a = x + dx, b = y + dy; if (a >= 0 && b >= 0 && a < w.W && b < w.H && w.cells[b * w.W + a].t === 'wall') { w.cells[b * w.W + a].t = 'thicket'; t = b * w.W + a; break; } } } const _a = window.anim; window.anim = (d, f) => _a(d * 0.1, f); const f = Q.lits.find(f => f.kinds.includes('ember')); await sendClear(f, k); await new Promise(r => setTimeout(r, 1500)); window.anim = _a; return {k, thicket: t, burnt: t >= 0 && w.cells[t].t === 'floor' && !!w.cells[t].ash, toast: document.getElementById('toast').textContent}; }"))
+    rec('fire spread', await ev("async () => { const w = Q.world, prev = flood(w, Q.px, Q.py, Q); let k = -1; for (let i = 0; i < w.cells.length; i++) { const c = w.cells[i]; if (c.t === 'ob' && c.ob === 'bramble' && !c.cleared && nearIn(w, prev, i % w.W, Math.floor(i / w.W)) >= 0) { k = i; if (fireFrom(w, i).length > 1) break; } } if (k < 0) return {k}; const x = k % w.W, y = Math.floor(k / w.W); let t = -1; for (let dy = -1; dy <= 1 && t < 0; dy++) for (let dx = -1; dx <= 1; dx++) { const a = x + dx, b = y + dy; if ((dx || dy) && a >= 0 && b >= 0 && a < w.W && b < w.H && (w.cells[b * w.W + a].t === 'thicket')) { t = b * w.W + a; break; } } if (t < 0) { for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const a = x + dx, b = y + dy; if (a >= 0 && b >= 0 && a < w.W && b < w.H && w.cells[b * w.W + a].t === 'wall') { w.cells[b * w.W + a].t = 'thicket'; t = b * w.W + a; break; } } } const _a = window.anim; window.anim = (d, f) => _a(d * 0.1, f); const said = [], _t = toast; toast = (m, ms) => { said.push(m); _t(m, ms); }; const f = Q.lits.find(f => f.kinds.includes('ember')); await sendClear(f, k); await new Promise(r => setTimeout(r, 1500)); window.anim = _a; toast = _t; return {k, thicket: t, burnt: t >= 0 && w.cells[t].t === 'floor' && !!w.cells[t].ash, toast: said.join(' | ')}; }"))
     await page.wait_for_timeout(300); await page.screenshot(path=SHOTS + '/d10_fire_after.png')
     rec('fire quest', await finish_quest(ev)); await ev("closeSheet()")
 
@@ -172,6 +172,7 @@ async def errands(page, ev):
         rec('errand ' + eid, {'start': start, 'mid': mid, 'scene': res['scene'], 'log': res['log'], 'n': await ev("S.reg.n"), 'lines': lines})
         await ev("closeSheet(); S.pet.rest = 100; S.pet.asleep = false")
     # the journey sheet lists the region's errands, with the ones done ticked
+    await ev("closeSheet(); if (S.story) S.story.told = chaptersOpen(); 0"); await page.wait_for_timeout(400)   # a chapter of the story due after an unlock sheet would open over what follows
     await ev("S.reg.n = 1; openJourney()"); await page.wait_for_timeout(300)
     await page.screenshot(path=SHOTS + '/d32_journey_errands.png')
     rec('errand sheet', await ev("({h: [...document.querySelectorAll('#sheet h3')].map(h => h.textContent), rows: document.querySelectorAll('#sheet [data-errand]').length, done: document.querySelectorAll('#sheet [data-errand] .tag.yes').length})"))
@@ -259,7 +260,7 @@ async def nest(page, ev):
     rec('little carry out', {'party': await ev("S.party"), 'id': f['id'], 'perch': await ev("litOf('%s').perch" % f['id'])})
     # a berry dragged from the pantry onto a little is a treat; its own kind's berry is its favourite
     await page.wait_for_timeout(1600)
-    await ev("S.pantry = {ember: 5, tide: 2}; const l = S.littles.find(l => l.kind === 'ember' && !l.kind2); l.xp = 0; delete l.treats")
+    await ev("closeSheet(); S.pantry = {ember: 5, tide: 2}; const l = S.littles.find(l => l.kind === 'ember' && !l.kind2); l.xp = 0; delete l.treats")
     await page.click('[data-act="feed"]'); await page.wait_for_timeout(200)
     async def treat(el):
         f = await ev("(() => { const f = litOf(S.littles.find(l => l.kind === 'ember' && !l.kind2).id); return {x: f.x, y: f.y - home.baseS * 0.2}; })()")

@@ -61,4 +61,4 @@ function drawQuestWeather(c, q, dt) {
   }
 }
 const weatherName = q => q.world.weather ? WEATHER[q.world.weather].name : '';
-function openWeather() { const id = Q && Q.world.weather; if (!id) return; openSheet('<h2>Weather: ' + WEATHER[id].name.toLowerCase() + '</h2><p>' + esc(WEATHER[id].text) + '</p><div class="btns"><button class="btn main" data-do="ok">Got it</button></div>', { ok: closeSheet }); }
+function openWeather() { const id = Q && Q.world.weather; if (!id) return; openSheet('<h2>Weather: ' + WEATHER[id].name.toLowerCase() + '</h2><p>' + esc(WEATHER[id].text) + '</p>' + crossText(Q) + '<div class="btns"><button class="btn main" data-do="ok">Got it</button></div>', { ok: closeSheet }); }

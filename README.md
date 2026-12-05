@@ -144,7 +144,7 @@ docker compose down -v      # remove the containers AND every account and save. 
 ```sh
 sh build.sh                 # writes dist/index.html
 node test/syntax.js         # the built script parses
-node test/gen.test.js       # 13,500 generated worlds must all be finishable
+node test/gen.test.js       # 15,000 generated worlds must all be finishable
 node test/bonus.test.js     # secret doors and every bonus world's generator are fair
 node test/grounds.test.js   # 4,000 gardens, every one walkable all over, every bed and hidden place in reach
 ```
