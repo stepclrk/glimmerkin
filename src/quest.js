@@ -8,7 +8,7 @@ const ITEM_ICON = it => it.look ? 'errand:' + it.look + ':' + (it.el || 'bloom')
 function questWorld(portal, party) {
   const B = BIOMES.find(b => b.id === portal.biome) || BIOMES[0], can = new Set(); party.forEach(l => kindsOf(l).forEach(k => can.add(k)));
   const flier = l => kindsOf(l).includes('gale') || l.charm === 'feather';
-  return genWorld(portal.seed, party.map(l => ({ kind: l.kind, kind2: l.kind2, max: maxSparks(l) })), S.quests, portal.rare ? 'realm' : portal.size, B.id, { shape: portal.rare || portal.locked || portal.size === 'wild' ? undefined : portal.shape, eggOk: eggRoom() > 0 || (!!portal.rare && !portal.region), rare: !!portal.rare, gifts: rollGifts(portal, B), can: [...can], fly: party.some(flier), held: S.tools, twin: S.quests >= 3 ? 0.15 : 0, noRule: !unlocked('rules'), noPair: !unlocked('together'), deep: worldDepth(), secret: unlocked('bonus') && !portal.region && (portal.secret || true), errand: journeyErrand(portal), vault: portal.locked ? 1 : S.quests >= VAULT_FROM && !portal.region, vaultTools: Object.keys(TOOLS).filter(k => (S.tools[k] || 0) - (portal.locked && portal.needs.includes(k) ? 1 : 0) > 0), locks: portal.locked ? portal.needs : undefined, puzzle: S.quests >= PUZZLE_FROM && !portal.region, puzzles: puzzlesFor(portal, party.some(flier)), relic: S.quests >= RELIC_FROM && !portal.region, relics: relicsFor(), trial: trialsOpen() && !portal.region, movers: movesOpen(), twoWays: twoWaysOpen(), weather: weatherOpen(), crossings: crossingsOpen() && !portal.locked && !portal.region });
+  return genWorld(portal.seed, party.map(l => ({ kind: l.kind, kind2: l.kind2, max: maxSparks(l) })), S.quests, portal.rare ? 'realm' : portal.size === 'great' ? 'wild' : portal.size, B.id, { shape: portal.rare || portal.locked || portal.size === 'wild' ? undefined : portal.size === 'great' ? 'great' : portal.shape, eggOk: eggRoom() > 0 || (!!portal.rare && !portal.region), rare: !!portal.rare, gifts: rollGifts(portal, B), can: [...can], fly: party.some(flier), held: S.tools, twin: S.quests >= 3 ? 0.15 : 0, noRule: !unlocked('rules'), noPair: !unlocked('together'), deep: worldDepth(), secret: unlocked('bonus') && !portal.region && (portal.secret || true), errand: journeyErrand(portal), vault: portal.locked ? 1 : S.quests >= VAULT_FROM && !portal.region, vaultTools: Object.keys(TOOLS).filter(k => (S.tools[k] || 0) - (portal.locked && portal.needs.includes(k) ? 1 : 0) > 0), locks: portal.locked ? portal.needs : undefined, puzzle: S.quests >= PUZZLE_FROM && !portal.region, puzzles: puzzlesFor(portal, party.some(flier)), relic: S.quests >= RELIC_FROM && !portal.region, relics: relicsFor(), trial: trialsOpen() && !portal.region, movers: movesOpen(), twoWays: twoWaysOpen(), weather: weatherOpen(), crossings: crossingsOpen() && !portal.locked && !portal.region });
 }
 function startQuest(portal) {
   const p = S.pet, party = partyLittles();
@@ -58,19 +58,19 @@ function layoutQuest() {
   }
 }
 /* The ground under a shaped world: a soft dark plate the shape of its outline, and a ring's lake in the middle. */
-function shapeGround(c, q) {
-  const w = q.world, ts = q.ts, B = q.B;
+function shapeGround(c, q, ox, oy) {
+  const w = q.world, ts = q.ts, B = q.B; if (ox === undefined) { ox = q.ox; oy = q.oy; }
   for (const [grow, col] of [[ts * 0.2, 'rgba(0,0,0,.22)'], [ts * 0.09, hsl(B.wc[0], B.wc[1] * 0.5, Math.max(6, B.wc[2] * 0.3), 0.9)]]) {
-    c.fillStyle = col; for (let k = 0; k < w.cells.length; k++) { if (w.cells[k].out) continue; const x = k % w.W, y = (k - x) / w.W; rrect(c, q.ox + x * ts - grow, q.oy + y * ts - grow * 0.6, ts + grow * 2, ts + grow * 2, ts * 0.3); c.fill(); }
+    c.fillStyle = col; for (let k = 0; k < w.cells.length; k++) { if (w.cells[k].out) continue; const x = k % w.W, y = (k - x) / w.W; rrect(c, ox + x * ts - grow, oy + y * ts - grow * 0.6, ts + grow * 2, ts + grow * 2, ts * 0.3); c.fill(); }
   }
   if (w.shape === 'ring') {
-    const cx = q.ox + w.W * ts / 2, cy = q.oy + w.H * ts / 2, R = ts * 1.36, g = c.createRadialGradient(cx, cy - R * 0.2, 2, cx, cy, R); g.addColorStop(0, hsl(196, 60, 52)); g.addColorStop(1, hsl(202, 58, 30));
+    const cx = ox + w.W * ts / 2, cy = oy + w.H * ts / 2, R = ts * 1.36, g = c.createRadialGradient(cx, cy - R * 0.2, 2, cx, cy, R); g.addColorStop(0, hsl(196, 60, 52)); g.addColorStop(1, hsl(202, 58, 30));
     c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R, 0, TAU); c.fill(); c.strokeStyle = 'rgba(210,240,255,.45)'; c.lineWidth = Math.max(1, ts * 0.04); c.stroke();
     const r = RNG(w.seed ^ 0x1a4e); for (let i = 0; i < 3; i++) { const a = r.f() * TAU, d = R * (0.25 + r.f() * 0.45), px = cx + Math.cos(a) * d, py = cy + Math.sin(a) * d; c.fillStyle = hsl(118, 42, 42); c.beginPath(); c.ellipse(px, py, ts * 0.2, ts * 0.14, a, 0.5, TAU - 0.2); c.lineTo(px, py); c.fill(); }
     c.strokeStyle = 'rgba(255,255,255,.3)'; c.lineWidth = 1.2; for (let i = 0; i < 3; i++) { const px = cx - R * 0.4 + i * R * 0.3, py = cy - R * 0.3 + i * R * 0.28; c.beginPath(); c.moveTo(px, py); c.quadraticCurveTo(px + ts * 0.1, py - ts * 0.06, px + ts * 0.2, py); c.stroke(); }
   }
 }
-const sizeLabel = w => w.shape && SHAPES[w.shape] ? SHAPES[w.shape].label + ' world' : SIZES[w.size].label;
+const sizeLabel = w => w.shape === 'great' ? GREAT.label + ' world' : w.shape && SHAPES[w.shape] ? SHAPES[w.shape].label + ' world' : SIZES[w.size].label;
 const qKey = (x, y) => y * Q.world.W + x;
 const qXY = k => { const x = k % Q.world.W; return [x, (k - x) / Q.world.W]; };
 const cellMid = (x, y) => [Q.ox + (x + 0.5) * Q.ts, Q.oy + (y + 0.5) * Q.ts];

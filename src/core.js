@@ -107,6 +107,32 @@ const SHAPES = {
 };
 const SHAPE_IDS = Object.keys(SHAPES), SHAPE_RATE = 0.5;
 /* The shape a portal's world has, if any: rolled from numbers of the portal's own, so its other rolls are as they were. */
+/* Great worlds (4.4.32): the biggest worlds, fifteen tiles across and nineteen down, each with an outline of its own
+   made from its seed: two or three shapes (a round, a diamond or a block) set apart from each other and joined by
+   causeways one room wide. The outline is worked out in rooms, so every room is joined to the rest: a tile between two
+   rooms of the outline belongs to it, and so does a corner with all four rooms round it. A great world goes by a wild
+   world's counts, and its view follows the Glimmerkin across as well as down. */
+const GREAT = { W: 15, H: 19, label: 'Great', need: 5, like: 'wild' }, GREAT_RATE = 0.15;
+function greatShape(seed) {
+  const r = RNG((seed ^ 0x67ea7) >>> 0), nx = (GREAT.W + 1) / 2, ny = (GREAT.H + 1) / 2;
+  const blob = (ci, cj) => { const t = r.pick(['round', 'round', 'diamond', 'block']), a = r.pick([2, 2, 2.5]), b = r.pick([1.5, 2, 2]);
+    return t === 'round' ? (i, j) => (i - ci) * (i - ci) + (j - cj) * (j - cj) <= a * a + 0.5 : t === 'diamond' ? (i, j) => Math.abs(i - ci) + Math.abs(j - cj) <= a + 0.5 : (i, j) => Math.abs(i - ci) <= a && Math.abs(j - cj) <= b; };
+  for (let tries = 0; tries < 40; tries++) {
+    // the shapes: one low, one high, and often a third in the middle, each off to one side or the other
+    const mids = [[r.int(1, nx - 2), ny - 2 - r.int(0, 1)], [r.int(1, nx - 2), 1 + r.int(0, 1)]]; if (r.chance(0.7)) mids.splice(1, 0, [r.pick([1, 2, nx - 3, nx - 2]), Math.floor(ny / 2) + r.int(-1, 0)]);
+    const blobs = mids.map(([ci, cj]) => blob(ci, cj)), rooms = new Set();
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (blobs.some(f => f(i, j))) rooms.add(j * nx + i);
+    // causeways: from each shape's middle to the next one's, up or down first and then across
+    for (let n = 0; n + 1 < mids.length; n++) { let [i, j] = mids[n]; const [ti, tj] = mids[n + 1], first = r.chance(0.5); rooms.add(j * nx + i);
+      for (let leg = 0; leg < 2; leg++) { if ((leg === 0) === first) while (j !== tj) { j += Math.sign(tj - j); rooms.add(j * nx + i); } else while (i !== ti) { i += Math.sign(ti - i); rooms.add(j * nx + i); } } }
+    if (rooms.size < 42 || rooms.size > 58) continue;
+    const room = (i, j) => i >= 0 && j >= 0 && i < nx && j < ny && rooms.has(j * nx + i);
+    const inside = (x, y) => x % 2 === 0 && y % 2 === 0 ? room(x / 2, y / 2) : x % 2 && y % 2 ? room((x - 1) / 2, (y - 1) / 2) && room((x + 1) / 2, (y - 1) / 2) && room((x - 1) / 2, (y + 1) / 2) && room((x + 1) / 2, (y + 1) / 2) : x % 2 ? room((x - 1) / 2, y / 2) && room((x + 1) / 2, y / 2) : room(x / 2, (y - 1) / 2) && room(x / 2, (y + 1) / 2);
+    return Object.assign({ in: inside, rooms: rooms.size, parts: mids.length }, GREAT);
+  }
+  return Object.assign({ in: () => true, rooms: nx * ny, parts: 1 }, GREAT);
+}
+const rollGreat = (seed, rate) => RNG((seed ^ 0x9ea7b1) >>> 0).chance(rate === undefined ? GREAT_RATE : rate);
 function rollShape(seed, rate) { const r = RNG((seed ^ 0x5ba9e5) >>> 0); return r.chance(rate === undefined ? SHAPE_RATE : rate) ? r.pick(SHAPE_IDS) : null; }
 
 /* World rules: each world type has one, from the second quest on. */
@@ -278,7 +304,7 @@ function genWorld(seed, party, q, sizeKey, biomeId, opts) {
   return tryGen(seed >>> 0, party, 0, 'vale', biomeId, { plain: true, eggOk: opts.eggOk, rare: opts.rare, gifts: opts.gifts, can: opts.can, fly: opts.fly, errand: opts.errand }) || tryGen(1, party, 0, 'vale', biomeId, { plain: true, errand: opts.errand }) || tryGen(1, party, 0, 'vale', biomeId, { plain: true });
 }
 function tryGen(seed, party, q, sizeKey, biomeId, opts) {
-  const SH = opts.shape && SHAPES[opts.shape] ? SHAPES[opts.shape] : null, sk = SH ? SH.like : sizeKey;   // a shaped world (4.4.30) has its own outline
+  const SH = opts.shape === 'great' ? greatShape(seed) : opts.shape && SHAPES[opts.shape] ? SHAPES[opts.shape] : null, sk = SH ? SH.like : sizeKey;   // a shaped world (4.4.30) has its own outline
   const r = RNG(seed), S = SH || SIZES[sizeKey], W = S.W, H = S.H;
   const inS = SH ? (x, y) => x >= 0 && y >= 0 && x < W && y < H && SH.in(x, y) : () => true;
   const biome = BIOMES.find(b => b.id === biomeId) || BIOMES[0];
@@ -1917,4 +1943,4 @@ if (typeof module !== 'undefined') Object.assign(module.exports, { WHACK, whackP
 if (typeof module !== 'undefined') Object.assign(module.exports, { PUTT, puttAt, puttStep, puttRoll, puttFar, puttShots, puttLeast, puttHole, puttPoints });
 if (typeof module !== 'undefined') Object.assign(module.exports, { HOP, hopLanes, hopLeft, hopSunk, hopUnder, hopNew, hopTick, hopMove });
 if (typeof module !== 'undefined') Object.assign(module.exports, { WIND, windDist, windScene, windSpot, windChanges, windHit, windFound });
-if (typeof module !== 'undefined') Object.assign(module.exports, { SHAPES, SHAPE_IDS, SHAPE_RATE, rollShape, CROSS_RATE, crossingsFor, bogHidden });
+if (typeof module !== 'undefined') Object.assign(module.exports, { SHAPES, SHAPE_IDS, SHAPE_RATE, rollShape, GREAT, GREAT_RATE, greatShape, rollGreat, CROSS_RATE, crossingsFor, bogHidden });
