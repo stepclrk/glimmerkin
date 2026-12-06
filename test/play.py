@@ -107,6 +107,9 @@ async def tidy(page, ev):
     await page.wait_for_timeout(300)
     lines = await ev("[...document.querySelectorAll('#sheet li')].map(e => e.textContent).join(' | ')")
     await ev("closeSheet()"); await page.wait_for_timeout(1800)
+    # littles who stayed run to hug the party as it comes home: let them go back to their perches first, so the
+    # stroke lands on the party's first little and not on a friend hugging it
+    await page.wait_for_function("!home.welcome", timeout=15000); await page.wait_for_timeout(1500)
     muck = await ev("S.party.map(id => petById(id).muck)")
     await page.screenshot(path=SHOTS + '/p4_muck.png')
     f = await ev("(() => { const f = litOf(S.party[0]); return {x: f.x, y: f.y - home.baseS * 0.18, id: f.l.id}; })()")

@@ -52,7 +52,8 @@ async def main():
         rec('size', await ev("() => +(home.petS / home.baseS).toFixed(2)"))
         await ev("() => { S.toys.ball = false; S.gask = null; S.lwish = null; S.awayNo = localDay(); }"); await page.wait_for_timeout(200)   # the ball rolls about the rim, and bubbles have their own turn (2): only the Glimmerkin here
         rec('party', await ev("""() => S.party.map((id, i) => { const f = litOf(id), sp = partySpot(home, i), h = f && homeHit({ x: f.x, y: f.y - home.baseS * 0.2 });
-          return { side: Math.abs(sp.x - home.cx) > home.petS * 0.45 || sp.y > home.gy + home.ry * 0.5, hit: h && h.k === 'lit' && h.id === id, got: h }; })"""))
+          const apart = [0, 1, 2].filter(j => j !== i).every(j => { const o = partySpot(home, j); return Math.hypot(o.x - sp.x, o.y - sp.y) > home.baseS * 0.55; });
+          return { side: (Math.abs(sp.x - home.cx) > home.petS * 0.45 || sp.y > home.gy + home.ry * 0.5) && apart, hit: h && h.k === 'lit' && h.id === id, got: h }; })"""))
         await ev("() => { ui.toast.textContent = ''; roomGo(1); }")
         await page.wait_for_function("home.roomX === 1 && home.elderChair", timeout=4000)
         await page.wait_for_timeout(300)

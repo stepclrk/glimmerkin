@@ -54,7 +54,7 @@ function seatResting(rest) {
   left.slice().forEach((f, j) => take(f, j % 4, 0));   // more than eight: they share
   return seats;
 }
-const PARTY_ANG = [172, 8, 48];   // either side of the Glimmerkin, where it does not hide them, and front right: the music box has the front left
+const PARTY_ANG = [180, 0, 60];   // either side of the Glimmerkin, where it does not hide them, and front right: the music box has the front left
 /* The Glimmerkin's size at each stage, against the nest's base size: it still grows, but leaves room around it (4.3.12). */
 const PET_SIZE = [0.74, 0.85, 0.92, 0.96];
 const PERCH_FILL = [0, 1, 2, 3, 2, 3, 0, 1];   // one little to each perch first; the lower, nearer perches take a second one first
@@ -576,7 +576,10 @@ function homeHit(pt) {
   for (const eg of H.eggs) if (Math.hypot(pt.x - eg.x, pt.y - eg.y) < Math.max(22, H.baseS * 0.14)) return { k: 'egg', i: eg.i };
   if (S.heir && near({ x: H.heirPos && H.heirPos.x, y: H.heirPos && H.heirPos.y - H.baseS * 0.13 }, Math.max(24, H.baseS * 0.16))) return { k: 'heir' };
   if (H.crestAt && near(H.crestAt, Math.max(26, H.crestAt.r * 2.2))) return { k: 'crest' };
-  if (S.toys.ball && near({ x: H.ball.px, y: H.ball.py - H.baseS * 0.08 }, 26)) return { k: 'ball' };
+  let lf = null, ld = H.baseS * 0.26;   // the nearest little, where two stand close together
+  for (const f of H.lits) { const d = f.room ? Infinity : Math.hypot(pt.x - f.x, pt.y - (f.y - H.baseS * 0.2)); if (d < ld) { ld = d; lf = f; } }
+  const bd = S.toys.ball ? Math.hypot(pt.x - H.ball.px, pt.y - (H.ball.py - H.baseS * 0.08)) : Infinity;
+  if (bd < 26 && !(lf && ld < bd)) return { k: 'ball' };   // unless a little standing over it is nearer
   if (S.toys.musicbox && near({ x: H.box && H.box.x, y: H.box && H.box.y - H.baseS * 0.08 }, 28)) return { k: 'box' };
   if (near(H.gift, Math.max(24, H.baseS * 0.2))) return { k: 'gift' };
   if (near(H.bubble, 30)) return { k: 'wish' };
@@ -588,12 +591,11 @@ function homeHit(pt) {
   if (elderAt(H, pt) && !(Math.abs(pt.x - H.cx) < H.petS * 0.4)) return { k: 'elder' };   // only while the rooms are shut: then it sits in the nook
   if (nbDropAt(H, pt) && !(Math.abs(pt.x - H.cx) < H.petS * 0.4)) return { k: 'nbv' };   // a neighbour's Glimmerkin dropping by
   const gi = nbGuestAt(H, pt); if (gi >= 0) return { k: 'guest', i: gi };   // a neighbour's little staying the night
+  if (lf && lf.y > H.gy + H.ry * 0.3) return { k: 'lit', id: lf.l.id };   // a little standing in front of the Glimmerkin
   if (Math.abs(pt.x - H.cx - touchDx()) < H.petS * 0.58 && pt.y > H.gy - H.petS * 1.25 && pt.y < H.gy + H.petS * 0.12) return { k: 'pet' };
   if (H.balloon && Math.abs(pt.x - H.balloon.x) < H.balloon.s * 0.7 && Math.abs(pt.y - H.balloon.y - H.balloon.s * 0.1) < H.balloon.s * 0.95) return { k: 'trader' };
   for (let i = 0; i < 8; i++) if (near(H.stonePos[i], 30)) return { k: 'stone', i };   // a moving target: a little more room
   for (let i = 0; i < 6; i++) if (near(H.chimePos[i], 22)) return { k: 'chime', i };   // before the littles: perched littles sit between the chimes
-  let lf = null, ld = H.baseS * 0.26;   // the nearest little, where two stand close together
-  for (const f of H.lits) { const d = f.room ? Infinity : Math.hypot(pt.x - f.x, pt.y - (f.y - H.baseS * 0.2)); if (d < ld) { ld = d; lf = f; } }
   if (lf) return { k: 'lit', id: lf.l.id };
   if (H.keepPos) for (let i = 0; i < H.keepPos.length; i++) if (near(H.keepPos[i], 16)) return { k: 'keep', i };   // behind the littles
   const li = lanternAt(pt); if (li >= 0) return { k: 'lant', i: li };

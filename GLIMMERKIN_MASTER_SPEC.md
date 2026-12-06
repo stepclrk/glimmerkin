@@ -831,8 +831,10 @@ littles' bubbles. These changes keep it lively without taking anything away. Moc
 
 - **Room around the Glimmerkin.** The Glimmerkin is drawn at 0.74, 0.85, 0.92 and 0.96 of the nest's size at its four
   stages (`PET_SIZE`; it was 0.74, 0.87, 1 and 1.08), so it still grows, and the isle has room round it. The party
-  stands at 172 and 8 degrees round the nest, either side of the Glimmerkin, and at 48 degrees, its front right
-  (`PARTY_ANG`; it was behind it, at 200 and 340, and at 55). Once the rooms of the nest are open (4.3.7) the most
+  stands at 180 and 0 degrees round the nest, either side of the Glimmerkin, and at 60 degrees, its front right
+  (`PARTY_ANG`; it was behind it, at 200 and 340, and at 55), far enough apart that a finger never lands on two. A
+  tap where littles stand close takes the nearest one; a little standing in front of the Glimmerkin, or over the
+  ball, takes the tap before them. Once the rooms of the nest are open (4.3.7) the most
   recent elder sits in its own chair in the sleeping nook, left of the window, with its name under it: it dozes, and a
   tap names it as before, with hearts, and wakes it for a moment. It is no longer drawn at the nest then, and cannot be
   stroked; before the rooms open it rests at the nest as in 4.4.8.
