@@ -251,8 +251,9 @@ async def nest(page, ev):
     await page.screenshot(path=SHOTS + '/d18_carry.png')
     await page.mouse.up(); await page.wait_for_timeout(200)
     rec('little carry in', {'lifted': lifted, 'party': await ev("S.party"), 'id': f['id'], 'out': to['out'], 'toast': await ev("document.getElementById('toast').textContent")})
-    # carried off the nest, a party little goes to rest
-    await page.wait_for_timeout(1600)
+    # carried off the nest, a party little goes to rest (with no game ask today: a perched little's bubble can float
+    # over the party's right-hand little, and a bubble takes the tap first)
+    await ev("S.gask = { day: localDay(), id: S.littles[0].id, g: 'swap', done: true }"); await page.wait_for_timeout(1600)
     f = await ev("(() => { const f = litOf(S.party[1]); return {x: f.x, y: f.y - home.baseS * 0.18, id: f.l.id}; })()")
     p = await ev("({x: home.perches[3].x, y: home.perches[3].y - home.baseS * 0.3})")
     await page.mouse.move(f['x'], f['y']); await page.mouse.down(); await page.wait_for_timeout(700)

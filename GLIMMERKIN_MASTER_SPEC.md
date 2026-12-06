@@ -284,7 +284,8 @@ seven is a pair blocker, guarding loot. The party sheet says which pair skills t
 the journal counts each skill used. The generator test gives one little in five a second kind and clears pair
 blockers by the same rules.
 
-**In the nest.** The party stands on the nest beside the Glimmerkin. Littles who are resting sit on four
+**In the nest.** The party stands on the nest beside the Glimmerkin: one either side of it and one at its front right,
+where it never hides them (4.3.12). Littles who are resting sit on four
 small floating perches beside and below the isle: one to a perch first, then two, the two lower perches
 filling first, so no little stands in front of another. A little that changes place leaps across. Eggs wait
 in a cradle that hangs from the front of the nest, three to a row; a finger rubs them there to warm them.
@@ -820,6 +821,25 @@ Nothing here changes quests: an Adventurer's souvenir is stardust on coming home
 
 What's new (72) tells of it. `test/path.py` checks paths decided by what a little did, personality's lean, the sheet
 before and after, what each wears, each gift, once a day, an older save and an adventure.
+
+### 4.3.12 A full nest kept clear
+
+Added 5 December 2026. A late-game nest holds everything at once: eight littles and eggs, an elder, every banner,
+lantern and chime, the chime stones, three big builds, keepsakes, the vase, toys, gifts, constellations and the
+littles' bubbles. These changes keep it lively without taking anything away. Mockups in the project files,
+`nest-declutter/`; `test/fullnest.py` checks them with a save that has everything.
+
+- **Room around the Glimmerkin.** The Glimmerkin is drawn at 0.74, 0.85, 0.92 and 0.96 of the nest's size at its four
+  stages (`PET_SIZE`; it was 0.74, 0.87, 1 and 1.08), so it still grows, and the isle has room round it. The party
+  stands at 180 and 0 degrees round the nest, either side of the Glimmerkin, and at 60 degrees, its front right
+  (`PARTY_ANG`; it was behind it, at 200 and 340, and at 55), far enough apart that a finger never lands on two. A
+  tap where littles stand close takes the nearest one; a little standing in front of the Glimmerkin, or over the
+  ball, takes the tap before them. Once the rooms of the nest are open (4.3.7) the most
+  recent elder sits in its own chair in the sleeping nook, left of the window, with its name under it: it dozes, and a
+  tap names it as before, with hearts, and wakes it for a moment. It is no longer drawn at the nest then, and cannot be
+  stroked; before the rooms open it rests at the nest as in 4.4.8.
+
+What's new (news version 91) tells of the elder's chair.
 
 ### 4.4 Quests and worlds
 
@@ -1502,8 +1522,9 @@ its child towards the same form. The journal says which forms the family already
 generation towards one it lacks.
 
 **The elder.** Elders have no needs: they never get hungry, bored or tired, and nothing is asked of them. The most
-recent elder rests on a cushion of cloud behind the nest, on the side away from the vase, drawn at three quarters of
-the Glimmerkin's size in its Mythic form. Earlier elders are not drawn at the nest; they are in the family tree. An
+recent elder has its own chair in the sleeping nook (4.3.7, 4.3.12), left of the window, where it dozes and wakes for
+a tap. Before the rooms of the nest open, it rests on a cushion of cloud behind the nest, on the side away from the
+vase, drawn at three quarters of the Glimmerkin's size in its Mythic form. Earlier elders are not drawn at the nest; they are in the family tree. An
 elder can be stroked, with hearts and a purr, and a tap names it with its form and generation. It sleeps when the
 Glimmerkin sleeps, joins the bedtime pile, and is in pictures. It never goes on a quest or into the garden.
 
