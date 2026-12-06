@@ -74,7 +74,15 @@ function drawRoomBar(c) {
     c.beginPath(); c.moveTo(ax - side * 5, ay - 6); c.lineTo(ax + side * 1, ay); c.lineTo(ax - side * 5, ay + 6); c.stroke();
     H.roomBtns.push({ x, y: y - 6, w, h: h + 12, go });
   };
-  if (at === 0) { pill(-1, -1); pill(1, 1); } else if (at < 0) pill(0, 1); else pill(0, -1);
+  // once both rooms have been seen, the nest shows them as small round arrows, which leave the sky to the nest (4.3.12)
+  const arrow = (go, side) => {
+    const r = 15, cx = side < 0 ? 10 + r : VW - 10 - r, cy = y + h / 2;
+    c.fillStyle = 'rgba(26,18,52,.72)'; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.fill(); c.strokeStyle = 'rgba(255,215,102,.55)'; c.lineWidth = 1.2; c.stroke();
+    c.strokeStyle = '#ffd766'; c.lineWidth = 2.2; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(cx - side * 2, cy - 6); c.lineTo(cx + side * 4, cy); c.lineTo(cx - side * 2, cy + 6); c.stroke();
+    H.roomBtns.push({ x: cx - 24, y: cy - 24, w: 48, h: 48, go, arrow: true });
+  };
+  const small = S.rooms && S.rooms.seen && S.rooms.seen.store && S.rooms.seen.nook;
+  if (at === 0) { if (small) { arrow(-1, -1); arrow(1, 1); } else { pill(-1, -1); pill(1, 1); } } else if (at < 0) pill(0, 1); else pill(0, -1);
   c.restore();
 }
 function roomBtnAt(pt) { const b = (home.roomBtns || []).find(b => pt.x >= b.x && pt.x <= b.x + b.w && pt.y >= b.y && pt.y <= b.y + b.h); return b || null; }
