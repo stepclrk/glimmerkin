@@ -29,7 +29,7 @@ FULL = """() => { window.__fast = true; const r = RNG(5);
   S.decor = []; for (const b of BIOMES) S.decor.push('decor:lantern:' + b.id, 'decor:chime:' + b.id, 'decor:banner:' + b.id);
   S.reg.built = BIOMES.map(b => b.id); S.builds = ['mooring', 'observatory', 'tower'];
   S.keeps = BIOMES.map((b, i) => ({ b: b.id, i: i % 3, by: S.littles[i].name, at: localDay() }));
-  S.rooms = { at: localDay(), seen: { store: true, nook: true } };
+  S.rooms = { at: localDay(), seen: { store: true, nook: true } }; S.j.chimeTold = true;   // the nest's first tune has a toast of its own, which could land on a tap's
   afterLoad(); closeSheet(); rebuildHome(); }"""
 
 async def main():
