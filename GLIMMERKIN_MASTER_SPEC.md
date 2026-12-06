@@ -686,7 +686,8 @@ or village visit comes back to the nest.
 
 **Littles wander.** Once either room has been visited (`rooms` is set), each resting little (not in the party) goes
 where the clock says, rolled from its seed every five minutes (`ROOM_SLOT`): about one time in four to the nook, one
-in five to the store (three at most there, four in the nook), otherwise the nest. One on its way hops off the side of
+in five to the store (three at most there, four in the nook), otherwise the nest, which keeps two resting littles at
+most while the rooms have room (4.3.12). One on its way hops off the side of
 the nest towards its room, and comes back the same way. A little stays in the nest whatever the clock says while the
 nest is waiting on it (holding up a keepsake, today's little wish, today's game ask, asking to go on an adventure) or
 it is busy there (carried, in a tower, in nest life, being welcomed home), and everyone comes home to the bedtime pile
@@ -850,6 +851,15 @@ littles' bubbles. These changes keep it lively without taking anything away. Moc
   been visited, their names at the top of the nest (4.3.7) become two small round arrows either side of the three
   dots, each with a 48 px target; until then the names show, so a new player learns them. In a room, "The nest" stays
   a name.
+- **Littles fill the rooms.** Once the rooms have been visited, the nest keeps at most two resting littles
+  (`NEST_REST`; the party is not counted, and littles the nest is waiting on or busy with count but always stay). When
+  the clock's rolls (4.3.7) leave more at home, the last ones go to the nook while it has a free hammock, then to the
+  store while it has room. A perch whose littles are all in the rooms is not drawn (it used to float there empty). In
+  the nest, a small round face for each little in a room, up to four a side, sits under that room's arrow or name.
+  Every 24 seconds (`PEEK_EVERY`) one little in a room, picked at random, peeks in at the edge of the nest on its
+  room's side for four and a half seconds (`PEEK_TIME`), leaning in; a tap on it goes to its room.
+
+What's new (news version 92) tells of littles filling the rooms.
 
 What's new (news version 91) tells of the elder's chair.
 

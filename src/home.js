@@ -193,7 +193,8 @@ function drawHome(dt) {
   H.chimePos.length = 0;
   BIOMES.forEach((b, i) => { H.kick[i] = Math.max(0, H.kick[i] - dt * 0.7); if (!owns('decor:chime:' + b.id)) return; const dx = chimeDx(i), x = cx + dx * rx, y = gy + ry * Math.sqrt(1 - dx * dx) + 2; chimeShape(c, x, y, bs * 0.17, b, Math.sin(T * 1.7 + i * 1.3) * 0.07 + H.kick[i] * Math.sin(T * 13) * 0.3); H.chimePos[i] = { x, y: y + bs * 0.14 }; });
   // perches and the egg cradle float in front of the isle
-  H.perches.forEach((P, k) => { if (!P.n) return; const bob = drawPerch(c, P.x, P.y, bs * (P.n > 1 ? 0.36 : 0.24), T, k * 1.7); for (const f of H.lits) if (f.perch === k) f.bob = bob; });
+  // a perch whose littles are all in the rooms is not drawn (4.3.12)
+  H.perchDrawn = []; H.perches.forEach((P, k) => { if (!P.n || !H.lits.some(f => f.perch === k && !f.room)) return; H.perchDrawn.push(k); const bob = drawPerch(c, P.x, P.y, bs * (P.n > 1 ? 0.36 : 0.24), T, k * 1.7); for (const f of H.lits) if (f.perch === k) f.bob = bob; });
   if (S.eggs.length) drawCradle(c, H, T); else H.eggs = [];
   perched.sort((a, b) => a.y - b.y).forEach(e => e.draw()); drawMoving(c, H); drawFriendHearts(c, H, bs); drawCopy(c, H, bs, dt); drawOffer(c, H, bs); drawLittleWish(c, H, bs); drawGameAsk(c, H, bs); drawAdventureAsk(c, H, bs); lifted.forEach(e => e.draw());
   if (H.treat && H.treat.on) { const tr = H.treat, f = litAt(tr); if (f && tr.el !== 'frost') glow(c, f.x, f.y - bs * 0.2, bs * 0.34, EL_HUE[tr.el], 100, 72, 0.5); drawItem(c, { k: 'berry', el: tr.el }, tr.x, tr.y - 18, 64, 0); }
@@ -207,6 +208,7 @@ function drawHome(dt) {
     if (want && bubbleTurn('wish', cx + ps * 0.42, gy - ps * 0.92)) { const bx = cx + ps * 0.62, by = gy - ps * 1.02 + Math.sin(T * 2) * 3; H.bubble = { x: bx, y: by }; if (wish) glow(c, bx, by, 40, 48, 100, 75, 0.25 + 0.12 * Math.sin(T * 3)); c.fillStyle = 'rgba(245,240,255,.95)'; c.beginPath(); c.arc(bx, by, 22, 0, TAU); c.fill(); c.beginPath(); c.arc(bx - 20, by + 22, 6, 0, TAU); c.fill(); c.beginPath(); c.arc(bx - 29, by + 33, 3.5, 0, TAU); c.fill(); if (wish) drawWishIcon(c, wish, bx, by); else if (want === 'berry') drawItem(c, { k: 'berry', el: 'ember' }, bx, by + 2, 62, 0); else if (want === 'heart') { c.fillStyle = '#ff6f9c'; const s = 7; c.beginPath(); c.moveTo(bx, by + s * 1.3); c.bezierCurveTo(bx - s * 2, by, bx - s * 0.8, by - s * 1.5, bx, by - s * 0.4); c.bezierCurveTo(bx + s * 0.8, by - s * 1.5, bx + s * 2, by, bx, by + s * 1.3); c.fill(); } else { c.fillStyle = '#5a6fc0'; c.font = '400 22px "Mystery Quest", fantasy'; c.textAlign = 'center'; c.fillText('zz', bx, by + 7); } }
   }
   drawGlints(c, H, bs);   // bubbles waiting their turn (4.3.12)
+  drawPeek(c, H, bs, dt);   // a little in a room peeking in (4.3.12)
   drawToss(c, H, dt); drawGesture(c, H); drawTouch(c, H, dt);
   // thrown food
   for (let i = H.proj.length - 1; i >= 0; i--) { const f = H.proj[i]; f.t += dt / 0.45; const u = Math.min(1, f.t), m = petMouth(), x = lerp(f.x, m.x, u), y = lerp(f.y, m.y, u) - Math.sin(u * Math.PI) * 70; if (f.el === 'star') drawThing(c, 'star', x, y, 52, T); else drawItem(c, { k: 'berry', el: f.el }, x, y, 70, 0); if (u >= 1) { H.proj.splice(i, 1); eat(f.el); } }
@@ -601,6 +603,7 @@ function openQuestSheet() {
 function homeHit(pt) {
   const H = home, near = (o, r) => o && Math.hypot(pt.x - o.x, pt.y - o.y) < r;
   const rb = roomBtnAt(pt); if (rb) return { k: 'room', go: rb.go };   // a room's name at the top (4.3.7)
+  if (near(H.peekAt, Math.max(26, H.baseS * 0.2))) return { k: 'peek', go: H.peekAt.go };   // a little peeking in from a room (4.3.12)
   for (const eg of H.eggs) if (Math.hypot(pt.x - eg.x, pt.y - eg.y) < Math.max(22, H.baseS * 0.14)) return { k: 'egg', i: eg.i };
   if (S.heir && near({ x: H.heirPos && H.heirPos.x, y: H.heirPos && H.heirPos.y - H.baseS * 0.13 }, Math.max(24, H.baseS * 0.16))) return { k: 'heir' };
   let lf = null, ld = H.baseS * 0.26;   // the nearest little, where two stand close together
@@ -671,4 +674,5 @@ function homeUp() {
   else if (k === 'game') { sfx('chirp'); openGameAsk(); }
   else if (k === 'adv') { sfx('chirp'); openLetGo(q.hit.id); }
   else if (k === 'gift') openGift();
+  else if (k === 'peek') { H.peek = null; roomGo(q.hit.go); }
 }

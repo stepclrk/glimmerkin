@@ -2,7 +2,8 @@
 # everything: the elder has its own chair in the sleeping nook once the rooms are open, and answers a tap there; the
 # Glimmerkin leaves room around it; the party stands either side of it, where every one of them can be tapped; the
 # Glimmerkin's and littles' bubbles take turns, the others waiting as glints a tap answers; the crest sits in the top
-# panel and the rooms' names become small arrows once both rooms have been seen.
+# panel and the rooms' names become small arrows once both rooms have been seen; two resting littles at most stay in
+# a full nest and the rest go to the rooms, with no empty perch left, a face for each by the arrows, and one peeking in.
 import os, pathlib, tempfile, asyncio
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / 'dist' / 'index.html').as_uri()          # run `sh build.sh` first
@@ -48,6 +49,18 @@ async def main():
         await ev("() => { closeSheet(); ui.toast.classList.remove('on'); }")
         await page.wait_for_function("home.elder && home.elder.nook")
         await page.screenshot(path=os.path.join(SHOTS, 'fullnest-nest.png'))
+
+        # 4. Littles fill the rooms: two resting littles at most stay in the nest; no empty perch is drawn; faces show
+        # who is in each room; one peeks in now and then, and a tap on it goes to its room
+        await page.wait_for_function("home.lits.filter(f => roomThere(f)).length >= 3", timeout=8000)
+        rec('rooms', await ev("""() => ({ home: home.lits.filter(f => !S.party.includes(f.l.id) && !f.room).length, nook: roomLits(1).length, store: roomLits(-1).length,
+          emptyPerch: home.perchDrawn.length !== new Set(home.lits.filter(f => f.perch >= 0 && !f.room).map(f => f.perch)).size || home.perchDrawn.length >= home.perches.filter(P => P.n).length, faces: home.roomFaces, away: home.lits.filter(f => roomThere(f)).length })"""))
+        await ev("() => { home.peekT = 0; }"); await page.wait_for_function("home.peekAt", timeout=4000)
+        await page.screenshot(path=os.path.join(SHOTS, 'fullnest-peek.png'))
+        pk = await ev("() => ({ x: home.peekAt.x, y: home.peekAt.y, go: home.peekAt.go })")
+        await page.mouse.click(pk['x'], pk['y']); await page.wait_for_timeout(200)
+        rec('peek', await ev("(go) => ({ room: home.room, go })", pk['go']))
+        await ev("() => roomGo(0, true)"); await page.wait_for_timeout(300)
 
         # 1. Room around the Glimmerkin
         rec('elder', await ev("() => ({ nook: home.elder.nook, inNook: elderInNook(), oldSpot: homeHit(elderSpot(home)) })"))
@@ -101,6 +114,9 @@ async def main():
         ('a tap on a glint opens what it asks, and it has the next turn', bool(R['glint tap']['sheet']) and R['glint tap']['cur'] == R['glint k'] and R['after']['cur'] == R['glint k']),
         ('the crest sits in the top panel, not over the nest', R['sky']['crestAt'] is None and R['sky']['btn']),
         ('the rooms are small arrows once both are seen, names before', R['sky']['arrows'] == [[-1, True], [1, True]] and R['names'] == [[-1, False], [1, False]]),
+        ('a full nest keeps two resting littles at most, the rest in the rooms', R['rooms']['home'] <= 2 and R['rooms']['nook'] + R['rooms']['store'] >= 3 and R['rooms']['nook'] <= 4 and R['rooms']['store'] <= 3),
+        ('no empty perch is drawn, and a face shows for each little in a room', not R['rooms']['emptyPerch'] and R['rooms']['faces'] == min(R['rooms']['away'], 8)),
+        ('a little peeks in from a room, and a tap on it goes there', R['peek']['room'] == R['peek']['go'] and R['peek']['go'] in (-1, 1)),
         ('no errors', not R['errors'])])
 
 asyncio.run(main())
