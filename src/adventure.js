@@ -118,6 +118,7 @@ function adventureAsker() {
 }
 function drawAdventureAsk(c, H, bs) {
   H.abubble = null; const l = adventureAsker(), f = l && litOf(l.id); if (!f || H.carry && H.carry.id === f.l.id) return;
+  if (!bubbleTurn('adv', f.x, f.y - bs * 0.52, l.id)) return;   // one bubble at a time (4.3.12)
   const fs = Math.max(12, Math.round(bs * 0.085)); c.save(); c.font = '800 ' + fs + 'px ' + getComputedStyle(document.body).fontFamily;
   const lines = ['I\'m going on', 'an adventure!'], w = Math.max(...lines.map(s => c.measureText(s).width)) + fs * 1.4, h = lines.length * fs * 1.25 + fs * 0.8;
   const x = clamp(f.x, w / 2 + 6, VW - w / 2 - 6), y = f.y - bs * 0.62 - h / 2 + Math.sin(T * 2) * 2;

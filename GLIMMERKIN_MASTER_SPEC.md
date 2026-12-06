@@ -838,6 +838,11 @@ littles' bubbles. These changes keep it lively without taking anything away. Moc
   recent elder sits in its own chair in the sleeping nook, left of the window, with its name under it: it dozes, and a
   tap names it as before, with hearts, and wakes it for a moment. It is no longer drawn at the nest then, and cannot be
   stroked; before the rooms open it rests at the nest as in 4.4.8.
+- **One bubble at a time.** The Glimmerkin's bubble (a need or a wish, 4.3.1), a little's wish, a little's game ask
+  (4.3.3) and a grown-up little asking to go on an adventure take turns (`BUBBLE_ORDER`). One shows at a time; each of
+  the others waits as a small glint, a white bead with a gold star, over whoever is asking. A turn lasts seven seconds
+  (`BUBBLE_TURN`) while another is waiting, then the next in that order has the stage; a bubble alone stays. A tap on
+  a glint does what a tap on its bubble does, and that bubble has the next turn. Nothing else about the asks changes.
 
 What's new (news version 91) tells of the elder's chair.
 

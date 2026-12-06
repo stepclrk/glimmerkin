@@ -88,7 +88,7 @@ python3 test/show.py        # browser: the flower show: every third fair, the th
 python3 test/nestsky.py     # browser: weather at the nest: the odds by season, rain and leaves, snow-littles, wind, the rainbow
 python3 test/place.py       # browser: put things where you like: keepsakes, lanterns and chimes held and moved, the limits, kept after a reload
 python3 test/rooms.py       # browser: rooms of the nest: the store and the sleeping nook, taps and swipes between them, littles wandering, the back button
-python3 test/fullnest.py    # browser: a full nest kept clear: the elder's chair in the nook, room round the Glimmerkin, the party in sight
+python3 test/fullnest.py    # browser: a full nest kept clear: the elder's chair in the nook, room round the Glimmerkin, the party in sight, one bubble at a time
 python3 test/pond.py        # browser: the pond: frog spawn, tadpoles and frogs over the days, a Tide little diving once a day
 python3 test/evening.py     # browser: evenings at the fire: a beat on open ground, the village singing along, a proper song lifting Joy once an evening
 python3 test/gcottage.py    # browser: the glooms' cottage: after the last chapter, calmed glooms outside, where each was met

@@ -29,6 +29,7 @@ async def wishes(page, ev):
     # the bubble shows the wish and opens it
     await ev("S.wish = {day: localDay(), n: 1, k: 'cuddle', a: '', got: 0, need: 24, done: false}; S.pet.belly = 80; S.pet.joy = 80; S.pet.rest = 90; S.pet.asleep = false")
     await page.wait_for_timeout(2600); await page.screenshot(path=SHOTS + "/d1_wish.png")
+    await ev("() => { home.btCur = 'wish'; home.btAt = T + 999; }"); await page.wait_for_timeout(150)   # its turn of the bubbles (4.3.12)
     b = await ev("home.bubble"); await page.mouse.click(b['x'], b['y']); await page.wait_for_timeout(250)
     rec('wish sheet', await ev("document.querySelector('#sheet h2').textContent + ' | ' + document.querySelector('#sheet p').textContent"))
     await page.screenshot(path=SHOTS + '/d2_wish_sheet.png'); await ev("closeSheet()")
@@ -291,6 +292,7 @@ async def nest(page, ev):
     rec('little wish start', await ev("({has: !!littleWishLive(), k: S.lwish.k})"))
     await ev("(() => { const l = S.littles.find(l => l.kind === 'tide' && !l.kind2); delete l.treats; l.xp = 0; S.lwish = {day: localDay(), id: l.id, k: 'treat', a: 'tide', done: false}; S.pantry.tide = 2; })()")
     await page.wait_for_timeout(1500); await page.screenshot(path=SHOTS + '/d21_little_wish.png')
+    await ev("() => { home.btCur = 'lwish'; home.btAt = T + 999; }"); await page.wait_for_timeout(150)   # its turn of the bubbles (4.3.12)
     b = await ev("home.lbubble"); await page.mouse.click(b['x'], b['y']); await page.wait_for_timeout(250)
     sheet = await ev("document.querySelector('#sheet h2').textContent + ' | ' + document.querySelector('#sheet .tx strong').textContent"); await ev("closeSheet()")
     await ev("giveTreat(S.lwish.id, 'tide')")

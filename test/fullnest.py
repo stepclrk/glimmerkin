@@ -1,6 +1,7 @@
 # A full nest kept clear (spec section 4.3.12) in a phone-sized headless browser, with a late-game save that has
 # everything: the elder has its own chair in the sleeping nook once the rooms are open, and answers a tap there; the
-# Glimmerkin leaves room around it; the party stands either side of it, where every one of them can be tapped.
+# Glimmerkin leaves room around it; the party stands either side of it, where every one of them can be tapped; the
+# Glimmerkin's and littles' bubbles take turns, the others waiting as glints a tap answers.
 import os, pathlib, tempfile, asyncio
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = (ROOT / 'dist' / 'index.html').as_uri()          # run `sh build.sh` first
@@ -50,6 +51,19 @@ async def main():
         # 1. Room around the Glimmerkin
         rec('elder', await ev("() => ({ nook: home.elder.nook, inNook: elderInNook(), oldSpot: homeHit(elderSpot(home)) })"))
         rec('size', await ev("() => +(home.petS / home.baseS).toFixed(2)"))
+        # 2. One bubble at a time: of the Glimmerkin's wish, a little's wish, a game ask and an adventure ask, one shows
+        await page.wait_for_function("home.glints && home.glints.length >= 2", timeout=5000)
+        SHOWN = "() => ({ cur: home.btCur, shown: [home.bubble, home.lbubble, home.gbubble, home.abubble].filter(Boolean).length, glints: home.glints.map(g => g.k), kinds: [...new Set(home.btAsk.map(a => a.k))] })"
+        rec('one bubble', await ev(SHOWN))
+        await page.screenshot(path=os.path.join(SHOTS, 'fullnest-bubbles.png'))
+        await ev("() => { home.btAt = T - 8; }"); await page.wait_for_timeout(300)
+        rec('next turn', await ev(SHOWN))
+        g = await ev("() => { const g = home.glints[0]; return { x: g.x, y: g.y, k: g.k }; }")
+        await page.mouse.click(g['x'], g['y']); await page.wait_for_timeout(300)
+        rec('glint tap', await ev("() => ({ sheet: !ui.sheet.hidden && document.querySelector('#sheet h2').textContent, cur: home.btCur })"))
+        rec('glint k', g['k'])
+        await ev("() => closeSheet()"); await page.wait_for_timeout(200)
+        rec('after', await ev(SHOWN))
         await ev("() => { S.toys.ball = false; S.gask = null; S.lwish = null; S.awayNo = localDay(); }"); await page.wait_for_timeout(200)   # the ball rolls about the rim, and bubbles have their own turn (2): only the Glimmerkin here
         rec('party', await ev("""() => S.party.map((id, i) => { const f = litOf(id), sp = partySpot(home, i), h = f && homeHit({ x: f.x, y: f.y - home.baseS * 0.2 });
           const apart = [0, 1, 2].filter(j => j !== i).every(j => { const o = partySpot(home, j); return Math.hypot(o.x - sp.x, o.y - sp.y) > home.baseS * 0.55; });
@@ -76,6 +90,9 @@ async def main():
         ('every little in the party stands clear of the Glimmerkin and can be tapped', all(x['side'] and x['hit'] for x in R['party'])),
         ('a tap on the elder\'s chair names it and wakes it', 'elder' in R['chair tap']['toast'] and R['chair tap']['purr']),
         ('before the rooms open the elder stays at the nest', R['rooms shut'] == {'chair': False, 'nook': False}),
+        ('one bubble shows at a time, the rest as glints', R['one bubble']['shown'] == 1 and len(R['one bubble']['glints']) == len(R['one bubble']['kinds']) - 1 and len(R['one bubble']['kinds']) >= 3),
+        ('after its turn the next one shows', R['next turn']['shown'] == 1 and R['next turn']['cur'] != R['one bubble']['cur']),
+        ('a tap on a glint opens what it asks, and it has the next turn', bool(R['glint tap']['sheet']) and R['glint tap']['cur'] == R['glint k'] and R['after']['cur'] == R['glint k']),
         ('no errors', not R['errors'])])
 
 asyncio.run(main())

@@ -103,7 +103,7 @@ function drawHome(dt) {
   const c = ctx, H = home, p = S.pet, pa = H.pa;
   if (T - H.skyAt > 20 || !H.skyAt) { const d = new Date(), h = d.getHours() + d.getMinutes() / 60; H.sky = skyAt(h); H.night = nightAt(h); H.skyAt = T || 0.01; }
   if (T - H.traderAt > 30 || !H.traderAt) { H.trader = traderToday(); ensureWish(); ensureLittleWish(); ensureGameAsk(); H.traderAt = T || 0.01; }
-  trayFit(); nestMusic(dt); nestLife(dt); personaTick(dt); songTick(dt); pathTick(); touchTick(dt); roomsTick(H, dt);
+  trayFit(); bubbleRotate(home); nestMusic(dt); nestLife(dt); personaTick(dt); songTick(dt); pathTick(); touchTick(dt); roomsTick(H, dt);
   const roomOx = -H.roomX * VW; if (roomOx) { c.save(); c.translate(roomOx, 0); }   // rooms of the nest (4.3.7): the nest slides aside
   const nf = H.night, g = c.createLinearGradient(0, 0, 0, VH); g.addColorStop(0, H.sky[0]); g.addColorStop(1, H.sky[1]); c.fillStyle = g; c.fillRect(0, 0, VW, VH);
   if (nf > 0.02) for (const s of H.stars) { c.fillStyle = 'rgba(255,250,235,' + (nf * (0.3 + 0.7 * Math.abs(Math.sin(T * s.sp + s.ph)))).toFixed(3) + ')'; c.beginPath(); c.arc(s.x * VW, s.y * VH, s.r, 0, TAU); c.fill(); }
@@ -204,8 +204,9 @@ function drawHome(dt) {
   H.bubble = null;
   if (!p.asleep && pa.moodT <= 0) {
     const need = p.belly < 35 ? 'berry' : p.joy < 35 ? 'heart' : p.rest < 25 ? 'zz' : null, wish = need ? null : wishLive(), want = need || (wish ? 'wish' : null);
-    if (want) { const bx = cx + ps * 0.62, by = gy - ps * 1.02 + Math.sin(T * 2) * 3; H.bubble = { x: bx, y: by }; if (wish) glow(c, bx, by, 40, 48, 100, 75, 0.25 + 0.12 * Math.sin(T * 3)); c.fillStyle = 'rgba(245,240,255,.95)'; c.beginPath(); c.arc(bx, by, 22, 0, TAU); c.fill(); c.beginPath(); c.arc(bx - 20, by + 22, 6, 0, TAU); c.fill(); c.beginPath(); c.arc(bx - 29, by + 33, 3.5, 0, TAU); c.fill(); if (wish) drawWishIcon(c, wish, bx, by); else if (want === 'berry') drawItem(c, { k: 'berry', el: 'ember' }, bx, by + 2, 62, 0); else if (want === 'heart') { c.fillStyle = '#ff6f9c'; const s = 7; c.beginPath(); c.moveTo(bx, by + s * 1.3); c.bezierCurveTo(bx - s * 2, by, bx - s * 0.8, by - s * 1.5, bx, by - s * 0.4); c.bezierCurveTo(bx + s * 0.8, by - s * 1.5, bx + s * 2, by, bx, by + s * 1.3); c.fill(); } else { c.fillStyle = '#5a6fc0'; c.font = '400 22px "Mystery Quest", fantasy'; c.textAlign = 'center'; c.fillText('zz', bx, by + 7); } }
+    if (want && bubbleTurn('wish', cx + ps * 0.42, gy - ps * 0.92)) { const bx = cx + ps * 0.62, by = gy - ps * 1.02 + Math.sin(T * 2) * 3; H.bubble = { x: bx, y: by }; if (wish) glow(c, bx, by, 40, 48, 100, 75, 0.25 + 0.12 * Math.sin(T * 3)); c.fillStyle = 'rgba(245,240,255,.95)'; c.beginPath(); c.arc(bx, by, 22, 0, TAU); c.fill(); c.beginPath(); c.arc(bx - 20, by + 22, 6, 0, TAU); c.fill(); c.beginPath(); c.arc(bx - 29, by + 33, 3.5, 0, TAU); c.fill(); if (wish) drawWishIcon(c, wish, bx, by); else if (want === 'berry') drawItem(c, { k: 'berry', el: 'ember' }, bx, by + 2, 62, 0); else if (want === 'heart') { c.fillStyle = '#ff6f9c'; const s = 7; c.beginPath(); c.moveTo(bx, by + s * 1.3); c.bezierCurveTo(bx - s * 2, by, bx - s * 0.8, by - s * 1.5, bx, by - s * 0.4); c.bezierCurveTo(bx + s * 0.8, by - s * 1.5, bx + s * 2, by, bx, by + s * 1.3); c.fill(); } else { c.fillStyle = '#5a6fc0'; c.font = '400 22px "Mystery Quest", fantasy'; c.textAlign = 'center'; c.fillText('zz', bx, by + 7); } }
   }
+  drawGlints(c, H, bs);   // bubbles waiting their turn (4.3.12)
   drawToss(c, H, dt); drawGesture(c, H); drawTouch(c, H, dt);
   // thrown food
   for (let i = H.proj.length - 1; i >= 0; i--) { const f = H.proj[i]; f.t += dt / 0.45; const u = Math.min(1, f.t), m = petMouth(), x = lerp(f.x, m.x, u), y = lerp(f.y, m.y, u) - Math.sin(u * Math.PI) * 70; if (f.el === 'star') drawThing(c, 'star', x, y, 52, T); else drawItem(c, { k: 'berry', el: f.el }, x, y, 70, 0); if (u >= 1) { H.proj.splice(i, 1); eat(f.el); } }
@@ -213,6 +214,31 @@ function drawHome(dt) {
   if (p.asleep) { c.fillStyle = 'rgba(8,5,26,.42)'; c.fillRect(0, 0, VW, VH); H.zT -= dt; if (H.zT <= 0) { H.zT = 0.9; parts.push({ x: cx + ps * 0.35, y: gy - ps * 0.85, vx: 12, vy: -26, g: 0, life: 0, max: 2, kind: 'z', size: 18 }); } }
   drawDream(c, H);
   if (roomOx) c.restore(); drawRooms(c, dt);
+}
+
+/* ---------- one bubble at a time (4.3.12) ----------
+   The Glimmerkin's bubble (a need or a wish), a little's wish, a game ask and an adventure ask take turns. Each one's
+   draw asks for its turn; the others wait as a small glint over whoever is asking, which a tap answers like the
+   bubble. A turn lasts BUBBLE_TURN seconds while another is waiting, and a bubble alone keeps the stage. */
+const BUBBLE_TURN = 7, BUBBLE_ORDER = ['wish', 'lwish', 'game', 'adv'];
+const bs8 = H => H.baseS * 0.13;
+function bubbleTurn(k, x, y, id) { const H = home; (H.btAsk = H.btAsk || []).push({ k, x, y, id }); return H.btCur === k; }
+function bubbleRotate(H) {
+  const was = H.btAsk || []; H.btAsk = [];
+  const ks = BUBBLE_ORDER.filter(k => was.some(a => a.k === k));
+  if (!ks.length) { H.btCur = null; return; }
+  if (!ks.includes(H.btCur)) { const i = BUBBLE_ORDER.indexOf(H.btCur); H.btCur = ks.find(k => BUBBLE_ORDER.indexOf(k) > i) || ks[0]; H.btAt = T; return; }
+  if (ks.length > 1 && T - (H.btAt || 0) > BUBBLE_TURN) { H.btCur = ks[(ks.indexOf(H.btCur) + 1) % ks.length]; H.btAt = T; }
+}
+function drawGlints(c, H, bs) {
+  H.glints = (H.btAsk || []).filter(a => a.k !== H.btCur);
+  for (const g of H.glints) {
+    const r = Math.max(7, bs * 0.06), y = g.y + Math.sin(T * 3 + g.x) * 2;
+    glow(c, g.x, y, r * 2.4, 46, 100, 72, 0.3 + 0.12 * Math.sin(T * 4 + g.x));
+    c.fillStyle = 'rgba(245,240,255,.95)'; c.beginPath(); c.arc(g.x, y, r, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(255,207,107,.9)'; c.lineWidth = 1.5; c.stroke();
+    c.fillStyle = '#f0a830'; starPath(c, g.x, y, r * 0.6, r * 0.27, 5, -Math.PI / 2); c.fill();
+  }
 }
 
 /* ---------- littles in the nest: strokes and tricks ---------- */
@@ -583,6 +609,7 @@ function homeHit(pt) {
   if (S.toys.musicbox && near({ x: H.box && H.box.x, y: H.box && H.box.y - H.baseS * 0.08 }, 28)) return { k: 'box' };
   if (near(H.gift, Math.max(24, H.baseS * 0.2))) return { k: 'gift' };
   if (near(H.bubble, 30)) return { k: 'wish' };
+  for (const g of H.glints || []) if (near(g, Math.max(20, bs8(H)))) return g.k === 'adv' ? { k: 'adv', id: g.id } : { k: g.k };   // a bubble waiting its turn
   const ab = adventureHit(pt); if (ab) return { k: 'adv', id: ab };
   if (near(H.lbubble, 22)) return { k: 'lwish' };
   if (near(H.gbubble, 24)) return { k: 'game' };
@@ -619,6 +646,7 @@ function homeUp() {
   if (q.moved > 12) { if (q.hit && touched) save(); else if (!q.hit) gestureDone(q.path); return; }
   if (!q.hit) { ui.tray.hidden = true; return; }
   const p = S.pet, k = q.hit.k;
+  if (BUBBLE_ORDER.includes(k)) { H.btCur = k; H.btAt = T; }   // a tapped bubble, or its glint, has the next turn
   if (k === 'pet') { if (p.asleep) { p.asleep = false; toast(p.name + ' is awake.'); save(); updateHud(); } H.pa.hopV = 300; setMood('happy', 0.7); sfx('chirp'); }
   else if (k === 'egg') { const e = S.eggs[q.hit.i]; toast(eggChoosable(e) ? 'Rub the egg to warm it. To choose what hatches, open Littles.' : 'Rub the egg to warm it.'); strokeEgg(q.hit.i); }
   else if (k === 'heir') { if (S.heir.warm >= 100) askHatch(); else { toast('Rub the starlit egg to warm it.'); strokeHeir(); } }

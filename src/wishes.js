@@ -90,6 +90,7 @@ function openLittleWish() {
 }
 function drawLittleWish(c, H, bs) {
   H.lbubble = null; const w = littleWishLive(), f = w && litOf(w.id); if (!f || H.carry && H.carry.id === f.l.id || S.pet.asleep) return;
+  if (!bubbleTurn('lwish', f.x + bs * 0.16, f.y - bs * 0.5)) return;   // one bubble at a time (4.3.12)
   const x = f.x + bs * 0.24, y = f.y - bs * 0.6 + Math.sin(T * 2.4) * 2, r = bs * 0.11; H.lbubble = { x, y };
   c.fillStyle = 'rgba(245,240,255,.95)'; c.beginPath(); c.arc(x - r * 0.9, y + r * 1.15, r * 0.22, 0, TAU); c.fill(); c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
   if (w.k === 'treat') drawItem(c, { k: 'berry', el: w.a }, x, y + 1, r * 3, 0);
