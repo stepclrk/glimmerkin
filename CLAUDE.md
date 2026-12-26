@@ -108,6 +108,7 @@ python3 test/nbabout.py     # browser: neighbours out and about: entered in the 
 python3 test/sleepover.py   # browser: sleepovers: asking, the yes, away for the night, home with a picture and a friend, a guest in the nest
 python3 test/nbgifts.py     # browser: gifts worth sending: berries, seeds, spares and pictures, what a neighbour's board asks for, filling it
 python3 test/nbhearts.py    # browser: neighbour hearts: the row and the visit, sleepovers at two, a level told once, the neckerchief at four
+python3 test/road.py        # browser: the long road: the unlock at eighteen, sparks carried on, the camp and its gifts, heading home, the best walk
 ( cd server && npm ci && npm run lint && npm test )    # server: type-check and tests (DATABASE_URL: see README)
 sh setup.sh && docker compose up -d --build && python3 test/hosted.py  # browser: the running stack on port 7777
 ```

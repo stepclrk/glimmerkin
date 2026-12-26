@@ -7,16 +7,16 @@ const ITEM_ICON = it => it.look ? 'errand:' + it.look + ':' + (it.el || 'bloom')
 /* The world a portal opens for this party, as things stand: used to set out, and by the observatory to look ahead. */
 function questWorld(portal, party) {
   const B = BIOMES.find(b => b.id === portal.biome) || BIOMES[0], can = new Set(); party.forEach(l => kindsOf(l).forEach(k => can.add(k)));
-  const flier = l => kindsOf(l).includes('gale') || l.charm === 'feather';
-  return genWorld(portal.seed, party.map(l => ({ kind: l.kind, kind2: l.kind2, max: maxSparks(l) })), S.quests, portal.rare ? 'realm' : portal.size === 'great' ? 'wild' : portal.size, B.id, { shape: portal.rare || portal.locked || portal.size === 'wild' ? undefined : portal.size === 'great' ? 'great' : portal.shape, eggOk: eggRoom() > 0 || (!!portal.rare && !portal.region), rare: !!portal.rare, gifts: rollGifts(portal, B), can: [...can], fly: party.some(flier), held: S.tools, twin: S.quests >= 3 ? 0.15 : 0, noRule: !unlocked('rules'), noPair: !unlocked('together'), deep: worldDepth(), secret: unlocked('bonus') && !portal.region && (portal.secret || true), errand: journeyErrand(portal), vault: portal.locked ? 1 : S.quests >= VAULT_FROM && !portal.region, vaultTools: Object.keys(TOOLS).filter(k => (S.tools[k] || 0) - (portal.locked && portal.needs.includes(k) ? 1 : 0) > 0), locks: portal.locked ? portal.needs : undefined, puzzle: S.quests >= PUZZLE_FROM && !portal.region, puzzles: puzzlesFor(portal, party.some(flier)), relic: S.quests >= RELIC_FROM && !portal.region, relics: relicsFor(), trial: trialsOpen() && !portal.region, movers: movesOpen(), twoWays: twoWaysOpen(), weather: weatherOpen(), crossings: crossingsOpen() && !portal.locked && !portal.region });
+  const side = portal.region || portal.road, flier = l => kindsOf(l).includes('gale') || l.charm === 'feather';
+  return genWorld(portal.seed, party.map(l => ({ kind: l.kind, kind2: l.kind2, max: maxSparks(l) })), S.quests, portal.rare ? 'realm' : portal.size === 'great' ? 'wild' : portal.size, B.id, { shape: portal.rare || portal.locked || portal.size === 'wild' ? undefined : portal.size === 'great' ? 'great' : portal.shape, eggOk: !portal.road && eggRoom() > 0 || (!!portal.rare && !side), rare: !!portal.rare, gifts: portal.road ? [] : rollGifts(portal, B), can: [...can], fly: party.some(flier), held: S.tools, twin: S.quests >= 3 ? 0.15 : 0, noRule: !unlocked('rules'), noPair: !unlocked('together'), deep: worldDepth(), secret: unlocked('bonus') && !side && (portal.secret || true), errand: portal.road ? null : journeyErrand(portal), vault: portal.locked ? 1 : S.quests >= VAULT_FROM && !side, vaultTools: Object.keys(TOOLS).filter(k => (S.tools[k] || 0) - (portal.locked && portal.needs.includes(k) ? 1 : 0) > 0), locks: portal.locked ? portal.needs : undefined, puzzle: S.quests >= PUZZLE_FROM && !side, puzzles: puzzlesFor(portal, party.some(flier)), relic: S.quests >= RELIC_FROM && !side, relics: relicsFor(), trial: trialsOpen() && !side, movers: movesOpen(), twoWays: twoWaysOpen(), weather: weatherOpen(), crossings: crossingsOpen() && !portal.locked && !portal.region });
 }
 function startQuest(portal) {
-  const p = S.pet, party = partyLittles();
-  if (p.rest < TRAVEL_REST) { toast(p.name + ' is too tired to travel.'); return; }
+  const p = S.pet, party = partyLittles(), leg = (portal.road || 0) > 1;   // the long road's later worlds (4.4.33) cost no Rest
+  if (!leg && p.rest < TRAVEL_REST) { toast(p.name + ' is too tired to travel.'); return; }
   if (portal.region) { if (!heartOpen() || portal.biome !== regionBiome(S.reg.i).id) return; }
   else if (portal.rare) { if (S.maps < 3) return; S.maps = 0; S.j.rare = (S.j.rare || 0) + 1; }
   else if (portal.locked) { const miss = portal.needs.filter(t => !(S.tools[t] > 0)); if (miss.length) { toast('This world needs ' + miss.map(t => 'a ' + TOOLS[t].name.toLowerCase()).join(' and ') + '. The trader sells them.', 4200); return; } S.portals.locked = null; S.j.locked = (S.j.locked || 0) + 1; }
-  p.rest -= 25; const B = BIOMES.find(b => b.id === portal.biome) || BIOMES[0], set = fullSet(B.id) ? 1 : 0, tower = built('tower') ? 1 : 0, bonus = (p.joy >= 60 ? 1 : 0) + set + tower;
+  if (!leg) p.rest -= 25; const B = BIOMES.find(b => b.id === portal.biome) || BIOMES[0], set = fullSet(B.id) ? 1 : 0, tower = built('tower') ? 1 : 0, bonus = (p.joy >= 60 ? 1 : 0) + set + tower;
   const can = new Set(); party.forEach(l => kindsOf(l).forEach(k => can.add(k)));
   const flier = l => kindsOf(l).includes('gale') || l.charm === 'feather';
   const world = questWorld(portal, party);
@@ -26,13 +26,14 @@ function startQuest(portal) {
     lits: party.map((l, i) => ({ l, L: lookOf(l), i, kinds: kindsOf(l), fly: flier(l), ring: l.charm === 'ring', x: world.start.x, y: world.start.y, sp: maxSparks(l) + bonus, max: maxSparks(l) + bonus, busy: false, stationed: false, acts: 0, lift: 0 })),
     gateOpen: false, gateLatched: false, rally: p.belly >= 60, full: p.belly >= 60, rallyWhy: p.belly >= 60 ? '' : 'Rally needs a Belly of 60 or more when you set out.', loot: { dust: 0, berries: {}, eggs: [], shards: 0 }, found: [], busy: false, done: false, walkTok: 0, walking: false, nextWalk: null, sel: null, acted: false,
     errand: world.errand || null, carry: false, lost: null, locked: !!portal.locked, kept: Object.fromEntries((world.locks || []).map(t => [t, 1])),
-    basket: basketSetOut(), seer: can.has('glow'), dbl: can.has('bloom'), dew2: can.has('tide'), clover: party.some(l => l.charm === 'clover'), fetchN: 0, petHop: 0, petMoodT: 0, stat: null, ts: 40, ox: 0, oy: 0, look: petLook(p), motes: [], bag: null
+    basket: leg ? [] : basketSetOut(), seer: can.has('glow'), dbl: can.has('bloom'), dew2: can.has('tide'), clover: party.some(l => l.charm === 'clover'), fetchN: 0, petHop: 0, petMoodT: 0, stat: null, ts: 40, ox: 0, oy: 0, look: petLook(p), motes: [], bag: null
   };
-  ruleStart(Q); moversStart(Q); twoWaysStart(Q); weatherStart(Q); crossStart(Q); potQuestStart(Q); Q.eye = world.cells.some(c => c.enemy && c.enemy.boss) ? bossEye(Q, null) : null;
+  if (portal.road) roadLeg(Q, portal); ruleStart(Q); moversStart(Q); twoWaysStart(Q); weatherStart(Q); crossStart(Q); potQuestStart(Q); Q.eye = world.cells.some(c => c.enemy && c.enemy.boss) ? bossEye(Q, null) : null;
   for (let i = 0; i < (REDUCED ? 4 : 12); i++) Q.motes.push({ ax: Math.random() * TAU, ay: Math.random() * TAU, sx: rnd(0.1, 0.4), sy: rnd(0.1, 0.4) });
   scene = 'quest'; buildQuestBar(); updateQuestHud(); setSceneUI(); save();
   if (portal.region) { toast('The heart of ' + B.name + '. Something large is waiting near the way out.', 4200); sfx('roar'); }
   else if (portal.rare) { toast('The map burns away. Something large is waiting near the way out.', 4200); sfx('roar'); }
+  else if (portal.road) roadHello(Q, bonus);
   else if (bonus) { const why = [p.joy >= 60 ? 'High spirits' : '', set ? 'your full ' + B.name + ' set' : '', tower ? 'the lantern tower' : ''].filter(Boolean), n = ['an extra spark', 'two extra sparks', 'three extra sparks'][bonus - 1];
     toast(set && why.length === 1 ? 'Your full ' + B.name + ' set of decorations: every little carries an extra spark here.' : why.join(why.length > 2 ? ', ' : ' and ').replace(/, (?=[^,]*$)/, ' and ').replace(/^./, m => m.toUpperCase()) + ': every little carries ' + n + '.', 3600); }
   if (Q.errand) setTimeout(() => { if (Q && Q.world === world && scene === 'quest') toast('Journey errand: ' + errandTitle(Q.errand) + '. ' + errandLeft(Q), 4200); }, bonus ? 3400 : 300);
@@ -158,9 +159,10 @@ function afraidNear(w, f) {
 /* ---------- HUD + bar ---------- */
 function updateQuestHud() {
   const q = Q, w = q.world, left = Math.max(0, w.need - q.loot.shards);
-  $('#q-name').textContent = w.name; $('#q-biome').textContent = (q.region ? 'Journey · ' : q.rare ? 'Rare · ' : q.locked ? 'Locked world · ' : '') + q.B.name + ' · ' + sizeLabel(w);
+  $('#q-name').textContent = w.name; $('#q-biome').textContent = (q.road ? 'Long road, world ' + q.road + ' · ' : q.region ? 'Journey · ' : q.rare ? 'Rare · ' : q.locked ? 'Locked world · ' : '') + q.B.name + ' · ' + sizeLabel(w);
   updateRuleChip(); $('#q-shards').textContent = q.errand ? '✦ ' + errandProgress(q) : '✦ ' + Math.min(q.loot.shards, w.need) + ' / ' + w.need + ' star shards';
   $('#q-hint').textContent = !q.acted && S.quests === 0 && q.loot.shards === 0 ? 'Tap a tile to walk. Tap anything in your way to send a little.' : left ? (q.errand ? errandLeft(q) : 'Find ' + left + ' more star shard' + (left > 1 ? 's' : '') + ' to wake the way out.') : 'The way out is awake. Step into the ring of light.';
+  if (q.road && left) { const h = roadHint(q); if (h) $('#q-hint').textContent = h; }
   const bag = Object.keys(TOOLS).filter(k => S.tools[k] > 0).map(k => k + S.tools[k] + '.' + (q.kept[k] || 0)).join() + '|' + (q.basket || []).join(), kept = k => q.kept[k] ? (q.kept[k] >= S.tools[k] ? q.kept[k] + ' kept' : S.tools[k] + ', ' + q.kept[k] + ' kept') : S.tools[k];
   if (bag !== q.bag) { q.bag = bag; const el = $('#q-bag'); el.innerHTML = bag !== '|' ? Object.keys(TOOLS).filter(k => S.tools[k] > 0).map(k => '<span data-tool="' + k + '"' + (q.kept[k] ? ' class="held"' : '') + ' aria-label="' + TOOLS[k].name + ', ' + kept(k) + '"><canvas data-ic="thing:tool:' + k + '" data-size="22"></canvas>' + kept(k) + '</span>').join('') + basketBag(q) : '<span style="color:var(--mute)">No tools in the bag yet</span>'; paintIcons(el); markHints(q); }
 }
@@ -238,7 +240,8 @@ ui.barQuest.addEventListener('click', e => {
   else if (b.dataset.q === 'rally') {
     Q.rally = false; Q.rallyWhy = 'Already rallied on this quest.'; for (const f of Q.lits) f.sp = Math.min(f.max, f.sp + 1); Q.petMoodT = 1.2; anim(0.4, u => { if (Q) Q.petHop = Math.sin(u * Math.PI) * 0.3; });
     const [mx, my] = cellMid(Q.px, Q.py); burst(mx, my, 16, 340, { kind: 'heart', v: 110, size: 5, life: 0.9 }); sfx('grow'); toast(S.pet.name + ' rallies the littles. One spark each.'); updateQuestBar();
-  } else if (b.dataset.q === 'leave') openSheet('<h2>Head home?</h2><p>You keep everything you found, but only half the stardust. This world will have drifted away by the time you look again.</p><div class="btns"><button class="btn" data-do="stay">Stay</button><button class="btn main" data-do="go">Head home</button></div>', { stay: closeSheet, go: () => { closeSheet(); finishQuest(false); } });
+  } else if (b.dataset.q === 'leave' && Q.road) roadLeave();
+  else if (b.dataset.q === 'leave') openSheet('<h2>Head home?</h2><p>You keep everything you found, but only half the stardust. This world will have drifted away by the time you look again.</p><div class="btns"><button class="btn" data-do="stay">Stay</button><button class="btn main" data-do="go">Head home</button></div>', { stay: closeSheet, go: () => { closeSheet(); finishQuest(false); } });
 });
 
 /* ---------- walking + collecting ---------- */
@@ -315,7 +318,8 @@ async function arriveExit() {
   q.done = true; sfx('win'); const [mx, my] = cellMid(q.px, q.py); burst(mx, my, 40, 46, { kind: 'star', v: 220, size: 7, life: 1.1 }); burst(mx, my, 20, 280, { v: 160 });
   // Bright finish: sparks still unspent shower up as stardust
   const spare = q.lits.reduce((n, f) => n + f.sp, 0);
-  if (spare) { for (const f of q.lits) if (f.sp) burst(q.ox + (f.x + 0.5) * q.ts, q.oy + (f.y + 0.4) * q.ts, 6 * f.sp, f.L.hue, { kind: 'star', v: 150, size: 5, g: -120, life: 1.2 }); floatText(mx, my - 26, 'Bright finish +' + spare * BRIGHT * (farWay(q) ? 2 : 1) + ' stardust', '#ffe6a0'); }
+  if (spare && q.road) floatText(mx, my - 26, 'Sparks carry on: ' + spare, '#ffe6a0');
+  else if (spare) { for (const f of q.lits) if (f.sp) burst(q.ox + (f.x + 0.5) * q.ts, q.oy + (f.y + 0.4) * q.ts, 6 * f.sp, f.L.hue, { kind: 'star', v: 150, size: 5, g: -120, life: 1.2 }); floatText(mx, my - 26, 'Bright finish +' + spare * BRIGHT * (farWay(q) ? 2 : 1) + ' stardust', '#ffe6a0'); }
   await anim(0.9, u => { q.petHop = Math.sin(u * Math.PI * 3) * 0.2; }); if (Q === q) finishQuest(true);
 }
 
@@ -596,6 +600,7 @@ function openPlate(prev) {
 
 /* ---------- going home ---------- */
 function finishQuest(success) {
+  if (Q.road) { roadFinish(success); return; }   // a world of the long road leads to a camp, not home (4.4.33)
   const q = Q, p = S.pet, lines = []; let dust = q.loot.dust + q.loot.shards * 3 + (success ? (q.rare ? 30 : 15) : 0); if (!success) dust = Math.floor(dust / 2);
   if (q.potDust) dust += q.potDust;
   if (success && q.lostKid) { dust += LOST_DUST; S.j.lostHome = (S.j.lostHome || 0) + 1; lines.push('The lost ' + KINDS[q.lostKid].species + ' found its way home: ' + LOST_DUST + ' stardust.'); }

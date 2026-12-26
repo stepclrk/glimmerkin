@@ -40,6 +40,7 @@ function afterLoad() {
   if (S.pet.since) for (const k of Object.values(LEVER_KEY)) if (S.pet.since.q[k] === undefined) S.pet.since.q[k] = leverNow(k);   // later circles (4.2.6) count trials and games from now
   circlesOpen();   // the forms of the circles open to this nest, into FORMS
   checkCrest();   // a family that already had all six forms gets the crest's gift, and the moment at start-up
+  if (!S.road || typeof S.road !== 'object') S.road = { best: 0, runs: 0, worlds: 0 };   // the long road (4.4.33)
   S.j.bonus = S.j.bonus || {}; S.j.toolTold = S.j.toolTold || {}; S.j.lockTold = S.j.lockTold || {}; S.sky = S.sky || []; S.j.games = S.j.games || {}; S.j.trials = S.j.trials || { tried: 0, won: 0, kinds: {} }; S.j.moveTold = S.j.moveTold || {}; S.j.twoTold = S.j.twoTold || 0; S.j.weatherTold = S.j.weatherTold || {}; S.j.crossTold = S.j.crossTold || {}; if (S.pot === undefined) S.pot = null; if (S.fair === undefined) S.fair = null; if (S.place === undefined) S.place = null; if (S.rooms === undefined) S.rooms = null; S.j.lostHome = S.j.lostHome || 0; if (S.gask === undefined) S.gask = null; playDefaults(); BW = null; partyLittles(); const away = tickStats(); ensureLittleWish(); ensureGameAsk(); rollPortals(); ensureWish(); checkHeir(false); Q = null; GA = null; VL = null; $('#q-bag').hidden = false; scene = 'home'; closeSheet(); setSceneUI(); rebuildHome(); updateHud(); return away;
 }
 function start(data) {

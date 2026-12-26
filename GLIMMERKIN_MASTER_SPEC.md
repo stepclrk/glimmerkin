@@ -2800,6 +2800,65 @@ of the maze, the room count and the fire, then plays it through like any world. 
 the unlock at thirteen, how often one is offered and never two, the card, three great worlds' outlines, size, view, map
 and fire, a tap in the open air, and one finished through its portal.
 
+### 4.4.33 The long road
+
+Added 26 December 2026 (the owner's pick from an ideas round on new kinds of play), in `src/road.js`: a run of worlds,
+one after another, for as long as the party can keep going. It is the first part of the game where how well sparks are
+spent decides how far a player gets, and it keeps a record to beat. Nothing at home is ever lost on it.
+
+**Opening and setting out.** The long road opens after the eighteenth finished quest (an unlock sheet, "The long road";
+What's new, news version 99). From then Where to?'s Other places has a tile for it, saying the best walk so far or "Not
+walked yet". The tile opens a sheet that says how the road works, shows the best walk, the number of walks and the
+worlds walked in all, and the party as chosen in Where to? Set out is greyed out, saying why, with no little in the
+party or under 25 Rest. Setting out costs 25 Rest once for the whole walk, and wakes a sleeping Glimmerkin that has it.
+
+**The worlds.** Each world is an ordinary generated world (`genWorld`, through `questWorld`), checked finishable like
+any other, from numbers of the walk's own (`ROAD.seed`), so no two walks match: two nooks, then three vales, then realms
+for as long as the walk goes, from the sixth world on. A world type never comes twice in a row. Once shaped worlds have
+opened (4.4.30), vales and realms take a shape on the same odds as a portal (`rollShape`). World rules, weather, things
+that move, two ways out and crossings come as they would on any quest. A road's world has no egg, no gifts, no secret
+door, vault, puzzle, keepsake place, trial or journey errand, so the walk is about getting through. The top of the
+quest says "Long road, world N".
+
+**Sparks carry on.** The first world starts as a quest does: every little full, with an extra spark for high Joy, a full
+decoration set or the lantern tower, and a Rally if Belly is 60 or more. After that nothing is refilled: each little starts
+the next world with the sparks it finished the last with, plus 2 (`ROAD_TOPUP`), up to the most it can carry. There is
+no Rally on later worlds unless a camp gave a Rally horn, and no bright finish: the sparks are what goes on. The first
+world says so in a toast, and each later one says how many sparks the littles carry between them. When nobody has a
+spark and no Rally is waiting, the hint at the top says so: find a way round, or Leave.
+
+**The camp.** Stepping through a world's portal leads to a camp, not home. Its sheet shows each little's sparks, says
+what comes back at the next world and how big that world is, and offers three gifts for the road, rolled from the
+walk's numbers. It has to be answered: tapping outside it, its close button and the back button do nothing. Choosing a
+gift sets off into the next world at once. Head home ends the walk there. The gifts (`ROAD_BOONS`):
+
+| Gift | What it does |
+| --- | --- |
+| Berry snack | Every little starts the next world with 2 more sparks |
+| Bigger lanterns | Every little can carry one more spark for the rest of the walk, and starts the next world with it. Offered at most twice |
+| Rally horn | One Rally in the next world, whatever the Belly |
+| (Kind) courage | Every little of one kind in the party, picked by the walk's numbers, starts the next world with 3 more sparks |
+| Stardust purse | 25 stardust, kept however the walk ends |
+| A short way | The next world is one size smaller. Not offered before a nook |
+| Steady pace | From now on 3 sparks come back between worlds, not 2. Offered once |
+
+**What it pays.** Each world finished pays what a quest's world would (its stardust, 3 for every star shard and 15 for
+finishing) and 4 more for every step along the road (`ROAD_STEP`: 4 for the first world, 20 for the fifth), held until
+the walk ends. Berries go to the pantry as they are found. Littles gain experience for every world as on a quest. A walk
+ends from a camp, keeping everything, or by Leave in a world part way, which says "The road ends here" and keeps
+everything the road has given and half the stardust found in that world. A walk that goes further than the best before
+it pays 20 stardust more (`ROAD_BEST`; not on the first walk). The Glimmerkin's Joy rises by 12 when at least one world
+was walked, and Belly falls by 10, once for the walk. A road's worlds do not count as quests: not towards the journey,
+wishes, unlocks or today's world. They do count as visits to their world types.
+
+**The record.** The save keeps `road` (`best`, the most worlds in one walk; `runs`, the walks; `worlds`, the worlds
+walked in all). The journal's Worlds and glooms page has a line for it. Like a quest, a walk in progress is not kept if
+the page is closed.
+
+**Checks.** `test/road.py` checks, in a browser, nothing before the eighteenth quest, the unlock sheet and the tile, the
+Rest taken once, sparks carried on with the top-up and the gift chosen, the camp that cannot be closed without an answer,
+the hint with no sparks, heading home part way, a walk ended from a camp with the new best, the journal and an older save.
+
 ### 4.6 The save document
 
 The whole game state for one player is a single JSON object, `S` in `src/game.js`, of a few kilobytes. It
@@ -2812,7 +2871,7 @@ there, `built` the nest pieces built, `order` this journey's regions in order, `
 version shown), `today` (today's world: `day`, `done`), `j.days` (days today's world was finished), `advent` (December's gifts:
 `y`, `got`), `j.gifts` (gifts opened), `j.frost` (frostberries eaten), and on an egg `kinds`, `from` and `pair`
 (a friends' egg, with `pair` on the little it hatches and on its `away` entry) with `j.feggs` (friends' eggs laid), `j.rules` (visits made while a world's rule applied, by world type) and `j.bonus`
-(visits to each bonus world), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`, `seeds`). For things that move (4.4.19) `j.moveTold` and `j.lostHome`. For two ways out (4.4.20) `j.twoTold`. For weather (4.4.21) `j.weatherTold`. For the cooking pot (4.3.4) `pot`. For rooms of the nest (4.3.7) `rooms`. For village builds (4.4.22) `village.builds`, `village.used` and `village.made`. For evenings at the fire (4.4.27) `village.sang` and `j.songs`. For the glooms' cottage (4.4.28) `village.gloomsTold`. For rain showers (4.4.23) `garden.rainFrom` and `garden.rainTold`. For the pond (4.4.26) `garden.dive`, `garden.frogs` and `j.dives`. For things put where you like (4.3.6) `place` and each keepsake's `a`. For the Saturday fair (4.4.24) `fair` and `j.fairs`, and for the flower show (4.4.25) `j.shown`. For neighbours (4.4.29) `j.visits`, `j.sent`, `j.got`, `j.marks`, `j.sleeps`, `nbh` (hearts last told, by neighbour), `j.filled` (requests filled by a neighbour's gift), `from` on a picture (the neighbour who sent it), `sleep` (a sleepover asked for or away: `id`, `to`, `name`, `state`, with `lid` while asked and `l` and `back` while away; null otherwise) and `met` on a little.
+(visits to each bonus world), `road` (the long road's record: `best`, `runs`, `worlds`, 4.4.33), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`, `seeds`). For things that move (4.4.19) `j.moveTold` and `j.lostHome`. For two ways out (4.4.20) `j.twoTold`. For weather (4.4.21) `j.weatherTold`. For the cooking pot (4.3.4) `pot`. For rooms of the nest (4.3.7) `rooms`. For village builds (4.4.22) `village.builds`, `village.used` and `village.made`. For evenings at the fire (4.4.27) `village.sang` and `j.songs`. For the glooms' cottage (4.4.28) `village.gloomsTold`. For rain showers (4.4.23) `garden.rainFrom` and `garden.rainTold`. For the pond (4.4.26) `garden.dive`, `garden.frogs` and `j.dives`. For things put where you like (4.3.6) `place` and each keepsake's `a`. For the Saturday fair (4.4.24) `fair` and `j.fairs`, and for the flower show (4.4.25) `j.shown`. For neighbours (4.4.29) `j.visits`, `j.sent`, `j.got`, `j.marks`, `j.sleeps`, `nbh` (hearts last told, by neighbour), `j.filled` (requests filled by a neighbour's gift), `from` on a picture (the neighbour who sent it), `sleep` (a sleepover asked for or away: `id`, `to`, `name`, `state`, with `lid` while asked and `l` and `back` while away; null otherwise) and `met` on a little.
 
 Loading and storing happens in one place: `loadLocal`, `saveLocal`, `save`, `initCloud` and `pushCloud`. That
 is the only part of the game the hosted version changes. The rule it applies stays the same: the newer of
