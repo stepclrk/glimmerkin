@@ -152,17 +152,55 @@ const giftWords = a => (a.n > 1 ? ['two', 'three'][a.n - 2] + ' ' : 'a ') + thin
 
 /* ---------- pictures arriving ---------- */
 /* Adds every picture that is due (one each PIC_GAP after leaving, up to AWAY_PICS), and at the nest, with nothing else
-   open, shows the oldest one not yet seen. */
+   open, tells of the unseen ones once: one picture opens on its own, two or more come as one notice that opens the post. */
 function adventureMail() {
   if (!S.away || !S.away.length) return; const now = Date.now(); let added = false;
   for (const a of S.away) { const due = Math.min(AWAY_PICS, Math.floor((now - a.left) / PIC_GAP)); while (a.pics.length < due) { const n = a.pics.length; a.pics.push({ at: a.left + (n + 1) * PIC_GAP, s: ((a.seed * 31 + (n + 1) * 977) >>> 0) % 2147483646, nu: 1 }); added = true; } }
   if (added) save();
   if (scene !== 'home' || !ui.sheet.hidden || home.carry || home.snap) return;
-  for (let i = 0; i < S.away.length; i++) { const n = S.away[i].pics.findIndex(p => p.nu); if (n >= 0) { openArrived(i, n); return; } }
+  const fresh = unseenPics(); if (!fresh.length) return;
+  if (fresh.length === 1) openArrived(fresh[0].i, fresh[0].n); else openPostNotice(fresh);
+}
+/* Every unseen picture, oldest first, as { i, n }: S.away[i].pics[n]. */
+function unseenPics() {
+  const out = []; S.away.forEach((a, i) => a.pics.forEach((p, n) => { if (p.nu) out.push({ i, n, at: p.at }); }));
+  return out.sort((x, y) => x.at - y.at);
 }
 function openArrived(i, n) {
   const a = S.away[i], p = a.pics[n]; delete p.nu; save(); sfx('tinkle');
-  openSheet('<h2>A picture from ' + esc(a.name) + '</h2>' + selfieBody(i, n) + '<p class="dim">It went into the journal, under Away on adventures.</p><div class="btns">' + KEEP_BTN + '<button class="btn main" data-do="ok">Lovely</button></div>', { ok: () => { closeSheet(); adventureMail(); }, keep: () => keepSelfie(i, n) });
+  openSheet('<h2>A picture from ' + esc(a.name) + '</h2>' + selfieBody(i, n) + '<p class="dim">It went into the journal, under Away on adventures.</p><div class="btns">' + KEEP_BTN + '<button class="btn main" data-do="ok">Lovely</button></div>', { ok: closeSheet, keep: () => keepSelfie(i, n) });
+}
+/* "Who sent them", in words: "Pip", "Pip and Mo", "Pip, Mo and Lux", or "Pip, Mo, Lux and 2 more". */
+function senderWords(list) {
+  const names = [...new Set(list.map(x => S.away[x.i].name))], k = names.length;
+  return k > 3 ? names.slice(0, 3).join(', ') + ' and ' + (k - 3) + ' more' : k > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[k - 1] : names[0];
+}
+/* Two or more pictures at once: one notice, with the post bag and who they are from. Either button counts them as told,
+   so the notice never comes back for the same pictures; they stay in the journal and under Away on adventures. */
+function openPostNotice(list) {
+  for (const x of list) delete S.away[x.i].pics[x.n].nu; save(); sfx('tinkle');
+  openSheet('<h2>Post from your littles</h2><canvas data-ic="post:bag" data-size="120" data-w="160" style="display:block;margin:0 auto"></canvas><p style="margin-top:12px">' + list.length + ' pictures have come from ' + esc(senderWords(list)) + ', away on their adventures.</p><div class="btns"><button class="btn" data-do="later">Later</button><button class="btn main" data-do="see">See them all</button></div>', { later: closeSheet, see: () => openPost(list) });
+}
+/* The post: the pictures from one notice, each little's together, every one opening large with a way back here. */
+function openPost(list) {
+  const by = []; for (const x of list) { let g = by.find(b => b.i === x.i); if (!g) by.push(g = { i: x.i, ns: [] }); g.ns.push(x.n); }
+  const back = () => openPost(list);
+  openSheet('<h2>The post</h2><p class="dim">' + list.length + ' new pictures. Tap one to see it large or save it. They are all kept in the journal, under Away on adventures.</p>' +
+    by.map(g => { const a = S.away[g.i]; return '<h3>' + esc(a.name) + ' · ' + g.ns.length + (g.ns.length > 1 ? ' pictures' : ' picture') + '</h3><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:8px 0 12px">' + g.ns.map(n => '<button class="card" data-do="selfie" data-i="' + g.i + '" data-n="' + n + '" style="display:grid;gap:4px;padding:6px;justify-items:center" aria-label="' + esc(a.name) + '\'s picture from day ' + (n + 1) * 10 + '"><canvas data-ic="away:' + g.i + ':' + n + '" data-size="84" data-w="84" style="border-radius:8px"></canvas><small>Day ' + (n + 1) * 10 + '</small></button>').join('') + '</div>'; }).join('') +
+    '<div class="btns"><button class="btn main" data-do="ok">Lovely</button></div>', { ok: closeSheet, selfie: d => openSelfie(+d.i, +d.n, back, 'Back to the post') });
+}
+/* The post bag on the notice: a satchel with envelopes and a picture peeking out. */
+function drawPostBag(c, w, h) {
+  const cx = w / 2, by = h * 0.42, bw = w * 0.62, bh = h * 0.5;
+  c.save(); c.lineJoin = 'round'; c.lineCap = 'round';
+  c.strokeStyle = '#7a4a2a'; c.lineWidth = h * 0.05; c.beginPath(); c.moveTo(cx - bw * 0.42, by + 2); c.quadraticCurveTo(cx, -h * 0.05, cx + bw * 0.42, by + 2); c.stroke();
+  const env = (x, y, r, col) => { c.save(); c.translate(x, y); c.rotate(r); c.fillStyle = col; c.strokeStyle = 'rgba(80,60,40,.45)'; c.lineWidth = 1.5; c.fillRect(-w * 0.13, -h * 0.13, w * 0.26, h * 0.2); c.strokeRect(-w * 0.13, -h * 0.13, w * 0.26, h * 0.2); c.beginPath(); c.moveTo(-w * 0.13, -h * 0.13); c.lineTo(0, -h * 0.02); c.lineTo(w * 0.13, -h * 0.13); c.stroke(); c.restore(); };
+  env(cx - w * 0.12, by + h * 0.02, -0.25, '#fff6e0'); env(cx + w * 0.13, by, 0.22, '#ffe3ec');
+  c.save(); c.translate(cx, by - h * 0.02); c.rotate(0.05); c.fillStyle = '#fff'; c.fillRect(-w * 0.1, -h * 0.16, w * 0.2, h * 0.2); const g = c.createLinearGradient(0, -h * 0.14, 0, h * 0.02); g.addColorStop(0, '#7cc3ff'); g.addColorStop(1, '#d8f0ff'); c.fillStyle = g; c.fillRect(-w * 0.085, -h * 0.145, w * 0.17, h * 0.15); c.fillStyle = '#6fbf73'; c.beginPath(); c.moveTo(-w * 0.085, h * 0.005); c.lineTo(-w * 0.02, -h * 0.07); c.lineTo(w * 0.04, -h * 0.02); c.lineTo(w * 0.085, -h * 0.06); c.lineTo(w * 0.085, h * 0.005); c.fill(); c.restore();
+  c.fillStyle = '#c98a4b'; c.strokeStyle = '#7a4a2a'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(cx - bw / 2, by); c.lineTo(cx + bw / 2, by); c.lineTo(cx + bw * 0.46, by + bh); c.quadraticCurveTo(cx, by + bh * 1.08, cx - bw * 0.46, by + bh); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#b5773c'; c.beginPath(); c.moveTo(cx - bw / 2, by); c.lineTo(cx + bw / 2, by); c.lineTo(cx + bw * 0.44, by + bh * 0.42); c.quadraticCurveTo(cx, by + bh * 0.55, cx - bw * 0.44, by + bh * 0.42); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle = '#ffd36b'; c.strokeStyle = '#a8772a'; c.beginPath(); c.arc(cx, by + bh * 0.46, h * 0.045, 0, TAU); c.fill(); c.stroke();
+  c.restore();
 }
 /* Saves a selfie to the phone (src/keep.js), as large as it shows on its sheet times four. */
 function keepSelfie(i, n) { const a = S.away[i], p = a && a.pics[n]; if (p) keepPicture((c, w, h) => drawSelfie(c, w, h, a, p.s), 300, 300, a.name, p.at); }
@@ -170,10 +208,10 @@ function selfieBody(i, n) {
   const a = S.away[i], sc = picScene(a.pics[n].s), day = (n + 1) * PIC_GAP / 86400000;
   return '<canvas data-ic="away:' + i + ':' + n + '" data-size="300" data-w="300" style="border-radius:14px;max-width:100%;display:block;margin:0 auto"></canvas><p style="margin-top:12px"><b>' + esc(a.name) + '</b> at ' + esc(sc.name) + ', on day ' + day + ' of its adventure.' + (sc.friend >= 0 ? ' A ' + esc(VISITORS[sc.friend].name.toLowerCase()) + ' wanted to be in it too.' : '') + (n === AWAY_PICS - 1 ? ' ' + esc(a.name) + ' has found somewhere lovely to stay, and this is its last picture.' : '') + '</p>';
 }
-// `back` is where its button goes: the journal, or the list of littles away (from Littles).
-function openSelfie(i, n, back) {
+// `back` is where its button goes: the journal, the list of littles away (from Littles) or the post, with `label` its words.
+function openSelfie(i, n, back, label) {
   if (!S.away[i] || !S.away[i].pics[n]) return; delete S.away[i].pics[n].nu;
-  openSheet('<h2>' + esc(S.away[i].name) + '\'s adventure</h2>' + selfieBody(i, n) + '<div class="btns">' + KEEP_BTN + '<button class="btn main" data-do="back">' + (back ? 'Back to the list' : 'Back to the journal') + '</button></div>', { back: back || (() => openJournal('pictures')), keep: () => keepSelfie(i, n) });
+  openSheet('<h2>' + esc(S.away[i].name) + '\'s adventure</h2>' + selfieBody(i, n) + '<div class="btns">' + KEEP_BTN + '<button class="btn main" data-do="back">' + (label || (back ? 'Back to the list' : 'Back to the journal')) + '</button></div>', { back: back || (() => openJournal('pictures')), keep: () => keepSelfie(i, n) });
 }
 /* When the next picture comes, in words: "Next picture in 3 days", or none once the last has come. */
 function nextPicLine(a) {

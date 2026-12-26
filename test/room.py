@@ -120,10 +120,10 @@ async def main():
         await do('go'); await page.wait_for_timeout(300); await page.screenshot(path=SHOTS + '/room7_sendoff.png')
         off = rec('set off', {'sheet': await ev(SHEET), 'away': await ev("S.away.map(a => a.name)"), 'nest': await ev("S.littles.length"), 'n0': n0, 'gift': await ev("[S.away[0].gift, S.away[0].n, S.tools]"), 'charm back': await ev("S.charms.clover"), 'party': await ev("S.party.includes(%s)" % json.dumps(gleam)), 'asks now': await ev("adventureAsker() && adventureAsker().name")})
         rec('let go', {'young': young, 'stay': stay, 'full': full, 'ask': ask, 'asked': asked[:80]})
-        # pictures: none before day 10, one each 10 days, up to 10, and the first unseen one is shown at the nest
+        # pictures: none before day 10, one each 10 days, up to 10; at the nest one unseen picture opens on its own
         await ev("closeSheet()")
         pics0 = await ev("(() => { S.away[0].left = Date.now() - 9 * 86400000; adventureMail(); return { n: S.away[0].pics.length, open: !ui.sheet.hidden }; })()")
-        await ev("S.away[0].left = Date.now() - 25 * 86400000; adventureMail()"); await page.wait_for_timeout(300); await page.screenshot(path=SHOTS + '/room8_picture.png')
+        await ev("S.away[0].left = Date.now() - 15 * 86400000; adventureMail()"); await page.wait_for_timeout(300); await page.screenshot(path=SHOTS + '/room8_picture.png')
         pics1 = {'n': await ev("S.away[0].pics.length"), 'sheet': await ev(SHEET), 'unseen': await ev("S.away[0].pics.filter(p => p.nu).length")}
         # the picture as it arrives saves to the phone: a download here, the share sheet on an iPhone
         async with page.expect_download() as dl:
@@ -134,7 +134,18 @@ async def main():
         kept = rec('selfie kept', {'name': d.suggested_filename, 'png': head[:8] == b'\x89PNG\r\n\x1a\n', 'w': int.from_bytes(head[16:20], 'big'), 'h': int.from_bytes(head[20:24], 'big'), 'shared': shared, 'still': await ev(SHEET)})
         await do('ok'); await page.wait_for_timeout(200); pics2 = {'sheet': await ev(SHEET), 'unseen': await ev("S.away[0].pics.filter(p => p.nu).length")}
         await ev("closeSheet()"); same = await ev("(() => { const a = S.away[0], b = a.pics.map(p => p.s); a.pics = []; a.left -= 0; adventureMail(); closeSheet(); return JSON.stringify(b) === JSON.stringify(a.pics.map(p => p.s)); })()")
-        cap = await ev("(() => { S.away[0].left = Date.now() - 400 * 86400000; adventureMail(); closeSheet(); S.away[0].pics.forEach(p => delete p.nu); return S.away[0].pics.length; })()")
+        # two or more at once: one notice, then the post with them all, each opening large and coming back to the post
+        await ev("S.away[0].left = Date.now() - 45 * 86400000; adventureMail()"); await page.wait_for_timeout(300); await page.screenshot(path=SHOTS + '/room8b_post_notice.png')
+        note = {'h2': await ev("ui.sheet.querySelector('h2').textContent"), 'sheet': await ev(SHEET), 'n': await ev("S.away[0].pics.length"), 'unseen': await ev("S.away[0].pics.filter(p => p.nu).length")}
+        await do('see'); await page.wait_for_timeout(300); await page.screenshot(path=SHOTS + '/room8c_post.png')
+        post = {'h2': await ev("ui.sheet.querySelector('h2').textContent"), 'sheet': await ev(SHEET), 'pics': await ev("ui.sheet.querySelectorAll('[data-do=selfie]').length")}
+        await do('selfie', i=0, n=2); post['one'] = await ev(SHEET); post['label'] = await ev("ui.sheet.querySelector('[data-do=back]').textContent")
+        await do('back'); post['back'] = await ev("ui.sheet.querySelector('h2').textContent")
+        await do('ok'); await ev("adventureMail()"); post['again'] = await ev(SHEET)
+        # "Later" counts them as told too, so the notice does not come back
+        cap = await ev("(() => { S.away[0].left = Date.now() - 400 * 86400000; adventureMail(); return S.away[0].pics.length; })()")
+        later = {'h2': await ev("ui.sheet.querySelector('h2').textContent"), 'sheet': await ev(SHEET)}
+        await do('later'); await ev("adventureMail()"); later['again'] = await ev(SHEET); later['unseen'] = await ev("S.away[0].pics.filter(p => p.nu).length")
         await ev("openJournal()"); await page.wait_for_timeout(300); jt = await ev(SHEET)
         await ev("document.querySelector('#sheet [data-do=away]') || ui.sheet.querySelector('h3')")
         await page.evaluate("(() => { journalGo('pictures'); const h = [...document.querySelectorAll('#sheet h3')].find(e => e.textContent.startsWith('Away')); h.scrollIntoView(); })()"); await page.wait_for_timeout(150)
@@ -152,7 +163,8 @@ async def main():
         await do('back'); toL = await ev("ui.sheet.querySelector('h2').textContent")
         await ev("closeSheet(); S.away.pop()")
         away = rec('away list', {'card': card, 'list': lst, 'selfie': sel[:60], 'back': back, 'to littles': toL})
-        rec('pictures', {'early': pics0, 'two': pics1, 'next': pics2, 'same seeds': same, 'cap': cap, 'one': one[:120]})
+        rec('pictures', {'early': pics0, 'first': pics1, 'next': pics2, 'same seeds': same, 'cap': cap, 'one': one[:120]})
+        rec('post', {'notice': note, 'post': post, 'later': later})
         # every picture draws without trouble, all eight places and four times among them
         kinds = await ev("(() => { const seen = new Set(), times = new Set(); const cv = document.createElement('canvas'); cv.width = cv.height = 120; const c = cv.getContext('2d'); for (let s = 1; s < 400; s++) { const sc = picScene(s); seen.add(sc.place); times.add(sc.time); drawSelfie(c, 120, 120, S.away[0], s); } return [seen.size, times.size]; })()")
 
@@ -182,7 +194,9 @@ async def main():
         ('stay a while longer', 'Maybe another day' in stay['toast'] and stay['no'] and stay['still'] and full['asker'] is None),
         ('a full nest: a bubble asks', ask['asker'] == 'Gleam' and ask['bubble'] and 'Let Gleam go' in asked),
         ('setting off', "I'm going on an adventure!" in off['sheet'] and 'Wave goodbye' in off['sheet'] and off['away'] == ['Gleam'] and off['nest'] == off['n0'] - 1 and off['gift'][2].get(off['gift'][0].split(':')[1]) == 2 and off['charm back'] == 1 and not off['party'] and off['asks now'] is None),
-        ('pictures every 10 days', pics0['n'] == 0 and not pics0['open'] and pics1['n'] == 2 and 'A picture from Gleam' in pics1['sheet'] and 'day 10 of its adventure' in pics1['sheet'] and pics1['unseen'] == 1 and 'day 20' in pics2['sheet'] and pics2['unseen'] == 0),
+        ('pictures every 10 days', pics0['n'] == 0 and not pics0['open'] and pics1['n'] == 1 and 'A picture from Gleam' in pics1['sheet'] and 'day 10 of its adventure' in pics1['sheet'] and pics1['unseen'] == 0 and pics2['sheet'] == '' and pics2['unseen'] == 0),
+        ('several pictures at once come as one notice, opening the post', note['h2'] == 'Post from your littles' and note['n'] == 4 and '3 pictures have come from Gleam' in note['sheet'] and note['unseen'] == 0 and post['h2'] == 'The post' and post['pics'] == 3 and 'Day 20' in post['sheet'] and 'Day 40' in post['sheet'] and 'day 30 of its adventure' in post['one'] and post['label'] == 'Back to the post' and post['back'] == 'The post' and post['again'] == ''),
+        ('"Later" on the notice keeps it from coming back', later['h2'] == 'Post from your littles' and '6 pictures' in later['sheet'] and later['again'] == '' and later['unseen'] == 0),
         ('pictures are the same each time, and stop at 10', same and cap == 10),
         ('the journal keeps them', 'Away on adventures · 1' in jt and '10 pictures' in jt and 'Day 30' in one or 'day 30' in one),
         ('eight places, four times', kinds == [8, 4]),
