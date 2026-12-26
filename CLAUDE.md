@@ -60,6 +60,7 @@ python3 test/shift.py       # browser: learning more forms: counting since the l
 python3 test/circle.py      # browser: circle one: Moonwhisker, Stormmane and Hearthkeeper, their quests, the Prismheart for all under the crest, all ten
 python3 test/hall.py        # browser: rewards for forms and the hall: stardust for a new form, the bunting, the nook's wall and its sheet, the crest gem, the circle sash
 python3 test/circles.py     # browser: circles after the first: circle two opening, its forms in the compass, learning and wearing one, the next circle
+python3 test/perks.py       # browser: gifts from forms: what each gives in the compass, the gift after a quest in its world, the quest forms', later forms'
 python3 test/wardrobe.py    # browser: dressing up: the wardrobe, wearing, the trader's costumes, hats on a busy head, the elder
 python3 test/room.py        # browser: more room: the burrow, moving littles and eggs, swapping eggs, adventures and their pictures
 python3 test/cloud.py       # browser: account-save behaviour against a stand-in for the Claude store
