@@ -66,7 +66,7 @@ async def main():
           bed: S.garden.beds[2] && S.garden.beds[2].el, garden: gardenSeed() === window.__before.garden, soils: JSON.stringify(gardenMap(0).soils) === window.__before.soils,
           quarter: quarterOpen(5), order: S.reg.order && S.reg.order.join() === journeyOrder(S.pet.seed).join() && S.reg.order[0] === 'mossroot', quarters: S.reg.quarters.join() === JOURNEY_FIXED.join(), unlocked: unlocked('family'), hud: document.getElementById('stage-tag').textContent, sheet: document.querySelector('#sheet h2').textContent })"""))
         await ev("closeSheet(); S.quests = 15")   # before the rooms of the nest open, the elder rests at the nest itself
-        await page.wait_for_function("home.elder && home.elder.x > 0 && !home.elder.nook")
+        await page.wait_for_function("home.elder && !home.elder.nook && Math.hypot(home.elder.x - elderSpot(home).x, home.elder.y - elderSpot(home).y) < 2")   # it glides there from the nook's chair
         await page.wait_for_timeout(600)
         await page.screenshot(path=SHOTS + '/f4_elder.png')
         # the elder can be tapped and stroked
