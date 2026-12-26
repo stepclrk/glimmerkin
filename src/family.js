@@ -123,7 +123,7 @@ const CREST_DUST = 300;
 /* The family oldest first, the Glimmerkin last, with the one that first brought each form home. */
 function crestFirsts() {
   const fam = S.elders.map((e, i) => ({ name: e.name, forms: formsOf(e), ic: 'elder:' + i })).concat([{ name: S.pet.name, forms: formsOf(S.pet), ic: 'kin' }]), out = {};
-  for (const f of fam) for (const form of f.forms) if (!out[form]) out[form] = { name: f.name, form, ic: f.ic };
+  for (const f of fam) for (const form of f.forms) if (!out[form]) out[form] = { name: f.name, form, ic: f.ic === 'kin' ? 'form:' + form : 'elderform:' + f.ic.split(':')[1] + ':' + form };   // drawn in the form it brought
   return out;
 }
 /* Earned once, the moment the sixth form arrives, or at load for a family that already had all six. */
@@ -147,15 +147,16 @@ function openCrest(first) {
   openSheet(first
     ? '<h2>The whole family</h2><p>With ' + esc(cr.by) + ' a ' + FORMS[cr.form].name + ', your family has had every one of the six Mythic forms. The six-form crest now hangs over the nest.</p>' + grid +
       '<div class="card"><canvas data-ic="thing:wear:circlet" data-size="52"></canvas><div class="tx"><strong>A gift from the elders</strong><small>' + CREST_DUST + ' stardust, and the six-form circlet for the wardrobe: a gold band with a light of every form.</small></div></div>' +
-      '<p class="dim">Tap the crest at any time to see who brought each form home. From now on every Glimmerkin can reach a seventh form, the Prismheart, by eating every kind of berry evenly and visiting every world type.</p><div class="btns"><button class="btn main" data-do="ok">Wonderful</button></div>'
+      '<p class="dim">Tap the crest at any time to see who brought each form home, or visit the hall of forms in the sleeping nook. From now on every Glimmerkin can reach a seventh form, the Prismheart, by eating every kind of berry evenly and visiting every world type.</p><div class="btns"><button class="btn main" data-do="ok">Wonderful</button></div>'
     : '<h2>The six-form crest</h2><p class="dim">Each form, and the Glimmerkin who first brought it home.' + (cr.at ? ' The family finished the set on ' + longDate(cr.at) + ', when ' + esc(cr.by) + ' became a ' + FORMS[cr.form].name + '.' : '') + '</p>' + grid +
-      '<div class="btns"><button class="btn main" data-do="ok">Close</button></div>', { ok: closeSheet });
+      '<div class="btns"><button class="btn" data-do="hall">The hall of forms</button><button class="btn main" data-do="ok">Close</button></div>', { ok: closeSheet, hall: () => openHall({ label: 'Back to the crest', go: () => openCrest(false) }) });
 }
 /* The six-form crest hangs above the nest once the family has had every Mythic form. Tap it to open its sheet. */
 /* The crest as a small ring, for the top panel. */
 function drawCrestRing(c, x, y, r) {
   c.strokeStyle = 'rgba(255,215,102,.9)'; c.lineWidth = Math.max(1.2, r * 0.18); c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke();
   ELS.forEach((el, i) => { const a = -Math.PI / 2 + i * TAU / 6, gx = x + Math.cos(a) * r, gy = y + Math.sin(a) * r; c.fillStyle = hsl(EL_HUE[el], 90, 70); c.beginPath(); c.arc(gx, gy, r * 0.32, 0, TAU); c.fill(); });
+  if ((S.circles || []).length) { glow(c, x, y, r * 0.9, 50, 100, 80, 0.5); c.fillStyle = '#fff6d0'; c.beginPath(); c.moveTo(x, y - r * 0.45); c.lineTo(x + r * 0.32, y); c.lineTo(x, y + r * 0.45); c.lineTo(x - r * 0.32, y); c.closePath(); c.fill(); }   // a gem for each completed circle (4.2.5)
 }
 /* A star on a nest piece for each later generation that beat its region's heart again. */
 function drawPieceStars(c, cx, ny, nrx, nry, bs) {

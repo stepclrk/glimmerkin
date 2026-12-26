@@ -217,6 +217,7 @@ function drawNook(c, H, dt) {
     c.strokeStyle = hsl(hue, 45, 30); c.lineWidth = 1.5; c.beginPath(); c.moveTo(L, y0); c.quadraticCurveTo(M, y0 + sag * 2, R, y0); c.stroke();
     H.nookHits.push({ x: M, y: y0 + sag * 0.5, rx: hw * 0.45, ry: sag * 1.4 + ss * 0.4, i, id: f ? f.l.id : null });
   }
+  H.hallHit = null; drawHallWall(c, H, (rows[0] + hw * 0.27 + rows[1] - hw * 0.34) / 2 - Math.min(28, VW / 12) * 0.62, A);   // the hall of forms (4.2.5)
   if (!ls.length) roomText(c, 'Littles who are resting come here to nap now and then.', VW / 2, A.bot - A.h * 0.05, 12);
   drawElderChair(c, H, A, dt);   // the elder's own chair (4.3.12)
   if (night > 0.5) { c.fillStyle = 'rgba(8,5,26,' + (0.25 * night).toFixed(2) + ')'; c.fillRect(0, 0, VW, VH); }
@@ -251,6 +252,7 @@ function roomTap(pt) {
     else if (h.k === 'lit') { const f = litOf(h.id); if (!f) return; f.moodT = 1.2; sfx('chirp'); burst(pt.x, pt.y - 20, 8, 330, { kind: 'heart', v: 80, size: 4, life: 0.9 }); toast(f.l.name + ' is tidying the shelves.', 2200); }
     return;
   }
+  const hh = H.hallHit; if (hh && pt.x >= hh.x && pt.x <= hh.x + hh.w && pt.y >= hh.y && pt.y <= hh.y + hh.h) { sfx('chirp'); openHall(); return; }
   const ch = H.elderChair; if (ch && ((pt.x - ch.x) / ch.rx) ** 2 + ((pt.y - ch.y) / ch.ry) ** 2 < 1) { elderTap(); burst(pt.x, pt.y - 20, 8, 330, { kind: 'heart', v: 70, size: 4, life: 1 }); return; }
   const h = (H.nookHits || []).find(o => ((pt.x - o.x) / o.rx) ** 2 + ((pt.y - o.y) / o.ry) ** 2 < 1); if (!h) return;
   H.nookRock[h.i] = 1; sfx('purr');
