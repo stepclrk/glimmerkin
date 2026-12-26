@@ -2,11 +2,55 @@
    Which Mythic form the Glimmerkin leans towards, how far behind each other form is and what would take it into the
    lead, the forms the family already has, and the Prismheart's three conditions. Opened by tapping the stage name in
    the top panel or from the journal. One bond level before Mythic, a sheet says once which form it will become, and
-   until then each portal in Where to? says which form it pulls towards. */
+   until then each portal in Where to? says which form it pulls towards. Once Mythic, it keeps learning forms (4.2.3):
+   each of the six is learnt from its berries and its world type, counted since the last form it learnt, and the
+   player chooses which learnt form it wears. */
 const COMPASS_MARKS_AT = 6;   // the bond level from which Where to? marks portals with their form
 const COMPASS_AHEAD_AT = 9;   // the bond level of the heads-up
 const COMPASS_MOST = 60;      // how many berries or worlds the compass looks ahead before it says "a long way"
+const SHIFT_BERRIES = 12, SHIFT_VISITS = 3;   // since its last form: this many of a form's berries and visits to its world type
 const formWorld = el => BIOMES.find(b => b.el === el);
+/* Where counting starts for the next form: berries eaten and visits so far. */
+const shiftMark = () => ({ at: Date.now(), ate: Object.assign({}, S.pet.ate || {}), visits: Object.assign({}, formVisits()) });
+/* At bond level 10: its first form, from the pull (4.2), and counting starts for the next. */
+function becomeMythic(p) {
+  p.form = formNow(p); p.forms = [p.form];
+  if (p === S.pet) p.since = shiftMark();
+}
+/* How far the Glimmerkin is towards learning a form it does not know yet: berries and visits since its last form,
+   or for the Prismheart the usual balance (4.4.8.2), counted over its whole life. */
+function shiftProgress(el) {
+  const p = S.pet;
+  if (el === 'prism') { const pb = prismBalance(p, formVisits()); return { prism: true, ok: pb.ok, part: pb.ok ? 1 : Math.min(1, (Math.min(pb.lo, PRISM_MIN) / PRISM_MIN + (pb.hi ? Math.min(1, pb.lo / (pb.hi * PRISM_SHARE)) : 0) + pb.seen / BIOMES.length) / 3) }; }
+  const since = p.since || shiftMark(), w = formWorld(el).id;
+  const b = Math.max(0, ((p.ate || {})[el] || 0) - (since.ate[el] || 0)), v = Math.max(0, (formVisits()[w] || 0) - (since.visits[w] || 0));
+  return { b, v, ok: b >= SHIFT_BERRIES && v >= SHIFT_VISITS, part: (Math.min(b, SHIFT_BERRIES) / SHIFT_BERRIES + Math.min(v, SHIFT_VISITS) / SHIFT_VISITS) / 2 };
+}
+/* The forms still to learn, nearest first; the Prismheart only for a Glimmerkin that can become one. */
+function shiftLeft() {
+  const p = S.pet, have = new Set(formsOf(p)), fam = familyForms();
+  return ELS.concat(prismOpen() ? ['prism'] : []).filter(el => !have.has(el)).map(el => ({ el, ...shiftProgress(el) }))
+    .sort((a, b) => (b.ok - a.ok) || (fam.has(a.el) - fam.has(b.el)) || (b.part - a.part));
+}
+/* The form ready to be learnt now, if any: one the family lacks first. */
+const shiftReady = () => S.pet.form ? (shiftLeft().find(f => f.ok) || null) : null;
+/* Learns it, at the nest with nothing else open: the sheet offers to wear it. */
+function tellShift() {
+  const f = shiftReady(); if (!f || scene !== 'home' || !ui.sheet.hidden) return false;
+  const p = S.pet, newToFamily = !familyForms().has(f.el), was = p.form;
+  p.forms.push(f.el); p.since = shiftMark(); save(); sfx('grow');
+  const crest = checkCrest();
+  openSheet('<h2>A new form</h2><div style="display:flex;justify-content:center"><canvas data-ic="form:' + f.el + '" data-size="120"></canvas></div><p>' + esc(p.name) + ' has learnt the <b>' + FORMS[f.el].name + '</b>, with ' + FORMS[f.el].text + '. ' + (newToFamily ? 'It is new to the family.' : 'The family has had it before.') + '</p><p class="dim">It now knows ' + p.forms.length + ' forms. Tap its stage in the top panel to change which one it wears.</p>' +
+    '<div class="btns"><button class="btn" data-do="keep">Keep the ' + FORMS[was].name + '</button><button class="btn main" data-do="wear">Wear it</button></div>',
+    { keep: closeSheet, wear: () => { wearForm(f.el); closeSheet(); } }, () => { if (crest) setTimeout(tellCrest, 400); });
+  return true;
+}
+/* Wears a form it has learnt: the look, the top panel, and everything that reads pet.form follow. */
+function wearForm(el) {
+  const p = S.pet; if (!formsOf(p).includes(el) || p.form === el) return;
+  p.form = el; home.look = petLook(p); layoutHome(); updateHud(); save(); sfx('grow');
+  burst(home.cx, home.gy - home.petS * 0.5, 22, 48, { kind: 'star', v: 150, size: 6, life: 1 });
+}
 /* What the leader would be after n more berries of el (eaten as Feed does) and v more visits to its world type. */
 function formAfter(el, n, v) {
   const p = S.pet, diet = Object.assign({}, p.diet || {}), ate = Object.assign({}, p.ate || {}), vis = Object.assign({}, formVisits()), w = formWorld(el).id;
@@ -51,7 +95,14 @@ function openCompass(back) {
   const famTag = el => fam.has(el) ? 'the family has it' + (firsts[el] ? ': ' + esc(firsts[el].name) : '') : '';
   let h = '<h2>Mythic forms</h2>';
   if (pf) {
-    h += '<p>' + esc(p.name) + ' became a ' + FORMS[pf].name + ', with ' + FORMS[pf].text + '. ' + famLine + ' Each new generation reaches a form of its own, from the berries it eats and the worlds it visits.</p>';
+    const learnt = formsOf(p), left = shiftLeft();
+    h += '<p>' + esc(p.name) + ' is a ' + FORMS[pf].name + ', with ' + FORMS[pf].text + ', and has learnt ' + nOf(learnt.length, 'form') + '. ' + famLine + (learnt.length > 1 ? ' Tap a form it has learnt to wear it.' : '') + '</p>';
+    h += '<h3>Learnt</h3><div class="grid">' + learnt.map(el => '<button class="cell' + (el === pf ? ' on' : '') + '" data-do="wear" data-el="' + el + '"' + (el === pf ? ' aria-pressed="true"' : '') + '><canvas data-ic="form:' + el + '" data-size="44"></canvas><span>' + FORMS[el].name + '</span><em>' + (el === pf ? 'wearing' : 'wear') + '</em></button>').join('') + '</div>';
+    if (left.length) h += '<h3>Learning next</h3><p class="dim">Counted since it learnt the ' + FORMS[learnt[learnt.length - 1]].name + '. A form is learnt with ' + SHIFT_BERRIES + ' of its berries eaten and ' + SHIFT_VISITS + ' visits to its world type.</p><div class="list">' + left.map(f => {
+      const t = f.ok ? 'ready' : famTag(f.el), line = f.prism ? 'Needs the Prismheart\'s three conditions, over its whole life.' : f.b + ' of ' + SHIFT_BERRIES + ' ' + plural(BERRY[f.el]) + ' · ' + f.v + ' of ' + SHIFT_VISITS + ' ' + formWorld(f.el).name + ' worlds';
+      return '<div class="card' + (f.ok ? ' lead' : '') + '"><canvas data-ic="form:' + f.el + '" data-size="48"></canvas><div class="tx"><strong>' + FORMS[f.el].name + (t ? tag(t) : '') + '</strong><small>' + line + '</small><span class="bar"><i style="width:' + Math.round(100 * f.part) + '%"></i></span></div></div>';
+    }).join('') + '</div>' + (left.some(f => f.prism) ? prismChecklist() : '');
+    else h += '<p class="dim">' + esc(p.name) + ' has learnt every form there is.</p>';
   } else {
     h += '<p>' + esc(p.name) + ' is at bond level ' + L + '. At level 10 it becomes a Mythic, and right now it leans towards the <b>' + FORMS[lean].name + '</b>' + (fam.has(lean) ? ', a form the family already has.' : ', a form the family does not have yet.') + ' ' + famLine + '</p>';
     if (po) h += '<h3>The Prismheart</h3><p class="dim">Born under the six-form crest, ' + esc(p.name) + ' can become the seventh form' + (lean === 'prism' ? ', and is on course to.' : ' if all three hold when it reaches level 10.') + '</p>' + prismChecklist();
@@ -64,7 +115,7 @@ function openCompass(back) {
     }).join('') + '</div>';
   }
   if (fam.size) h += '<h3>The family has</h3><div class="grid">' + ELS.concat(['prism']).filter(el => fam.has(el)).map(el => '<div class="cell"><canvas data-ic="' + (firsts[el] ? firsts[el].ic : 'berry:' + el) + '" data-size="44"></canvas><span>' + FORMS[el].name + '</span>' + (firsts[el] ? '<em>' + esc(firsts[el].name) + '</em>' : '') + '</div>').join('') + '</div>';
-  openSheet(h + '<div class="btns"><button class="btn main" data-do="ok">' + (back ? back.label : 'Close') + '</button></div>', { ok: () => back ? back.go() : closeSheet() });
+  openSheet(h + '<div class="btns"><button class="btn main" data-do="ok">' + (back ? back.label : 'Close') + '</button></div>', { ok: () => back ? back.go() : closeSheet(), wear: d => { wearForm(d.el); openCompass(back); } });
 }
 /* The heads-up, once per Glimmerkin, at the nest with nothing else open, from bond level 9 until it is a Mythic. */
 const aheadDue = () => !S.pet.form && !S.pet.nine && petLevel(S.pet.xp) >= COMPASS_AHEAD_AT && stageOf(petLevel(S.pet.xp)) < 3;
@@ -77,8 +128,12 @@ function tellAhead() {
 }
 /* The line a portal shows in Where to?: the form its world type pulls towards, until the Glimmerkin is a Mythic. */
 function portalFormLine(biome) {
-  const p = S.pet; if (p.form || petLevel(p.xp) < COMPASS_MARKS_AT) return '';
-  const B = BIOMES.find(b => b.id === biome); if (!B) return '';
+  const p = S.pet, B = BIOMES.find(b => b.id === biome); if (!B) return '';
+  if (p.form) {   // learning: a world type whose form it has not learnt, until its visits are done
+    if (formsOf(p).includes(B.el)) return ''; const f = shiftProgress(B.el); if (f.v >= SHIFT_VISITS) return '';
+    return '<span class="fmark" style="color:' + hsl(EL_HUE[B.el], 85, 74) + '"><canvas data-ic="berry:' + B.el + '" data-size="16" aria-hidden="true"></canvas>Learning the ' + FORMS[B.el].name + ': ' + f.v + ' of ' + SHIFT_VISITS + ' visits</span>';
+  }
+  if (petLevel(p.xp) < COMPASS_MARKS_AT) return '';
   const lean = formFor(p, formVisits()), fam = familyForms();
   return '<span class="fmark" style="color:' + hsl(EL_HUE[B.el], 85, 74) + '"><canvas data-ic="berry:' + B.el + '" data-size="16" aria-hidden="true"></canvas>Towards the ' + FORMS[B.el].name + (B.el === lean ? ' (leaning)' : fam.has(B.el) ? ' (the family has it)' : '') + '</span>';
 }
