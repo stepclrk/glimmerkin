@@ -21,6 +21,7 @@ const WEAR = {
   // earned only
   cape: { name: 'Trial cape', slot: 'neck', text: 'Deep violet, with a gold star at the clasp.', price: 0, trials: 10 },
   circlet: { name: 'Six-form circlet', slot: 'head', text: 'A gold band with a light of every form.', price: 0, crest: true },
+  sash: { name: 'Circle sash', slot: 'neck', text: 'A gold sash with a jewel for every form in circle one.', price: 0, circle: 1 },
   kerchief: { name: 'Neighbour\'s neckerchief', slot: 'neck', text: 'Red with white spots, and a heart where it ties.', price: 0, neighbour: true }
 };
 const WEAR_IDS = Object.keys(WEAR);
@@ -32,7 +33,7 @@ function ensureWardrobe() { S.wardrobe = Array.isArray(S.wardrobe) ? S.wardrobe.
 /* The scarf is the wardrobe's gift: owned as soon as the wardrobe opens. */
 const wearOwned = id => id === 'scarf' ? unlocked('wardrobe') : S.wardrobe.includes(id);
 /* Where a costume not yet owned comes from, for the wardrobe's dimmed cards. */
-const wearWhere = id => { const it = WEAR[id]; return it.neighbour ? 'Given when you and a neighbour reach four hearts, on the hosted game.' : it.crest ? 'Given when the family has had all six Mythic forms.' : it.trials ? 'Earned by winning ' + it.trials + ' trials.' : it.favour ? 'From the requests board, for ' + it.favour + ' favours.' : it.gift ? 'Comes in ' + it.gift + '.' : it.season ? 'With the wandering trader in ' + it.season + '.' : 'Sometimes with the wandering trader.'; };
+const wearWhere = id => { const it = WEAR[id]; return it.neighbour ? 'Given when you and a neighbour reach four hearts, on the hosted game.' : it.crest ? 'Given when the family has had all six Mythic forms.' : it.circle ? 'Given when the family has all ten forms of circle one.' : it.trials ? 'Earned by winning ' + it.trials + ' trials.' : it.favour ? 'From the requests board, for ' + it.favour + ' favours.' : it.gift ? 'Comes in ' + it.gift + '.' : it.season ? 'With the wandering trader in ' + it.season + '.' : 'Sometimes with the wandering trader.'; };
 /* The season's costumes not yet owned, which the trader carries as an extra item. */
 const wearInSeason = () => WEAR_IDS.filter(k => WEAR[k].season === seasonNow() && !wearOwned(k));
 /* Halloween week: the ghost sheet turns up in the wardrobe by itself. */
@@ -178,6 +179,17 @@ Object.assign(WEAR_DRAW, {
     c.restore();
     const hy = y0 + s * 0.05, hs = s * 0.05; c.fillStyle = '#ff8fb3'; c.beginPath(); c.moveTo(cx, hy + hs * 0.9); c.bezierCurveTo(cx - hs * 1.4, hy - hs * 0.1, cx - hs * 0.6, hy - hs * 1.2, cx, hy - hs * 0.35); c.bezierCurveTo(cx + hs * 0.6, hy - hs * 1.2, cx + hs * 1.4, hy - hs * 0.1, cx, hy + hs * 0.9); c.fill(); wearLine(c, G, 0.6);
   },
+  /* A gold sash from one shoulder across the tummy, with a jewel of each form in circle one along it. */
+  sash(c, G, L) {
+    const { cx, cy, w, h, s } = G, th = s * 0.11;
+    c.save(); bodyPath(c, cx, cy, w * 1.06, h * 1.02, L.top || 0.62); c.clip();
+    const x0 = cx - w * 1.05, y0 = cy + h * 0.18, x1 = cx + w * 1.05, y1 = cy + h * 1.05;
+    c.beginPath(); c.moveTo(x0, y0 - th * 0.6); c.lineTo(x1, y1 - th * 0.6); c.lineTo(x1, y1 + th * 0.6); c.lineTo(x0, y0 + th * 0.6); c.closePath();
+    c.fillStyle = '#ffd766'; c.fill(); wearLine(c, G, 0.8);
+    c.strokeStyle = 'rgba(160,110,30,.55)'; c.lineWidth = G.lw * 0.5; c.beginPath(); c.moveTo(x0, y0 - th * 0.3); c.lineTo(x1, y1 - th * 0.3); c.moveTo(x0, y0 + th * 0.3); c.lineTo(x1, y1 + th * 0.3); c.stroke();
+    CIRCLE_ONE.forEach((f, i) => { const u = 0.2 + i * 0.065, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u; c.fillStyle = formColour(f); c.beginPath(); c.arc(x, y, s * 0.024, 0, TAU); c.fill(); c.strokeStyle = WINK; c.lineWidth = G.lw * 0.4; c.stroke(); });
+    c.restore();
+  },
   /* A thin gold band round the top of the head, with a light of each form's colour along the front. */
   circlet(c, G) {
     const { cx, w, s } = G, y = G.cy - G.h * 0.78, hw = w * 0.7, dip = s * 0.06, th = s * 0.06;
@@ -216,6 +228,7 @@ function drawWearIcon(c, id, x, y, s) {
   const G = { cx: x, cy: 0, w, h, s: q, lw: Math.max(1, q * 0.034), t: 0, ph: 0, still: true, night: false };
   if (it.slot === 'body') { G.s = q * 0.62; G.w = w * 0.62; G.h = h * 0.62; G.lw = Math.max(1, G.s * 0.034); G.cy = y; }
   else if (id === 'circlet') { G.s = q * 1.5; G.w = w * 1.5; G.h = h * 1.5; G.lw = Math.max(1, G.s * 0.03); G.cy = y + G.h * 0.78; }   // a thin band: drawn larger, centred on its own
+  else if (id === 'sash') { G.s = q * 0.9; G.w = w * 0.9; G.h = h * 0.9; G.lw = Math.max(1, G.s * 0.034); G.cy = y - G.h * 0.35; }   // the sash crosses the whole body: centred on its own
   else if (id === 'cape') { G.s = q * 0.8; G.w = w * 0.8; G.h = h * 0.8; G.lw = Math.max(1, G.s * 0.034); G.cy = y - G.h * 0.69; }   // the cape hangs low: centred on its own
   else G.cy = it.slot === 'head' ? y + s * 0.2 + h * 0.86 : it.slot === 'face' ? y + h * 0.06 : y - h * 0.38;
   c.save(); c.lineJoin = 'round'; c.lineCap = 'round'; WEAR_DRAW[id](c, G, L); c.restore();

@@ -80,7 +80,7 @@ async def main():
     finish([
         ('five forms: no crest', R['five']['crest'] is False and R['five crest']['at'] is None and R['five crest']['crest'] is None and (R['five crest']['hit'] or {}).get('k') != 'crest' and not R['five crest']['btn']),
         ('sixth form', R['moment']['form'] == 'glow'),
-        ('moment gift', R['moment']['dust'] == 400 and R['moment']['circlet'] and R['moment']['cells'] == 6),
+        ('moment gift (with 40 for the new form, 4.2.5)', R['moment']['dust'] == 440 and R['moment']['circlet'] and R['moment']['cells'] == 6),
         ('moment names who', R['moment']['crest']['by'] in R['moment']['text'] and R['moment']['crest']['form'] == 'glow' and R['moment']['crest']['told'] and 'Starlantern' in R['moment']['text']),
         ('crest tap', (R['crest hit'] or {}).get('k') == 'crest' and R['crest hit']['hud'] and R['crest sheet']['cells'] == ['Ember', 'Wren', 'Pebble', 'Moss', 'Gust', R['moment']['crest']['by']] and 'finished the set on' in R['crest sheet']['text']),
         ('circlet in wardrobe', R['wardrobe'] and R['worn'] == {'head': 'circlet'} and R['elder worn'] == {'head': 'circlet'}),

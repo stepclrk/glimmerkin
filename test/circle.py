@@ -92,7 +92,7 @@ async def main():
         ('learnt later, before Mythic', R['later']['later'] and R['later']['cells'] == ['Prismheart', 'Moonwhisker', 'Stormmane', 'Hearthkeeper']),
         ('Prismheart open to every Glimmerkin under the crest', R['prism open'] is True),
         ('the tenth form', R['nine']['had'] == 9 and R['nine']['ready'] == 'hearth'),
-        ('circle one saved, with its gift', R['circle saved']['circles'] == 1 and R['circle saved']['form'] == 'hearth' and R['circle saved']['dust'] == 300),
+        ('circle one saved, with its gift and 40 for the new form', R['circle saved']['circles'] == 1 and R['circle saved']['form'] == 'hearth' and R['circle saved']['dust'] == 340),
         ('circle one moment', 'Circle one is complete' in R['circle moment']['text'] and R['circle moment']['cells'] == 10 and R['circle moment']['told']),
         ('only once', not R['once']['again'] and not R['once']['tell']),
         ('older save', all(R['older save'].values())),

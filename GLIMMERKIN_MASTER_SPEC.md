@@ -326,10 +326,29 @@ learnt (4.2.3), never taken at bond level 10:
   ends with the four forms "Learnt later", in silhouette until the family has them.
 - **Circle one complete.** The first time the family has all ten, a sheet, "Circle one is complete", names the
   Glimmerkin that finished it and shows the ten forms, each with the Glimmerkin that first brought it home, and the
-  family is given 300 stardust. It comes at the nest when nothing else is open, after the six-form crest's moment
+  family is given 300 stardust, a gem for the crest and the circle sash (4.2.5). It comes at the nest when nothing else is open, after the six-form crest's moment
   if both are due. Saved as `circles`, a list with one entry per completed circle: `at`, `by`, `form` and `told`.
 
 What's new (news version 95) tells of the three new forms.
+
+### 4.2.5 Rewards for forms, and the hall of forms
+
+- **A form new to the family** gives 40 stardust, the moment it is taken at bond level 10 (said in the toast) or
+  learnt (a card on the "A new form" sheet). When and by whom it came is kept in `formAt`, by form. Forms the family
+  had before this was added give nothing and have no date.
+- **The bunting.** Once the family has a form of circle one, a string of ten pennants hangs across the sky of the
+  nest, just under the rooms' names (or the top panel before the rooms open), one for each form of the circle in
+  order: filled in the form's colour when the family has it, a dashed outline when not. The Prismheart's pennant
+  turns through every colour.
+- **The hall of forms.** On the wall of the sleeping nook (4.3.7), between the two rows of hammocks, a frame for
+  each form of the circle, holding the Glimmerkin that first brought it home drawn in that form, or a question
+  mark. Tapping the wall opens "The hall of forms": circle one's count, then a frame for each form with the
+  Glimmerkin's name and the date it came, or, for one still to find, how it is reached. The compass and the
+  six-form crest's sheet each have a button, "The hall of forms", with a way back.
+- **Finishing a circle** also puts a gem in the middle of the crest in the top panel, and gives the circle sash for
+  the wardrobe (4.4.9): a gold sash with a jewel of each form of circle one.
+
+The first circle's sheet (4.2.4) names the whole gift. What's new (news version 96) tells of the bunting and the hall.
 
 ### 4.3 Littles
 
@@ -1755,6 +1774,7 @@ the same place takes the first off.
 | Starry bow | Head | 3 favours | The requests board only (4.4.13): a big ribbon bow with stars on it |
 | Trial cape | Neck | Earned | Ten trials won (4.4.17): a short deep violet cape with a gold star at the clasp |
 | Six-form circlet | Head | Earned | The six-form crest (4.4.8.1): a thin gold band with a light of each form's colour |
+| Circle sash | Neck | Earned | Circle one complete (4.2.5): a gold sash across the body with a jewel of each form |
 | Neighbour's neckerchief | Neck | Earned | Four neighbour hearts (4.4.29), on the hosted game: red with white spots and a heart at the knot |
 
 **Seasonal costumes.** Each season (4.4.5) brings its own. On every day the trader comes in that season it carries
@@ -2720,7 +2740,7 @@ carries a format version (`v: 1`) and the time it was last saved (`savedAt`).
 
 Fields added after the move get a default in `afterLoad`, so older saves load unchanged: `wish` (today's wish)
 `j.wishes` (wishes granted), `j.pairs` (pair skills used), `pet.ate` (berries ever eaten, by element) and
-`pet.form` (the Mythic form), `pet.nine` (the heads-up one level before Mythic has been shown, 4.2.2), `pet.forms`, `pet.since` and an elder's `forms` (the forms learnt, 4.2.3), `circles`, `j.qNight`, `j.qWeather` and `j.qFriends` (circle one, 4.2.4), `friends` (quests finished together, by pair of littles), `lwish` (today's little wish), `reg` (the journey: `i` the current region, `n` the quests counted
+`pet.form` (the Mythic form), `pet.nine` (the heads-up one level before Mythic has been shown, 4.2.2), `pet.forms`, `pet.since` and an elder's `forms` (the forms learnt, 4.2.3), `circles`, `j.qNight`, `j.qWeather` and `j.qFriends` (circle one, 4.2.4), `formAt` (when each form came, 4.2.5), `friends` (quests finished together, by pair of littles), `lwish` (today's little wish), `reg` (the journey: `i` the current region, `n` the quests counted
 there, `built` the nest pieces built, `order` this journey's regions in order, `quarters` the first journey's order for the garden's quarters), `j.regions` (regions beaten), `seen` (unlocks shown), `news` (the last news
 version shown), `today` (today's world: `day`, `done`), `j.days` (days today's world was finished), `advent` (December's gifts:
 `y`, `got`), `j.gifts` (gifts opened), `j.frost` (frostberries eaten), and on an egg `kinds`, `from` and `pair`

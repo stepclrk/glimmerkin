@@ -57,6 +57,7 @@ python3 test/prism.py       # browser: the Prismheart: only under the crest, an 
 python3 test/compass.py     # browser: the form compass: tapping the stage, the race and what would take the lead, one level to go, portals' forms, the Prismheart's checklist
 python3 test/shift.py       # browser: learning more forms: counting since the last, the new form sheet, wearing one, the crest by learning, an elder's forms
 python3 test/circle.py      # browser: circle one: Moonwhisker, Stormmane and Hearthkeeper, their quests, the Prismheart for all under the crest, all ten
+python3 test/hall.py        # browser: rewards for forms and the hall: stardust for a new form, the bunting, the nook's wall and its sheet, the crest gem, the circle sash
 python3 test/wardrobe.py    # browser: dressing up: the wardrobe, wearing, the trader's costumes, hats on a busy head, the elder
 python3 test/room.py        # browser: more room: the burrow, moving littles and eggs, swapping eggs, adventures and their pictures
 python3 test/cloud.py       # browser: account-save behaviour against a stand-in for the Claude store
