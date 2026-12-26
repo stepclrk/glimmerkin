@@ -33,6 +33,7 @@ sh build.sh                 # build the game into dist/index.html
 node test/syntax.js         # the built script parses
 node test/gen.test.js       # 15,000 generated worlds (3,000 of them deeper, for later generations, 1,500 wild, 3,000 shaped, 1,500 great), none unfinishable
 node test/bonus.test.js     # secret doors and every bonus world's generator are fair
+node test/forms.test.js     # 10,000 generated circles of forms: ten each, every form learnable, looks and names apart
 node test/grounds.test.js   # 4,000 gardens, every one walkable all over, every bed and hidden place in reach
 node test/notes.test.js     # notes from the nest, the service worker's half: one a day, 8 to 20, only kinds switched on
 node test/littlegames.test.js  # little games: 1,500 of each played, every board fair and none stuck
@@ -58,6 +59,7 @@ python3 test/compass.py     # browser: the form compass: tapping the stage, the 
 python3 test/shift.py       # browser: learning more forms: counting since the last, the new form sheet, wearing one, the crest by learning, an elder's forms
 python3 test/circle.py      # browser: circle one: Moonwhisker, Stormmane and Hearthkeeper, their quests, the Prismheart for all under the crest, all ten
 python3 test/hall.py        # browser: rewards for forms and the hall: stardust for a new form, the bunting, the nook's wall and its sheet, the crest gem, the circle sash
+python3 test/circles.py     # browser: circles after the first: circle two opening, its forms in the compass, learning and wearing one, the next circle
 python3 test/wardrobe.py    # browser: dressing up: the wardrobe, wearing, the trader's costumes, hats on a busy head, the elder
 python3 test/room.py        # browser: more room: the burrow, moving littles and eggs, swapping eggs, adventures and their pictures
 python3 test/cloud.py       # browser: account-save behaviour against a stand-in for the Claude store
