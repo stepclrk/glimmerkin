@@ -115,6 +115,8 @@ async def tidy(page, ev):
     f = await ev("(() => { const f = litOf(S.party[0]); return {x: f.x, y: f.y - home.baseS * 0.18, id: f.l.id}; })()")
     await stroke(page, f['x'], f['y'], 4, 20)
     part = await ev("petById('%s').muck && petById('%s').muck.n" % (f['id'], f['id']))
+    # read where it is again: the first stroke can set it wriggling off the spot
+    f = await ev("(() => { const f = litOf(S.party[0]); return {x: f.x, y: f.y - home.baseS * 0.18, id: f.l.id}; })()")
     await stroke(page, f['x'], f['y'], 10, 20); await page.wait_for_timeout(100)
     rec('tidy', {'lines': lines, 'muck': muck, 'part': part, 'clean': await ev("!petById('%s').muck" % f['id']), 'toast': await ev(TOAST), 'others': await ev("S.party.slice(1).every(id => petById(id).muck && petById(id).muck.n === 7)")})
 
