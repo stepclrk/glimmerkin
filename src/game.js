@@ -336,6 +336,7 @@ function paintIcons(root) {
     else if (kind === 'little') { const l = petById(a) || burrowLittle(a); if (l) { const L = lookOf(l); drawCreature(c, L, m, size * 0.93, size * 0.54, 0, { still: true, noShadow: true, glow: 0.2 }); } }
     else if (kind === 'copy') { const d = a === 'theirs' ? pendingConflict : S; if (d) drawCreature(c, petLook(d.pet), m, size * 0.93, size * 0.56, 0, { still: true, noShadow: true, glow: 0.2 }); }
     else if (kind === 'game') { if (GAMES[a]) { glow(c, m, m, size * 0.5, 120, 60, 70, 0.25); GAMES[a].icon(c, m, m, size * 0.42); } }
+    else if (kind === 'form') drawCreature(c, petLook(Object.assign({}, S.pet, { xp: 1e6, form: a, wear: null, crown: null })), m, size * 0.93, size * 0.56, 0, { still: true, noShadow: true, glow: 0.2 });   // the Glimmerkin as it would look in a form (4.2.2)
     else if (kind === 'kin') drawCreature(c, petLook(S.pet), m, size * 0.93, size * 0.56, 0, { still: true, noShadow: true, glow: 0.2 });
     else if (kind === 'elder') { const e = S.elders[+a]; if (e) drawCreature(c, petLook(e), m, size * 0.93, size * 0.56, 0, { still: true, noShadow: true, glow: 0.2 }); }
     else if (kind === 'heir') drawStarlitEgg(c, m, m, size * 1.4, 0.5, 0);

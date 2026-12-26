@@ -92,6 +92,7 @@ source parts below into `dist/index.html`.
 | `src/days.js` | Things that follow the calendar: today's world, the seasons, December's gifts |
 | `src/journey.js` | The journey: regions in order, their errands and bosses, nest pieces and the map |
 | `src/family.js` | A new generation: the starlit egg, hatching it, the elder at the nest, the six-form crest and the family tree |
+| `src/compass.js` | The form compass: the race between the Mythic forms, the Prismheart's checklist, the heads-up one level before Mythic and the form each portal pulls towards |
 | `src/story.js` | The story of the glooms: its six chapters, who tells them, calming, and the journal's part |
 | `src/village.js` | Glimmer village: the elders' cottages, their roles, and drawing and tapping the village |
 | `src/quest.js` | Quests: walking, sending littles, tools, bosses, results |
@@ -227,7 +228,7 @@ The creature changes in three ways:
   The element with the highest pull wins: 1 for every berry of it ever eaten (`pet.ate`), 3 for each point of
   recent diet, and 2 for every visit to its world type. A tie goes to the element the creature's seed favours.
   A seventh form, the Prismheart, opens once the family has had all six (4.4.8.2).
-  Until then the journal says which form it leans towards. A save that was already Mythic before forms
+  Until then the journal and the form compass (4.2.2) say which form it leans towards. A save that was already Mythic before forms
   existed is given its form, from the same pull, when it loads. The HUD shows the form's name in place of
   "Mythic".
 
@@ -247,6 +248,33 @@ need is low; tapping the bubble says what it wants and how to grant it. A wish i
 Granting a wish adds 4 + 3 × bond level to the bond (not to the stardust wallet) and 8 Joy. The next wish
 appears 90 seconds later. Each wish is rolled from the local day and the creature's seed and saved with the creature
 (`wish` in the save). The journal counts wishes granted.
+
+### 4.2.2 The form compass
+
+Each Glimmerkin reaches one form, and a generation takes about 24 quests, so a form the family already has costs a
+whole generation. The form compass shows the race before it is decided.
+
+- **Opening it.** Tapping the stage in the top panel ("Gen 3 · Wanderer · Lv 9") opens "Mythic forms" at any time.
+  The journal's Mythic forms section has a button, "The form compass", that opens it with "Back to the journal".
+- **Before Mythic** it says the bond level, which form it leans towards and whether the family has it, and how many
+  of the six the family has. Then the six forms, strongest pull first, each drawn as the Glimmerkin would look in
+  that form, with a bar for its pull against the leader's. The leader says how far ahead it is. Each other form says
+  how far behind it is and, unless the family has it, the fewest of its berries alone and the fewest visits to its
+  world type alone that would take the lead ("2 Pebblenuts, or 4 Stonesong worlds, would take the lead"), worked
+  out by feeding and visiting forwards with the same pull (4.2), up to 60 of each.
+- **The Prismheart.** For a Glimmerkin that can become one (4.4.8.2) it adds a checklist of the three conditions,
+  each ticked when met: every kind eaten at least 4 times (naming the least eaten), the least-eaten kind at least
+  three quarters as often as the most (with how many more it needs), and every world type visited (naming those left).
+- **After Mythic** it names the form, and both views end with the forms the family has, each with the Glimmerkin
+  that first brought it home.
+- **One level to go.** The first time the Glimmerkin is at bond level 9 or more and not yet Mythic, a sheet at the
+  nest with nothing else open names the form it would become and whether the family has it, with "The form compass"
+  and "Good". It comes straight after the level is reached at the nest, or after the quest, or at start-up, once
+  per Glimmerkin (`pet.nine`).
+- **Where to?** From bond level 6 until it is Mythic, each portal card (today's world included) has a line in its
+  world's colour naming the form that world pulls towards, with "(leaning)" for the leader and "(the family has it)".
+
+How it works says where to find the compass. What's new (news version 93) tells of it.
 
 ### 4.3 Littles
 
@@ -2637,7 +2665,7 @@ carries a format version (`v: 1`) and the time it was last saved (`savedAt`).
 
 Fields added after the move get a default in `afterLoad`, so older saves load unchanged: `wish` (today's wish)
 `j.wishes` (wishes granted), `j.pairs` (pair skills used), `pet.ate` (berries ever eaten, by element) and
-`pet.form` (the Mythic form), `friends` (quests finished together, by pair of littles), `lwish` (today's little wish), `reg` (the journey: `i` the current region, `n` the quests counted
+`pet.form` (the Mythic form), `pet.nine` (the heads-up one level before Mythic has been shown, 4.2.2), `friends` (quests finished together, by pair of littles), `lwish` (today's little wish), `reg` (the journey: `i` the current region, `n` the quests counted
 there, `built` the nest pieces built, `order` this journey's regions in order, `quarters` the first journey's order for the garden's quarters), `j.regions` (regions beaten), `seen` (unlocks shown), `news` (the last news
 version shown), `today` (today's world: `day`, `done`), `j.days` (days today's world was finished), `advent` (December's gifts:
 `y`, `got`), `j.gifts` (gifts opened), `j.frost` (frostberries eaten), and on an egg `kinds`, `from` and `pair`
