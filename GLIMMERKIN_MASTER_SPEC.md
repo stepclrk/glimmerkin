@@ -92,7 +92,7 @@ source parts below into `dist/index.html`.
 | `src/days.js` | Things that follow the calendar: today's world, the seasons, December's gifts |
 | `src/journey.js` | The journey: regions in order, their errands and bosses, nest pieces and the map |
 | `src/family.js` | A new generation: the starlit egg, hatching it, the elder at the nest, the six-form crest and the family tree |
-| `src/compass.js` | The form compass: the race between the Mythic forms, the Prismheart's checklist, the heads-up one level before Mythic and the form each portal pulls towards |
+| `src/compass.js` | The form compass: the race between the Mythic forms, the Prismheart's checklist, the heads-up one level before Mythic and the form each portal pulls towards; learning forms, the circles and the hall of forms |
 | `src/story.js` | The story of the glooms: its six chapters, who tells them, calming, and the journal's part |
 | `src/village.js` | Glimmer village: the elders' cottages, their roles, and drawing and tapping the village |
 | `src/quest.js` | Quests: walking, sending littles, tools, bosses, results |
@@ -322,7 +322,7 @@ learnt (4.2.3), never taken at bond level 10:
   Stormmane's says weather comes after fourteen quests until it does.
 - **The Prismheart** opens to every Glimmerkin once the family has all six forms, whenever it hatched, both as a
   first form at bond level 10 and as one learnt later.
-- **The compass** is headed "Mythic forms · circle one" and counts the family's forms out of ten. Before Mythic it
+- **The compass** is headed "Mythic forms · circle one" (until a later circle opens, 4.2.6) and counts the family's forms out of ten. Before Mythic it
   ends with the four forms "Learnt later", in silhouette until the family has them.
 - **Circle one complete.** The first time the family has all ten, a sheet, "Circle one is complete", names the
   Glimmerkin that finished it and shows the ten forms, each with the Glimmerkin that first brought it home, and the
@@ -349,6 +349,51 @@ What's new (news version 95) tells of the three new forms.
   the wardrobe (4.4.9): a gold sash with a jewel of each form of circle one.
 
 The first circle's sheet (4.2.4) names the whole gift. What's new (news version 96) tells of the bunting and the hall.
+
+### 4.2.6 Circles after the first
+
+Finishing a circle opens the next. Circle one is fixed (4.2.4); every circle after it is ten forms built in code from
+the nest's seed (`S.nestSeed`, so a new generation keeps them) and the circle's number, by `genCircle` and
+`genCircles` in `src/core.js`. Nothing about them is stored: the same nest always builds the same circles, and the
+save only names a form by its id, `g<circle>.<slot>`, such as `g2.3`.
+
+- **A circle** has a name from a fixed list (such as "the Mistborn circle"), never the same twice in a nest; after
+  sixteen circles a name gets a number.
+- **A form** has a name made of two parts from fixed word lists (such as Thornwing or Brookmane), never one of
+  circle one's names, never one already used in the nest, and never containing a word on the avoid list. Its look
+  is four parts: a coat (spotted, striped or smooth), a head (curling horns, branching antlers, a feathered crest, a
+  pointed crown, a halo or glowing antennae), a back (wide wings, trailing plumes, back fins or nothing) and what
+  goes round it (circling lights, falling petals, drifting snowflakes, rising sparks or rings of light), with two
+  colours. Any two forms of a circle differ in at least two of the four parts. Its description, as on the "A new
+  form" sheet, names the head, back and what goes round it.
+- **Learning one.** A later form is only ever learnt (4.2.3), never taken at bond level 10, and only once its circle
+  is open. Each needs two different things, counted since the Glimmerkin's last form, and no two forms in a circle
+  need the same pair:
+
+  | Thing | Amount |
+  | --- | --- |
+  | Berries of one kind eaten | 8 to 12 |
+  | Visits to one world type | 2 or 3 |
+  | Quests finished at night, in weather, or with friends in the party (4.2.4) | 3 or 4, 3 or 4, 3 to 5 |
+  | Trials won (4.4.17) | 1 or 2 |
+  | Little games played (4.3.3), counted from `j.games` | 3 to 5 |
+
+  The Glimmerkin's `since.q` keeps the trials won and games played as well; an older save starts counting them at
+  load.
+- **The compass** is headed with the newest open circle ("Mythic forms · circle two") and counts the family's forms
+  in it ("N of the 10 forms in circle two, the Mistborn circle"). Learning next lists the later forms with both
+  counts, such as "3 of 8 Emberberries · 1 of 2 trials won". Where to? marks a world type whose visits a form still
+  needs, "Learning the <form>: N of M visits".
+- **The bunting and the hall's wall** show the newest open circle. The hall of forms has a section for each open
+  circle, newest first, each with its count.
+- **A circle complete.** The first time the family has all ten forms of a later circle, "Circle two is complete"
+  names the Glimmerkin that brought the last of them, shows the ten, gives 300 stardust, and says which circle has
+  opened next: "Circle three has opened: the <name> circle". A new entry goes on `circles`. The sash and the crest's
+  gem come with circle one only.
+
+What's new (news version 97) tells of it. `test/forms.test.js` checks 10,000 circles from 2,000 nests: ten forms
+each, every one learnt with two real things in fair amounts, no pair repeated in a circle, looks apart, names unique
+in the nest and kind, and the same circles every time. `test/circles.py` plays circle two in the browser.
 
 ### 4.3 Littles
 
@@ -2740,7 +2785,7 @@ carries a format version (`v: 1`) and the time it was last saved (`savedAt`).
 
 Fields added after the move get a default in `afterLoad`, so older saves load unchanged: `wish` (today's wish)
 `j.wishes` (wishes granted), `j.pairs` (pair skills used), `pet.ate` (berries ever eaten, by element) and
-`pet.form` (the Mythic form), `pet.nine` (the heads-up one level before Mythic has been shown, 4.2.2), `pet.forms`, `pet.since` and an elder's `forms` (the forms learnt, 4.2.3), `circles`, `j.qNight`, `j.qWeather` and `j.qFriends` (circle one, 4.2.4), `formAt` (when each form came, 4.2.5), `friends` (quests finished together, by pair of littles), `lwish` (today's little wish), `reg` (the journey: `i` the current region, `n` the quests counted
+`pet.form` (the Mythic form), `pet.nine` (the heads-up one level before Mythic has been shown, 4.2.2), `pet.forms`, `pet.since` and an elder's `forms` (the forms learnt, 4.2.3), `circles`, `j.qNight`, `j.qWeather` and `j.qFriends` (circle one, 4.2.4), `formAt` (when each form came, 4.2.5), `pet.since.q.qTrials` and `qGames` (later circles, 4.2.6), `friends` (quests finished together, by pair of littles), `lwish` (today's little wish), `reg` (the journey: `i` the current region, `n` the quests counted
 there, `built` the nest pieces built, `order` this journey's regions in order, `quarters` the first journey's order for the garden's quarters), `j.regions` (regions beaten), `seen` (unlocks shown), `news` (the last news
 version shown), `today` (today's world: `day`, `done`), `j.days` (days today's world was finished), `advent` (December's gifts:
 `y`, `got`), `j.gifts` (gifts opened), `j.frost` (frostberries eaten), and on an egg `kinds`, `from` and `pair`

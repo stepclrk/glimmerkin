@@ -174,6 +174,65 @@ const FORMS = {
   hearth: { name: 'Hearthkeeper', text: 'small hearts circling it' }
 };
 const CIRCLE_ONE = ['ember', 'tide', 'stone', 'bloom', 'gale', 'glow', 'prism', 'moon', 'storm', 'hearth'];
+/* Circles after the first (4.2.6): ten forms built in code from the nest's seed and the circle's number, so every nest
+   has its own and the same ones come back on every load. A form is drawn from parts, named from two word tables, and
+   learnt with two things from different levers, counted since the Glimmerkin's last new form. */
+const GEN_PARTS = {
+  coat: ['spots', 'stripes', 'none'],
+  head: ['horns', 'antlers', 'crest', 'crown', 'halo', 'antenna'],
+  back: ['wings', 'plumes', 'fins', 'none'],
+  aura: ['orbs', 'petals', 'snow', 'sparks', 'rings']
+};
+const GEN_SAY = {
+  coat: { spots: 'a spotted coat', stripes: 'a striped coat', none: 'a smooth coat' },
+  head: { horns: 'curling horns', antlers: 'branching antlers', crest: 'a feathered crest', crown: 'a pointed crown', halo: 'a halo', antenna: 'glowing antennae' },
+  back: { wings: 'wide wings', plumes: 'trailing plumes', fins: 'back fins', none: '' },
+  aura: { orbs: 'circling lights', petals: 'falling petals', snow: 'drifting snowflakes', sparks: 'rising sparks', rings: 'rings of light' }
+};
+const GEN_FIRST = ['Mist', 'Thorn', 'Dusk', 'Pebble', 'Bright', 'Cinder', 'Hush', 'Frost', 'Fern', 'Dew', 'Rime', 'Glim', 'Brook', 'Ash', 'Coral', 'Amber', 'Willow', 'Hollow', 'Bramble', 'Sorrel', 'Thistle', 'Lumen', 'Drift', 'Ripple'];
+const GEN_SECOND = ['coil', 'wing', 'veil', 'mantle', 'song', 'fin', 'crown', 'tail', 'glow', 'whisker', 'heart', 'mane', 'plume', 'dancer', 'spire', 'shade', 'bloom', 'paw', 'drift', 'light'];
+const GEN_CIRCLE = ['Mistborn', 'Emberlit', 'Starwoven', 'Thistledown', 'Dewfall', 'Hollowlight', 'Brightwater', 'Cinderveil', 'Fernhollow', 'Moonmoss', 'Rimefrost', 'Willowmere', 'Amberglow', 'Brambleway', 'Ripplewood', 'Duskmeadow'];
+const GEN_AVOID = ['ass', 'butt', 'poo', 'fart', 'hell', 'damn', 'kill', 'die', 'sex', 'turd', 'piss'];   // never in a name
+/* What a generated form can be learnt with: berries, visits, or quests of a kind, with the amount needed. */
+const GEN_LEVERS = {
+  berries: { n: [8, 12] }, visits: { n: [2, 3] }, night: { n: [3, 4], key: 'qNight', what: 'quests finished at night' },
+  weather: { n: [3, 4], key: 'qWeather', what: 'quests finished in weather' }, friends: { n: [3, 5], key: 'qFriends', what: 'quests finished with friends in the party' },
+  trials: { n: [1, 2], key: 'qTrials', what: 'trials won' }, games: { n: [3, 5], key: 'qGames', what: 'little games played' }
+};
+const FIXED_NAMES = () => CIRCLE_ONE.map(f => FORMS[f].name.toLowerCase());
+function genCircle(seed, n, taken) {
+  const r = RNG(((seed >>> 0) ^ Math.imul(n + 7, 0x9E3779B1)) >>> 0), forms = [], names = taken || new Set(FIXED_NAMES()), looks = [], hows = new Set();
+  let cname, k = r.int(0, GEN_CIRCLE.length - 1);
+  for (let i = 0; i < GEN_CIRCLE.length; i++) { cname = GEN_CIRCLE[(k + i) % GEN_CIRCLE.length]; if (!names.has('circle:' + cname)) break; }
+  if (names.has('circle:' + cname)) cname = GEN_CIRCLE[k] + ' ' + n;   // after sixteen circles, a number
+  names.add('circle:' + cname);
+  const levers = Object.keys(GEN_LEVERS);
+  for (let i = 0; i < 10; i++) {
+    let look, name, how, tries = 0;
+    do {   // a look that differs from every other in the circle in at least two parts
+      look = { coat: r.pick(GEN_PARTS.coat), head: r.pick(GEN_PARTS.head), back: r.pick(GEN_PARTS.back), aura: r.pick(GEN_PARTS.aura), h1: r.int(0, 359), h2: r.int(0, 359) };
+      tries++;
+    } while (looks.some(o => ['coat', 'head', 'back', 'aura'].filter(k => o[k] === look[k]).length > 2) && tries < 200);
+    tries = 0;
+    do { name = r.pick(GEN_FIRST) + r.pick(GEN_SECOND); tries++; } while ((names.has(name.toLowerCase()) || GEN_AVOID.some(w => name.toLowerCase().includes(w))) && tries < 200);
+    tries = 0;
+    do {   // two different levers, and a pair no other form in the circle uses
+      const [a, b] = r.shuffle(levers.slice()).slice(0, 2).sort();
+      how = [a, b].map(k => { const L = GEN_LEVERS[k], need = { k, n: r.int(L.n[0], L.n[1]) }; if (k === 'berries' || k === 'visits') need.el = r.pick(ELS); return need; });
+      tries++;
+    } while (hows.has(how.map(h => h.k + (h.el || '')).join('+')) && tries < 200);
+    looks.push(look); names.add(name.toLowerCase()); hows.add(how.map(h => h.k + (h.el || '')).join('+'));
+    const say = [GEN_SAY.head[look.head], GEN_SAY.back[look.back], GEN_SAY.aura[look.aura]].filter(Boolean);
+    forms.push({ id: 'g' + n + '.' + i, name, text: say.slice(0, -1).join(', ') + ' and ' + say[say.length - 1], look, how });
+  }
+  return { n, name: cname, forms };
+}
+/* Circles two to upto, in order, so that no name comes twice in a nest. */
+function genCircles(seed, upto) {
+  const taken = new Set(FIXED_NAMES()), out = [];
+  for (let n = 2; n <= upto; n++) out.push(genCircle(seed, n, taken));
+  return out;
+}
 /* The Prismheart (4.4.8.2): every kind of berry eaten, the least-eaten at least three quarters as often as the most,
    and every world type visited. */
 const PRISM_MIN = 4, PRISM_SHARE = 0.75;
@@ -1946,7 +2005,7 @@ function windHit(changes, found, x, y) {
 /* Was the tap on a change already found? Then it is neither right nor wrong. */
 const windFound = (changes, found, x, y) => changes.some((ch, i) => found[i] && Math.hypot(ch.x - x, ch.y - y) <= WIND.hit);
 
-if (typeof module !== 'undefined') module.exports = { CIRCLE_ONE, PRISM_MIN, PRISM_SHARE, prismBalance, WEATHER_RATE, WEATHERS, weatherFor, TWO_WAYS_RATE, TWO_WAYS_FAR, quickWay, MOVER_RATE, MOVER_WILD, moverBare, moversFor, LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, POTION_RGB, POTION_WARM, POTION_ALL, potionColour, potionRight, potionWarmth, potionMarks, potionPick, MIRROR_W, MIRROR_H, mirrorBeam, mirrorBoard, POOL_SIZES, poolsPour, poolsLeast, poolsPuzzle, SONG_PADS, SONG_ROUNDS, stepTune, BOULDER_W, BOULDER_H, boulderPush, boulderReach, boulderDone, boulderSolve, boulderBoard, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };
+if (typeof module !== 'undefined') module.exports = { GEN_PARTS, GEN_LEVERS, GEN_AVOID, genCircle, genCircles, CIRCLE_ONE, PRISM_MIN, PRISM_SHARE, prismBalance, WEATHER_RATE, WEATHERS, weatherFor, TWO_WAYS_RATE, TWO_WAYS_FAR, quickWay, MOVER_RATE, MOVER_WILD, moverBare, moversFor, LINK, linkNext, linkCan, linkFind, linkLight, linkFill, POP, popGroup, popGroups, popApply, genPop, PILE, PILE_SHAPES, pileCells, pileBag, pileWell, pileFits, pileTurn, pileDrop, pileLand, pileSpawn, pileStamp, pileStep, SWAP, swapRuns, swapNext, swapCan, swapMoves, swapFill, swapShuffle, swapStep, swapPlay, gamePay, ERRANDS, ERRAND_IDS, DEEP, FLOWERS, FLOWER_IDS, flowerId, crossOf, flowerNeed, isLily, isNightHour, nightFrom, GARDEN_SEASONS, QUARTERS, quarterSeed, FLOWER_STAGES, GROUNDS, HIDE_KINDS, HIDE_PRIZES, groundsWalk, groundsFlood, groundsOpen, groundsProblem, genGrounds, WANDER, WDIRS, WANDER_OPENS, wanderWalk, wanderCan, genWander, GLIDE, glideStep, genGlide, glideLine, glidePay, WEAVE, weaveStars, threadsCross, weaveCan, HIDE, genHide, fillParty, GARDEN_N, GARDEN_REACH, gardenReach, gardenOpen, gardenWays, genGarden, gardenPay, SECRET_RATE, VAULT_RATE, EGG_CHANCE, TOOL_PLENTY, VAULT_TOOLS, PUZZLES, PUZZLE_IDS, PUZZLE_RATE, TRIALS, TRIAL_IDS, TRIAL_RATE, TRIAL_TRIES, POTION_RGB, POTION_WARM, POTION_ALL, potionColour, potionRight, potionWarmth, potionMarks, potionPick, MIRROR_W, MIRROR_H, mirrorBeam, mirrorBoard, POOL_SIZES, poolsPour, poolsLeast, poolsPuzzle, SONG_PADS, SONG_ROUNDS, stepTune, BOULDER_W, BOULDER_H, boulderPush, boulderReach, boulderDone, boulderSolve, boulderBoard, RUNE_KINDS, RUNE_ALL, runeFits, runeLeft, runeLock, runeMarks, RELIC_IDS, RELIC_RATE, LOCKS, LOCK_TOOLS, LOCK_SAY, lockHolds, STARFALL, genStarfall, starfallPay, FORMS, formFor, formScores, PAIRS, canClear, fireFrom, RULES, songOrder, RNG, KINDS, OBST, GLOOMS, BIOMES, SIZES, ELS, genWorld, planSolve, flood, nearIn, pathFrom, passable, fightCost, scared, maxSparks, kindsOf, petLevel, littleLevel, makeName, DIRS };
 if (typeof module !== 'undefined') Object.assign(module.exports, { BOUNCE, bounceWall, bounceLeft, bounceNew, bounceLaunch, bounceStep });
 if (typeof module !== 'undefined') Object.assign(module.exports, { KITE, kiteNew, kiteStep, kiteTurn, kiteTaken, kiteDist, kiteStepSecs });
 if (typeof module !== 'undefined') Object.assign(module.exports, { PEEK, peekSize, peekNew, peekFlip, peekHide, peekNext });
