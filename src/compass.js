@@ -55,7 +55,38 @@ const formWorld = el => BIOMES.find(b => b.el === el);
 function formQuest(q) {
   const j = S.j; if (NIGHT_HOURS(new Date().getHours())) j.qNight = (j.qNight || 0) + 1;
   if (q.world && q.world.weather) j.qWeather = (j.qWeather || 0) + 1;
-  const ids = (q.lits || []).map(f => f.l.id); if (ids.some((a, i) => ids.some((b, k) => k > i && areFriends(a, b)))) j.qFriends = (j.qFriends || 0) + 1;
+  if (questFriends(q)) j.qFriends = (j.qFriends || 0) + 1;
+}
+const questFriends = q => { const ids = (q.lits || []).map(f => f.l.id); return ids.some((a, i) => ids.some((b, k) => k > i && areFriends(a, b))); };
+/* ---------- form perks (4.2.7): a small gift for each successful quest, from the form being worn ---------- */
+const PERK_BERRIES = 2, PERK_DUST = 6, PERK_ANY = 3;
+/* What the form gives: berries after a quest in one world type, or stardust for a kind of quest. A later circle's
+   form gives what goes with the first thing it is learnt with. */
+function perkOf(f) {
+  if (ELS.includes(f)) return { el: f };
+  if (f === 'prism') return { any: true };
+  if (f === 'moon') return { when: 'night' }; if (f === 'storm') return { when: 'weather' }; if (f === 'hearth') return { when: 'friends' };
+  const h = FORMS[f] && FORMS[f].how && FORMS[f].how[0]; if (!h) return null;
+  return h.el ? { el: h.el } : LEVER_KEY[h.k] && ['night', 'weather', 'friends'].includes(h.k) ? { when: h.k } : { dust: true };
+}
+const PERK_WHEN = { night: 'quest finished at night', weather: 'quest finished in weather', friends: 'quest finished with friends in the party' };
+function perkText(f) {
+  const k = perkOf(f); if (!k) return '';
+  if (k.el) return PERK_BERRIES + ' more ' + plural(BERRY[k.el]) + ' after every ' + formWorld(k.el).name + ' world.';
+  if (k.any) return 'One more berry of the world\'s kind after every quest.';
+  if (k.when) return PERK_DUST + ' more stardust for every ' + PERK_WHEN[k.when] + '.';
+  return PERK_ANY + ' more stardust for every quest finished.';
+}
+/* At the end of a successful quest: what the worn form adds, and the line that says so. */
+function formPerk(q) {
+  const f = S.pet.form, k = f && perkOf(f); if (!k) return null;
+  const who = FORMS[f].name + '\'s gift: ';
+  if (k.el && q.B.el === k.el) return { el: k.el, n: PERK_BERRIES, dust: 0, line: who + PERK_BERRIES + ' more ' + plural(BERRY[k.el]) + ' from the ' + formWorld(k.el).name + ' world.' };
+  if (k.any) return { el: q.B.el, n: 1, dust: 0, line: who + 'one more ' + BERRY[q.B.el] + '.' };
+  const on = k.when === 'night' ? NIGHT_HOURS(new Date().getHours()) : k.when === 'weather' ? !!(q.world && q.world.weather) : k.when === 'friends' ? questFriends(q) : false;
+  if (on) return { dust: PERK_DUST, line: who + PERK_DUST + ' more stardust for a ' + PERK_WHEN[k.when] + '.' };
+  if (k.dust) return { dust: PERK_ANY, line: who + PERK_ANY + ' more stardust.' };
+  return null;
 }
 /* Where counting starts for the next form: berries eaten and visits so far. */
 const shiftMark = () => ({ at: Date.now(), ate: Object.assign({}, S.pet.ate || {}), visits: Object.assign({}, formVisits()), q: Object.fromEntries(Object.values(LEVER_KEY).map(k => [k, leverNow(k)])) });
@@ -99,7 +130,7 @@ function tellShift() {
   const p = S.pet, was = p.form, newToFamily = formFirst(f.el, p);
   p.forms.push(f.el); p.since = shiftMark(); save(); updateHud(); sfx('grow');
   const crest = checkCrest(), circle = checkCircle();
-  openSheet('<h2>A new form</h2><div style="display:flex;justify-content:center"><canvas data-ic="form:' + f.el + '" data-size="120"></canvas></div><p>' + esc(p.name) + ' has learnt the <b>' + FORMS[f.el].name + '</b>, with ' + FORMS[f.el].text + '. ' + (newToFamily ? 'It is new to the family.' : 'The family has had it before.') + '</p>' + (newToFamily ? '<div class="card"><canvas data-ic="pennant:' + f.el + '" data-size="46"></canvas><div class="tx"><strong>A pennant for the nest, and ' + FORM_DUST + ' stardust</strong><small>Every form new to the family hangs a pennant in its colour on the bunting over the nest.</small></div></div>' : '') + '<p class="dim">It now knows ' + p.forms.length + ' forms. Tap its stage in the top panel to change which one it wears.</p>' +
+  openSheet('<h2>A new form</h2><div style="display:flex;justify-content:center"><canvas data-ic="form:' + f.el + '" data-size="120"></canvas></div><p>' + esc(p.name) + ' has learnt the <b>' + FORMS[f.el].name + '</b>, with ' + FORMS[f.el].text + '. ' + (newToFamily ? 'It is new to the family.' : 'The family has had it before.') + '</p><p class="dim">Worn, it gives ' + perkText(f.el).replace(/^./, ch => ch.toLowerCase()) + '</p>' + (newToFamily ? '<div class="card"><canvas data-ic="pennant:' + f.el + '" data-size="46"></canvas><div class="tx"><strong>A pennant for the nest, and ' + FORM_DUST + ' stardust</strong><small>Every form new to the family hangs a pennant in its colour on the bunting over the nest.</small></div></div>' : '') + '<p class="dim">It now knows ' + p.forms.length + ' forms. Tap its stage in the top panel to change which one it wears.</p>' +
     '<div class="btns"><button class="btn" data-do="keep">Keep the ' + FORMS[was].name + '</button><button class="btn main" data-do="wear">Wear it</button></div>',
     { keep: closeSheet, wear: () => { wearForm(f.el); closeSheet(); } }, () => { if (crest) setTimeout(tellCrest, 400); else if (circle) setTimeout(tellCircle, 400); });
   return true;
@@ -157,6 +188,7 @@ function openCompass(back) {
     const learnt = formsOf(p), left = shiftLeft();
     h += '<p>' + esc(p.name) + ' is a ' + FORMS[pf].name + ', with ' + FORMS[pf].text + ', and has learnt ' + nOf(learnt.length, 'form') + '. ' + famLine + (learnt.length > 1 ? ' Tap a form it has learnt to wear it.' : '') + '</p>';
     h += '<h3>Learnt</h3><div class="grid">' + learnt.map(el => '<button class="cell' + (el === pf ? ' on' : '') + '" data-do="wear" data-el="' + el + '"' + (el === pf ? ' aria-pressed="true"' : '') + '><canvas data-ic="form:' + el + '" data-size="44"></canvas><span>' + FORMS[el].name + '</span><em>' + (el === pf ? 'wearing' : 'wear') + '</em></button>').join('') + '</div>';
+    h += '<h3>What each gives</h3><p class="dim">The form it wears gives a small gift at the end of every successful quest.</p><ul class="perks">' + learnt.map(el => '<li' + (el === pf ? ' class="on"' : '') + '><b>' + FORMS[el].name + '</b>: ' + perkText(el) + '</li>').join('') + '</ul>';
     if (left.length) h += '<h3>Learning next</h3><p class="dim">Counted since it learnt the ' + FORMS[learnt[learnt.length - 1]].name + '. One of the six is learnt with ' + SHIFT_BERRIES + ' of its berries eaten and ' + SHIFT_VISITS + ' visits to its world type; the last three of the circle are learnt on quests.' + (cn.n > 1 ? ' Each form of a later circle is learnt with two things of its own.' : '') + '</p><div class="list">' + left.map(f => {
       const t = f.ok ? 'ready' : famTag(f.el), line = f.needs ? f.needs.map(needLine).join(' · ') : f.prism ? 'Needs the Prismheart\'s three conditions, over its whole life.' : f.what ? f.n + ' of ' + f.of + ' ' + f.what + (f.el === 'storm' && !unlocked('weather') ? '. Weather comes after fourteen quests.' : '') : f.b + ' of ' + SHIFT_BERRIES + ' ' + plural(BERRY[f.el]) + ' · ' + f.v + ' of ' + SHIFT_VISITS + ' ' + formWorld(f.el).name + ' worlds';
       return '<div class="card' + (f.ok ? ' lead' : '') + '"><canvas data-ic="form:' + f.el + '" data-size="48"></canvas><div class="tx"><strong>' + FORMS[f.el].name + (t ? tag(t) : '') + '</strong><small>' + line + '</small><span class="bar"><i style="width:' + Math.round(100 * f.part) + '%"></i></span></div></div>';

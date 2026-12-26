@@ -395,6 +395,24 @@ What's new (news version 97) tells of it. `test/forms.test.js` checks 10,000 cir
 each, every one learnt with two real things in fair amounts, no pair repeated in a circle, looks apart, names unique
 in the nest and kind, and the same circles every time. `test/circles.py` plays circle two in the browser.
 
+### 4.2.7 Gifts from forms
+
+The form the Glimmerkin wears gives a small gift at the end of every successful quest, added to what it brings home
+and said in a line of its own on the results sheet ("Sunflare's gift: 2 more Emberberries from the Emberfall
+world."). Nothing changes inside a world, so generated worlds are the same as before. A failed quest gets nothing.
+
+| Form | Gift |
+| --- | --- |
+| Each of the six | 2 more of its berries after a quest in its world type |
+| Prismheart | 1 more berry of the world's kind after any quest |
+| Moonwhisker | 6 more stardust for a quest finished at night |
+| Stormmane | 6 more stardust for a quest finished in weather |
+| Hearthkeeper | 6 more stardust for a quest finished with friends in the party |
+| A later circle's form (4.2.6) | Goes with the first thing it is learnt with: berries or visits of a kind give 2 more of that berry after a quest in its world type; quests at night, in weather or with friends give 6 more stardust for such a quest; trials or games give 3 more stardust for every quest |
+
+The compass lists what each learnt form gives under "What each gives", the worn one marked, and the "A new form"
+sheet says what the new one gives ("Worn, it gives …"). What's new (news version 98) tells of it.
+
 ### 4.3 Littles
 
 Littles are follower creatures. A player holds up to 8 and takes up to 3 on a quest. Each is drawn uniquely
