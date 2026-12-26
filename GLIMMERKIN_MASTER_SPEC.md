@@ -537,8 +537,12 @@ seed, of the little up close with one arm out to the camera, tilted a little, in
 with a flag, a beach with a lighthouse, a waterfall with a rainbow, a mushroom wood, desert dunes, a balloon above the
 clouds, a cloud castle, an icefield) at dawn, by day, at dusk or at night, named from the world adjectives ("the
 Whispering Heights"), and in a little under half of them a garden visitor wants to be in it too. A picture is kept as
-its seed and time (`s`, `at`, and `nu` until seen). At the nest, with nothing else open, the oldest unseen picture is
-shown ("A picture from Pip"); the journal has "Away on adventures" with each little, when it set off, its gift and its
+its seed and time (`s`, `at`, and `nu` until seen). At the nest, with nothing else open, unseen pictures are told
+of once. A single one is shown on its own ("A picture from Pip"). Two or more come as one notice, "Post from your
+littles", with a post bag and how many came from whom ("5 pictures have come from Pip and Mo, away on their
+adventures."), and "Later" or "See them all". Either button counts them all as seen, so the notice does not come
+back. "See them all" opens the post: those pictures, each little's together under its name, each opening large with
+"Back to the post". They are kept in the journal and the list below either way. The journal has "Away on adventures" with each little, when it set off, its gift and its
 pictures, each opening large. The tenth says it has found somewhere lovely to stay. What's new (23) tells everyone.
 Littles has an "Away on adventures" card at its foot while anyone is away, naming them, which opens the same list on a
 sheet of its own with Back to Littles. Each little in the list (there and in the journal) says when it set off, how

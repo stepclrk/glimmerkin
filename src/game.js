@@ -362,6 +362,7 @@ function paintIcons(root) {
     else if (kind === 'piece') drawPieceIcon(c, a, size);
     else if (kind === 'burrow') drawBurrowRoom(c, wd, size, T);
     else if (kind === 'away') paintAway(c, a, b, wd, size);
+    else if (kind === 'post') drawPostBag(c, wd, size);
     else if (kind === 'build') drawBuildIcon(c, a, size);
     else if (kind === 'favour') drawFavour(c, m, m, size * 0.92);
     else if (kind === 'board') drawReqBoard(c, m, m + size * 0.08, size * 0.95);
