@@ -9,9 +9,17 @@ const COMPASS_MARKS_AT = 6;   // the bond level from which Where to? marks porta
 const COMPASS_AHEAD_AT = 9;   // the bond level of the heads-up
 const COMPASS_MOST = 60;      // how many berries or worlds the compass looks ahead before it says "a long way"
 const SHIFT_BERRIES = 12, SHIFT_VISITS = 3;   // since its last form: this many of a form's berries and visits to its world type
+const LEARNT_ONLY = { moon: { n: 4, what: 'quests finished at night', key: 'qNight' }, storm: { n: 4, what: 'quests finished in weather', key: 'qWeather' }, hearth: { n: 5, what: 'quests finished with friends in the party', key: 'qFriends' } };   // circle one's last three (4.2.4)
+const CIRCLE_DUST = 300;
 const formWorld = el => BIOMES.find(b => b.el === el);
+/* Counts the quests the last three forms are learnt from, as each successful quest ends. */
+function formQuest(q) {
+  const j = S.j; if (NIGHT_HOURS(new Date().getHours())) j.qNight = (j.qNight || 0) + 1;
+  if (q.world && q.world.weather) j.qWeather = (j.qWeather || 0) + 1;
+  const ids = (q.lits || []).map(f => f.l.id); if (ids.some((a, i) => ids.some((b, k) => k > i && areFriends(a, b)))) j.qFriends = (j.qFriends || 0) + 1;
+}
 /* Where counting starts for the next form: berries eaten and visits so far. */
-const shiftMark = () => ({ at: Date.now(), ate: Object.assign({}, S.pet.ate || {}), visits: Object.assign({}, formVisits()) });
+const shiftMark = () => ({ at: Date.now(), ate: Object.assign({}, S.pet.ate || {}), visits: Object.assign({}, formVisits()), q: { qNight: S.j.qNight || 0, qWeather: S.j.qWeather || 0, qFriends: S.j.qFriends || 0 } });
 /* At bond level 10: its first form, from the pull (4.2), and counting starts for the next. */
 function becomeMythic(p) {
   p.form = formNow(p); p.forms = [p.form];
@@ -22,14 +30,16 @@ function becomeMythic(p) {
 function shiftProgress(el) {
   const p = S.pet;
   if (el === 'prism') { const pb = prismBalance(p, formVisits()); return { prism: true, ok: pb.ok, part: pb.ok ? 1 : Math.min(1, (Math.min(pb.lo, PRISM_MIN) / PRISM_MIN + (pb.hi ? Math.min(1, pb.lo / (pb.hi * PRISM_SHARE)) : 0) + pb.seen / BIOMES.length) / 3) }; }
-  const since = p.since || shiftMark(), w = formWorld(el).id;
+  const since = p.since || shiftMark(), X = LEARNT_ONLY[el];
+  if (X) { const n = Math.max(0, (S.j[X.key] || 0) - ((since.q || {})[X.key] || 0)); return { n, of: X.n, what: X.what, ok: n >= X.n, part: Math.min(1, n / X.n) }; }
+  const w = formWorld(el).id;
   const b = Math.max(0, ((p.ate || {})[el] || 0) - (since.ate[el] || 0)), v = Math.max(0, (formVisits()[w] || 0) - (since.visits[w] || 0));
   return { b, v, ok: b >= SHIFT_BERRIES && v >= SHIFT_VISITS, part: (Math.min(b, SHIFT_BERRIES) / SHIFT_BERRIES + Math.min(v, SHIFT_VISITS) / SHIFT_VISITS) / 2 };
 }
 /* The forms still to learn, nearest first; the Prismheart only for a Glimmerkin that can become one. */
 function shiftLeft() {
   const p = S.pet, have = new Set(formsOf(p)), fam = familyForms();
-  return ELS.concat(prismOpen() ? ['prism'] : []).filter(el => !have.has(el)).map(el => ({ el, ...shiftProgress(el) }))
+  return CIRCLE_ONE.filter(el => el !== 'prism' || prismOpen()).filter(el => !have.has(el)).map(el => ({ el, ...shiftProgress(el) }))
     .sort((a, b) => (b.ok - a.ok) || (fam.has(a.el) - fam.has(b.el)) || (b.part - a.part));
 }
 /* The form ready to be learnt now, if any: one the family lacks first. */
@@ -39,10 +49,10 @@ function tellShift() {
   const f = shiftReady(); if (!f || scene !== 'home' || !ui.sheet.hidden) return false;
   const p = S.pet, newToFamily = !familyForms().has(f.el), was = p.form;
   p.forms.push(f.el); p.since = shiftMark(); save(); sfx('grow');
-  const crest = checkCrest();
+  const crest = checkCrest(), circle = checkCircle();
   openSheet('<h2>A new form</h2><div style="display:flex;justify-content:center"><canvas data-ic="form:' + f.el + '" data-size="120"></canvas></div><p>' + esc(p.name) + ' has learnt the <b>' + FORMS[f.el].name + '</b>, with ' + FORMS[f.el].text + '. ' + (newToFamily ? 'It is new to the family.' : 'The family has had it before.') + '</p><p class="dim">It now knows ' + p.forms.length + ' forms. Tap its stage in the top panel to change which one it wears.</p>' +
     '<div class="btns"><button class="btn" data-do="keep">Keep the ' + FORMS[was].name + '</button><button class="btn main" data-do="wear">Wear it</button></div>',
-    { keep: closeSheet, wear: () => { wearForm(f.el); closeSheet(); } }, () => { if (crest) setTimeout(tellCrest, 400); });
+    { keep: closeSheet, wear: () => { wearForm(f.el); closeSheet(); } }, () => { if (crest) setTimeout(tellCrest, 400); else if (circle) setTimeout(tellCircle, 400); });
   return true;
 }
 /* Wears a form it has learnt: the look, the top panel, and everything that reads pet.form follow. */
@@ -90,22 +100,22 @@ function prismChecklist() {
 }
 function openCompass(back) {
   const p = S.pet, L = petLevel(p.xp), fam = familyForms(), firsts = crestFirsts(), pf = p.form, lean = formNow(p), po = prismOpen();
-  const famLine = 'The family has ' + sixHad() + ' of the 6 forms' + (fam.has('prism') ? ' and the Prismheart' : '') + '.';
+  const famLine = 'The family has ' + circleHad() + ' of the 10 forms in circle one.';
   const tag = t => ' <small class="ctag">· ' + t + '</small>';
   const famTag = el => fam.has(el) ? 'the family has it' + (firsts[el] ? ': ' + esc(firsts[el].name) : '') : '';
-  let h = '<h2>Mythic forms</h2>';
+  let h = '<h2>Mythic forms · circle one</h2>';
   if (pf) {
     const learnt = formsOf(p), left = shiftLeft();
     h += '<p>' + esc(p.name) + ' is a ' + FORMS[pf].name + ', with ' + FORMS[pf].text + ', and has learnt ' + nOf(learnt.length, 'form') + '. ' + famLine + (learnt.length > 1 ? ' Tap a form it has learnt to wear it.' : '') + '</p>';
     h += '<h3>Learnt</h3><div class="grid">' + learnt.map(el => '<button class="cell' + (el === pf ? ' on' : '') + '" data-do="wear" data-el="' + el + '"' + (el === pf ? ' aria-pressed="true"' : '') + '><canvas data-ic="form:' + el + '" data-size="44"></canvas><span>' + FORMS[el].name + '</span><em>' + (el === pf ? 'wearing' : 'wear') + '</em></button>').join('') + '</div>';
-    if (left.length) h += '<h3>Learning next</h3><p class="dim">Counted since it learnt the ' + FORMS[learnt[learnt.length - 1]].name + '. A form is learnt with ' + SHIFT_BERRIES + ' of its berries eaten and ' + SHIFT_VISITS + ' visits to its world type.</p><div class="list">' + left.map(f => {
-      const t = f.ok ? 'ready' : famTag(f.el), line = f.prism ? 'Needs the Prismheart\'s three conditions, over its whole life.' : f.b + ' of ' + SHIFT_BERRIES + ' ' + plural(BERRY[f.el]) + ' · ' + f.v + ' of ' + SHIFT_VISITS + ' ' + formWorld(f.el).name + ' worlds';
+    if (left.length) h += '<h3>Learning next</h3><p class="dim">Counted since it learnt the ' + FORMS[learnt[learnt.length - 1]].name + '. One of the six is learnt with ' + SHIFT_BERRIES + ' of its berries eaten and ' + SHIFT_VISITS + ' visits to its world type; the last three of the circle are learnt on quests.</p><div class="list">' + left.map(f => {
+      const t = f.ok ? 'ready' : famTag(f.el), line = f.prism ? 'Needs the Prismheart\'s three conditions, over its whole life.' : f.what ? f.n + ' of ' + f.of + ' ' + f.what + (f.el === 'storm' && !unlocked('weather') ? '. Weather comes after fourteen quests.' : '') : f.b + ' of ' + SHIFT_BERRIES + ' ' + plural(BERRY[f.el]) + ' · ' + f.v + ' of ' + SHIFT_VISITS + ' ' + formWorld(f.el).name + ' worlds';
       return '<div class="card' + (f.ok ? ' lead' : '') + '"><canvas data-ic="form:' + f.el + '" data-size="48"></canvas><div class="tx"><strong>' + FORMS[f.el].name + (t ? tag(t) : '') + '</strong><small>' + line + '</small><span class="bar"><i style="width:' + Math.round(100 * f.part) + '%"></i></span></div></div>';
     }).join('') + '</div>' + (left.some(f => f.prism) ? prismChecklist() : '');
     else h += '<p class="dim">' + esc(p.name) + ' has learnt every form there is.</p>';
   } else {
     h += '<p>' + esc(p.name) + ' is at bond level ' + L + '. At level 10 it becomes a Mythic, and right now it leans towards the <b>' + FORMS[lean].name + '</b>' + (fam.has(lean) ? ', a form the family already has.' : ', a form the family does not have yet.') + ' ' + famLine + '</p>';
-    if (po) h += '<h3>The Prismheart</h3><p class="dim">Born under the six-form crest, ' + esc(p.name) + ' can become the seventh form' + (lean === 'prism' ? ', and is on course to.' : ' if all three hold when it reaches level 10.') + '</p>' + prismChecklist();
+    if (po) h += '<h3>The Prismheart</h3><p class="dim">Under the six-form crest, ' + esc(p.name) + ' can become the seventh form' + (lean === 'prism' ? ', and is on course to.' : ' if all three hold when it reaches level 10.') + '</p>' + prismChecklist();
     const race = formRace(), top = race[0].score;
     h += '<h3>Which form it becomes</h3><p class="dim">Each berry eaten pulls towards its form, more while it is a recent favourite, and each visit to a world type pulls towards that world\'s form.</p><div class="list">' + race.map(r => {
       const lead = r.lead && lean !== 'prism', gap = Math.round(lead ? r.score - race[1].score : top - r.score);
@@ -113,8 +123,9 @@ function openCompass(back) {
       const t = lead ? 'leaning' : famTag(r.el);
       return '<div class="card' + (lead ? ' lead' : '') + '"><canvas data-ic="form:' + r.el + '" data-size="48"></canvas><div class="tx"><strong>' + FORMS[r.el].name + (t ? tag(t) : '') + '</strong><small>' + line + '</small><span class="bar"><i style="width:' + Math.round(100 * (top ? Math.max(0, r.score) / top : 0)) + '%"></i></span></div></div>';
     }).join('') + '</div>';
+    h += '<h3>Learnt later</h3><p class="dim">Once it is a Mythic, ' + esc(p.name) + ' keeps learning forms' + (po ? '.' : ', and the Prismheart opens once the family has all six.') + ' The last three are learnt on quests.</p><div class="grid">' + ['prism', 'moon', 'storm', 'hearth'].map(el => '<div class="cell' + (fam.has(el) ? '' : ' unk') + '"><canvas data-ic="form:' + el + '" data-size="44"></canvas><span>' + FORMS[el].name + '</span>' + (firsts[el] ? '<em>' + esc(firsts[el].name) + '</em>' : '') + '</div>').join('') + '</div>';
   }
-  if (fam.size) h += '<h3>The family has</h3><div class="grid">' + ELS.concat(['prism']).filter(el => fam.has(el)).map(el => '<div class="cell"><canvas data-ic="' + (firsts[el] ? firsts[el].ic : 'berry:' + el) + '" data-size="44"></canvas><span>' + FORMS[el].name + '</span>' + (firsts[el] ? '<em>' + esc(firsts[el].name) + '</em>' : '') + '</div>').join('') + '</div>';
+  if (fam.size) h += '<h3>The family has</h3><div class="grid">' + CIRCLE_ONE.filter(el => fam.has(el)).map(el => '<div class="cell"><canvas data-ic="' + (firsts[el] ? firsts[el].ic : 'berry:' + el) + '" data-size="44"></canvas><span>' + FORMS[el].name + '</span>' + (firsts[el] ? '<em>' + esc(firsts[el].name) + '</em>' : '') + '</div>').join('') + '</div>';
   openSheet(h + '<div class="btns"><button class="btn main" data-do="ok">' + (back ? back.label : 'Close') + '</button></div>', { ok: () => back ? back.go() : closeSheet(), wear: d => { wearForm(d.el); openCompass(back); } });
 }
 /* The heads-up, once per Glimmerkin, at the nest with nothing else open, from bond level 9 until it is a Mythic. */
@@ -138,3 +149,19 @@ function portalFormLine(biome) {
   return '<span class="fmark" style="color:' + hsl(EL_HUE[B.el], 85, 74) + '"><canvas data-ic="berry:' + B.el + '" data-size="16" aria-hidden="true"></canvas>Towards the ' + FORMS[B.el].name + (B.el === lean ? ' (leaning)' : fam.has(B.el) ? ' (the family has it)' : '') + '</span>';
 }
 $('#stage-tag').addEventListener('click', () => { unlockAudio(); ui.tray.hidden = true; sfx('chirp'); openCompass(); });
+/* ---------- circle one complete (4.2.4) ---------- */
+const circleHad = () => CIRCLE_ONE.filter(el => familyForms().has(el)).length;
+/* Earned once, the moment the family has all ten forms of circle one. Saved in `circles`, one entry per circle. */
+function checkCircle() {
+  if ((S.circles || []).length || circleHad() < CIRCLE_ONE.length) return false;
+  const firsts = crestFirsts(), last = Object.values(firsts).filter(f => CIRCLE_ONE.includes(f.form)).pop();
+  S.circles = [{ at: Date.now(), by: last.name, form: last.form, told: false }]; S.dust += CIRCLE_DUST; save(); updateHud();
+  return true;
+}
+function tellCircle() {
+  const c = (S.circles || [])[0]; if (!c || c.told || scene !== 'home' || !ui.sheet.hidden) return false;
+  c.told = true; save(); sfx('win'); const fs = crestFirsts();
+  openSheet('<h2>Circle one is complete</h2><p>With ' + esc(c.by) + ' a ' + FORMS[c.form].name + ', your family has had every one of the ten forms in circle one.</p><div class="grid">' + CIRCLE_ONE.map(el => '<div class="cell"><canvas data-ic="' + (fs[el] ? fs[el].ic : 'form:' + el) + '" data-size="44"></canvas><span>' + FORMS[el].name + '</span>' + (fs[el] ? '<em>' + esc(fs[el].name) + '</em>' : '') + '</div>').join('') + '</div>' +
+    '<div class="card"><canvas data-ic="crest" data-size="52"></canvas><div class="tx"><strong>A gift from the family</strong><small>' + CIRCLE_DUST + ' stardust.</small></div></div><div class="btns"><button class="btn main" data-do="ok">Wonderful</button></div>', { ok: closeSheet });
+  return true;
+}

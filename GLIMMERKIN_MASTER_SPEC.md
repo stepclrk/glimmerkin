@@ -227,7 +227,8 @@ The creature changes in three ways:
 
   The element with the highest pull wins: 1 for every berry of it ever eaten (`pet.ate`), 3 for each point of
   recent diet, and 2 for every visit to its world type. A tie goes to the element the creature's seed favours.
-  A seventh form, the Prismheart, opens once the family has had all six (4.4.8.2).
+  A seventh form, the Prismheart, opens once the family has had all six (4.4.8.2), and three more are only learnt,
+  making ten in circle one (4.2.4).
   Until then the journal and the form compass (4.2.2) say which form it leans towards. A save that was already Mythic before forms
   existed is given its form, from the same pull, when it loads. The HUD shows the form's name in place of
   "Mythic".
@@ -304,6 +305,31 @@ A Mythic Glimmerkin keeps learning forms, so the family collects them faster tha
 Saved on the Glimmerkin as `forms` (every form learnt, in order) and `since` (`at`, `ate` and `visits` when the last
 form was learnt), and on an elder as `forms`. An older Mythic save gets `forms` of its one form and starts counting
 at load. What's new (news version 94) tells of it.
+
+### 4.2.4 Circle one: ten forms
+
+Mythic forms come in circles of ten. Circle one is the six forms, the Prismheart and three forms that are only ever
+learnt (4.2.3), never taken at bond level 10:
+
+| Form | Learnt with, since the last form it learnt | Looks |
+| --- | --- | --- |
+| Moonwhisker | 4 quests finished at night (9 pm to 5 am) | A silver coat, a crescent on its brow, twinkling stars and a soft glow |
+| Stormmane | 4 quests finished in a world with weather (4.4.21) | A mane of storm cloud with a flicker of lightning |
+| Hearthkeeper | 5 quests finished with two littles in the party who are friends | Small hearts in warm colours circling it |
+
+- **Counting.** Each successful quest adds to `j.qNight`, `j.qWeather` and `j.qFriends`; the Glimmerkin's `since`
+  keeps their values when it last learnt a form. The compass shows each as "N of 4 quests finished at night", and
+  Stormmane's says weather comes after fourteen quests until it does.
+- **The Prismheart** opens to every Glimmerkin once the family has all six forms, whenever it hatched, both as a
+  first form at bond level 10 and as one learnt later.
+- **The compass** is headed "Mythic forms · circle one" and counts the family's forms out of ten. Before Mythic it
+  ends with the four forms "Learnt later", in silhouette until the family has them.
+- **Circle one complete.** The first time the family has all ten, a sheet, "Circle one is complete", names the
+  Glimmerkin that finished it and shows the ten forms, each with the Glimmerkin that first brought it home, and the
+  family is given 300 stardust. It comes at the nest when nothing else is open, after the six-form crest's moment
+  if both are due. Saved as `circles`, a list with one entry per completed circle: `at`, `by`, `form` and `told`.
+
+What's new (news version 95) tells of the three new forms.
 
 ### 4.3 Littles
 
@@ -1659,8 +1685,7 @@ and `told` (whether the moment has been shown). It is none until then.
 
 A seventh Mythic form, so that every generation after the crest still has a form to reach for.
 
-- **Who can.** A Glimmerkin hatched after the family earned the six-form crest (`pet.born` at or after `crest.at`).
-  The one that finished the set never can.
+- **Who can.** Any Glimmerkin, once the family has earned the six-form crest (4.2.4).
 - **How.** At bond level 10 it becomes a Prismheart instead of its usual form when all of these hold: it has eaten
   at least 4 of every kind of berry (`pet.ate`), the least-eaten kind at least three quarters as often as the
   most-eaten, and it has visited every world type (its own visits, `pet.visits`). Otherwise the usual pull decides
@@ -2695,7 +2720,7 @@ carries a format version (`v: 1`) and the time it was last saved (`savedAt`).
 
 Fields added after the move get a default in `afterLoad`, so older saves load unchanged: `wish` (today's wish)
 `j.wishes` (wishes granted), `j.pairs` (pair skills used), `pet.ate` (berries ever eaten, by element) and
-`pet.form` (the Mythic form), `pet.nine` (the heads-up one level before Mythic has been shown, 4.2.2), `pet.forms`, `pet.since` and an elder's `forms` (the forms learnt, 4.2.3), `friends` (quests finished together, by pair of littles), `lwish` (today's little wish), `reg` (the journey: `i` the current region, `n` the quests counted
+`pet.form` (the Mythic form), `pet.nine` (the heads-up one level before Mythic has been shown, 4.2.2), `pet.forms`, `pet.since` and an elder's `forms` (the forms learnt, 4.2.3), `circles`, `j.qNight`, `j.qWeather` and `j.qFriends` (circle one, 4.2.4), `friends` (quests finished together, by pair of littles), `lwish` (today's little wish), `reg` (the journey: `i` the current region, `n` the quests counted
 there, `built` the nest pieces built, `order` this journey's regions in order, `quarters` the first journey's order for the garden's quarters), `j.regions` (regions beaten), `seen` (unlocks shown), `news` (the last news
 version shown), `today` (today's world: `day`, `done`), `j.days` (days today's world was finished), `advent` (December's gifts:
 `y`, `got`), `j.gifts` (gifts opened), `j.frost` (frostberries eaten), and on an egg `kinds`, `from` and `pair`
