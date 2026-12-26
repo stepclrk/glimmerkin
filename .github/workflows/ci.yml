@@ -152,6 +152,12 @@ jobs:
         run: python3 test/crossings.py
       - name: Great worlds
         run: python3 test/great.py
+      - name: The long road
+        run: python3 test/road.py
+      - name: The sticker book
+        run: python3 test/stickers.py
+      - name: Expeditions
+        run: python3 test/trips.py
       - name: The cooking pot
         run: python3 test/pot.py
       - name: Village builds
