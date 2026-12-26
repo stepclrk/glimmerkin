@@ -68,7 +68,7 @@ async def main():
     R = RESULTS
     finish([
         ('no crest: usual form', R['no crest'][0]['open'] is False and R['no crest'][1] != 'prism'),
-        ('hatched before the crest: usual form', R['hatched before the crest'][0]['open'] is False and R['hatched before the crest'][1] != 'prism'),
+        ('hatched before the crest: open to it too (4.2.4)', R['hatched before the crest'][0]['open'] is True and R['hatched before the crest'][1] == 'prism'),
         ('uneven: usual form', R['uneven berries'][1] == 'glow'),
         ('too few: usual form', R['too few berries'][1] != 'prism'),
         ('world type missed: usual form', R['a world type missed'][1] != 'prism'),

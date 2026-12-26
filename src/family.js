@@ -20,8 +20,8 @@ const formVisits = () => S.gen > 1 ? (S.pet.visits || {}) : S.j.biomes;
 const formsOf = m => (m.forms && m.forms.length ? m.forms : m.form ? [m.form] : []);   // every form a Glimmerkin learnt (4.2.3), in order
 const familyForms = () => new Set(S.elders.concat([S.pet]).flatMap(formsOf));
 const sixHad = () => ELS.filter(el => familyForms().has(el)).length;   // of the six; the Prismheart is a seventh
-/* The Prismheart is open to a Glimmerkin hatched under the six-form crest, so never to the one that finished the set. */
-const prismOpen = () => !!S.crest && (S.pet.born || 0) >= S.crest.at;
+/* The Prismheart is open once the family has all six forms, to every Glimmerkin. */
+const prismOpen = () => !!S.crest;   // from the family's sixth form on (4.2.4)
 /* The form the Glimmerkin becomes, or leans towards: the Prismheart when it is open and balanced, else the usual. */
 const formNow = pet => pet === S.pet && prismOpen() && prismBalance(pet, formVisits()).ok ? 'prism' : formFor(pet, formVisits());
 /* A later generation's worlds go deeper (DEEP in core.js): one step for the second, two from the third on. */
@@ -147,7 +147,7 @@ function openCrest(first) {
   openSheet(first
     ? '<h2>The whole family</h2><p>With ' + esc(cr.by) + ' a ' + FORMS[cr.form].name + ', your family has had every one of the six Mythic forms. The six-form crest now hangs over the nest.</p>' + grid +
       '<div class="card"><canvas data-ic="thing:wear:circlet" data-size="52"></canvas><div class="tx"><strong>A gift from the elders</strong><small>' + CREST_DUST + ' stardust, and the six-form circlet for the wardrobe: a gold band with a light of every form.</small></div></div>' +
-      '<p class="dim">Tap the crest at any time to see who brought each form home. From the next generation on, a Glimmerkin hatched under the crest can become a seventh form: the Prismheart.</p><div class="btns"><button class="btn main" data-do="ok">Wonderful</button></div>'
+      '<p class="dim">Tap the crest at any time to see who brought each form home. From now on every Glimmerkin can reach a seventh form, the Prismheart, by eating every kind of berry evenly and visiting every world type.</p><div class="btns"><button class="btn main" data-do="ok">Wonderful</button></div>'
     : '<h2>The six-form crest</h2><p class="dim">Each form, and the Glimmerkin who first brought it home.' + (cr.at ? ' The family finished the set on ' + longDate(cr.at) + ', when ' + esc(cr.by) + ' became a ' + FORMS[cr.form].name + '.' : '') + '</p>' + grid +
       '<div class="btns"><button class="btn main" data-do="ok">Close</button></div>', { ok: closeSheet });
 }

@@ -55,12 +55,22 @@ function formLook(f) {
   if (f === 'gale') { base.ears = 'long'; base.float = 0.12; }
   if (f === 'glow') base.ears = 'antenna';
   if (f === 'prism') base.sat = 82;
+  if (f === 'moon') { base.sat = 16; base.ears = 'point'; }
+  if (f === 'storm') { base.sat = 34; base.ears = 'long'; }
+  if (f === 'hearth') base.ears = 'round';
   return base;
 }
 /* The Prismheart's six lights, one of each form's colour, circling it: those behind on the back layer, the rest in front. */
 function prismLights(c, G, front) {
   const { cx, cy, w, h, s, t, ph, still } = G;
   ELS.forEach((el, i) => { const a = (still ? i * TAU / 6 + 0.5 : t * 0.9 + i * TAU / 6) + ph; if ((Math.sin(a) > 0) !== front) return; const ox = cx + Math.cos(a) * w * 1.4, oy = cy - h * 0.15 + Math.sin(a) * h * 0.45; glow(c, ox, oy, s * 0.14, EL_HUE[el], 100, 70, front ? 0.85 : 0.6); c.fillStyle = hsl(EL_HUE[el], 92, 74); c.beginPath(); c.arc(ox, oy, s * 0.032, 0, TAU); c.fill(); });
+}
+/* The Hearthkeeper's hearts, in warm colours, circling it: those behind on the back layer, the rest in front. */
+function hearthHearts(c, G, front) {
+  const { cx, cy, w, h, s, t, ph, still } = G;
+  [340, 18, 300, 40, 320].forEach((hue, i) => { const a = (still ? i * TAU / 5 + 0.4 : t * 0.8 + i * TAU / 5) + ph; if ((Math.sin(a) > 0) !== front) return;
+    const x = cx + Math.cos(a) * w * 1.3, y = cy - h * 0.25 + Math.sin(a) * h * 0.45, r = s * 0.1 * (front ? 1 : 0.85); glow(c, x, y, r * 2.2, hue, 90, 72, front ? 0.45 : 0.3);
+    c.fillStyle = hsl(hue, 85, front ? 70 : 62); c.beginPath(); c.moveTo(x, y + r * 1.1); c.bezierCurveTo(x - r * 1.7, y, x - r * 0.7, y - r * 1.3, x, y - r * 0.45); c.bezierCurveTo(x + r * 0.7, y - r * 1.3, x + r * 1.7, y, x, y + r * 1.1); c.fill(); });
 }
 function mythic(c, L, G, layer) {
   const { cx, cy, w, h, s, t, ph, lw, C, still } = G, f = L.form, sw = still ? 0 : Math.sin(t * 2 + ph);
@@ -71,6 +81,11 @@ function mythic(c, L, G, layer) {
     else if (f === 'bloom') { for (const sd of [-1, 1]) { c.save(); c.translate(cx + sd * w * 0.6, cy - h * 0.2); c.rotate(sd * (0.9 + sw * 0.08)); c.fillStyle = hsl(115, 60, 55, 0.95); c.strokeStyle = hsl(140, 60, 22); c.lineWidth = lw; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(sd * s * 0.3, -s * 0.25, 0, -s * 0.62); c.quadraticCurveTo(-sd * s * 0.12, -s * 0.28, 0, 0); c.fill(); c.stroke(); c.beginPath(); c.moveTo(0, 0); c.lineTo(sd * s * 0.04, -s * 0.5); c.stroke(); c.restore(); } }
     else if (f === 'gale') wings(c, Object.assign({}, G, { s: s * 1.45, cy: cy - h * 0.1 }), 175);
     else if (f === 'prism') prismLights(c, G, false);
+    else if (f === 'moon') { glow(c, cx, cy - h * 0.35, s * 0.85, 215, 60, 88, still ? 0.3 : 0.24 + 0.06 * Math.sin(t * 1.3 + ph)); }
+    else if (f === 'storm') { const puffs = [[-1.0, 0.45, 0.26], [-0.85, 0.85, 0.3], [-0.45, 1.18, 0.34], [0.05, 1.3, 0.36], [0.5, 1.16, 0.33], [0.88, 0.82, 0.3], [1.02, 0.42, 0.25]]; c.strokeStyle = C.line; c.lineWidth = lw;
+      for (const [dx, dy, r] of puffs) { c.fillStyle = hsl(225, 16, 66); c.beginPath(); c.arc(cx + dx * w, cy - h * dy + sw * s * 0.006, s * r * 0.6, 0, TAU); c.fill(); c.stroke(); }
+      for (const [dx, dy, r] of puffs) { c.fillStyle = hsl(222, 20, 84); c.beginPath(); c.arc(cx + dx * w - s * 0.018, cy - h * dy - s * 0.018 + sw * s * 0.006, s * r * 0.4, 0, TAU); c.fill(); } }
+    else if (f === 'hearth') hearthHearts(c, G, false);
     else if (f === 'glow') { for (let i = 0; i < 3; i++) { const a = (still ? i * 2.1 : t * 1.2 + i * 2.1) + ph; if (Math.sin(a) > 0) continue; const ox = cx + Math.cos(a) * w * 1.35, oy = cy - h * 0.2 + Math.sin(a) * h * 0.5; glow(c, ox, oy, s * 0.16, 50, 100, 75, 0.8); c.fillStyle = '#fff6c4'; c.beginPath(); c.arc(ox, oy, s * 0.035, 0, TAU); c.fill(); } }
   } else {
     if (f === 'ember') { c.fillStyle = 'rgba(255,190,90,.9)'; starPath(c, cx, cy - h * 0.52, s * 0.06, s * 0.025, 4, t); c.fill(); }
@@ -79,6 +94,10 @@ function mythic(c, L, G, layer) {
     else if (f === 'bloom') { for (let i = -2; i <= 2; i++) { const fx = cx + i * w * 0.24, fy = cy - h * (0.98 - Math.abs(i) * 0.06); c.fillStyle = hsl([330, 48, 290, 48, 330][i + 2], 85, 75); for (let p = 0; p < 5; p++) { const a = p * TAU / 5; c.beginPath(); c.arc(fx + Math.cos(a) * s * 0.03, fy + Math.sin(a) * s * 0.03, s * 0.024, 0, TAU); c.fill(); } c.fillStyle = '#fff3a0'; c.beginPath(); c.arc(fx, fy, s * 0.02, 0, TAU); c.fill(); } }
     else if (f === 'gale') { for (let i = -1; i <= 1; i++) { c.save(); c.translate(cx + i * w * 0.14, cy - h * 0.95); c.rotate(i * 0.35 + sw * 0.08); c.fillStyle = hsl(170 + i * 20, 70, 82); c.strokeStyle = C.line; c.lineWidth = lw * 0.8; c.beginPath(); c.ellipse(0, -s * 0.12, s * 0.035, s * 0.12, 0, 0, TAU); c.fill(); c.stroke(); c.restore(); } }
     else if (f === 'prism') { prismLights(c, G, true); const gx = cx, gy = cy - h * 0.55; glow(c, gx, gy, s * 0.14, G.h0, 100, 75, 0.6); ELS.forEach((el, i) => { c.fillStyle = hsl(EL_HUE[el], 90, 72); c.beginPath(); c.moveTo(gx, gy); c.arc(gx, gy, s * 0.05, -Math.PI / 2 + i * TAU / 6, -Math.PI / 2 + (i + 1) * TAU / 6); c.closePath(); c.fill(); }); c.strokeStyle = C.line; c.lineWidth = lw * 0.6; c.beginPath(); c.arc(gx, gy, s * 0.05, 0, TAU); c.stroke(); }
+    else if (f === 'moon') { const mx = cx, my = cy - h * 0.86, r = s * 0.085; glow(c, mx, my, s * 0.16, 215, 80, 85, 0.3); c.save(); c.beginPath(); c.arc(mx, my, r, 0, TAU); c.clip(); c.beginPath(); c.arc(mx, my, r, 0, TAU); c.moveTo(mx + r * 1.4, my - r * 0.3); c.arc(mx + r * 0.55, my - r * 0.3, r * 0.85, 0, TAU); c.fillStyle = '#f4f6ff'; c.fill('evenodd'); c.strokeStyle = 'rgba(70,80,140,.85)'; c.lineWidth = lw * 0.7; c.stroke(); c.restore();
+      for (let i = 0; i < 3; i++) { const a = i * 2.2 + 0.6, tw = still ? 1 : 0.5 + 0.5 * Math.sin(t * 2.4 + i * 1.9 + ph); c.fillStyle = 'rgba(240,244,255,' + (0.4 + 0.6 * tw) + ')'; starPath(c, cx + Math.cos(a) * w * 1.15, cy - h * 0.75 + Math.sin(a) * h * 0.35, s * 0.03 * (0.7 + 0.3 * tw), s * 0.012, 4, 0); c.fill(); } }
+    else if (f === 'storm') { const on = still || Math.sin(t * 3.1 + ph) > 0.55; if (on) { const bx = cx + w * 0.55, by = cy - h * 1.22; glow(c, bx, by + s * 0.06, s * 0.12, 52, 100, 70, 0.55); c.fillStyle = '#ffe873'; c.strokeStyle = C.line; c.lineWidth = lw * 0.6; c.beginPath(); c.moveTo(bx, by); c.lineTo(bx - s * 0.045, by + s * 0.08); c.lineTo(bx - s * 0.005, by + s * 0.08); c.lineTo(bx - s * 0.03, by + s * 0.15); c.lineTo(bx + s * 0.05, by + s * 0.055); c.lineTo(bx + s * 0.01, by + s * 0.055); c.lineTo(bx + s * 0.03, by); c.closePath(); c.fill(); c.stroke(); } }
+    else if (f === 'hearth') hearthHearts(c, G, true);
     else if (f === 'glow') { for (let i = 0; i < 3; i++) { const a = (still ? i * 2.1 : t * 1.2 + i * 2.1) + ph; if (Math.sin(a) <= 0) continue; const ox = cx + Math.cos(a) * w * 1.35, oy = cy - h * 0.2 + Math.sin(a) * h * 0.5; glow(c, ox, oy, s * 0.18, 50, 100, 75, 0.9); c.fillStyle = '#fff6c4'; c.beginPath(); c.arc(ox, oy, s * 0.04, 0, TAU); c.fill(); } }
   }
 }
