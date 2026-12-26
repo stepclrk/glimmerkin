@@ -273,7 +273,7 @@ function openJournal(page) {
     (po && !pf ? ' Under the six-form crest, it can become the seventh form, a Prismheart: it needs every kind of berry eaten, the least-eaten at least three quarters as often as the most, and every world type visited. Now: the least-eaten kind ' + pb.lo + ', the most ' + pb.hi + ', and ' + pb.seen + ' of ' + BIOMES.length + ' world types visited.' : '') +
     '</p><div class="grid">' + ELS.map(fcell).join('') + (po || fam.has('prism') ? fcell('prism') : '') + '</div><div class="btns"><button class="btn" data-do="compass">The form compass</button></div>';
   const marks = S.pet.marks || []; G.family += '<h3>Starfruit marks · ' + marks.length + ' of ' + Object.keys(MARKS).length + '</h3><p class="dim">' + (marks.length ? esc(S.pet.name) + ' has ' + marks.map(m => MARKS[m]).join(', ') + '.' : 'None yet. Each starfruit eaten leaves a mark for good.') + '</p>';
-  G.journey += storyJournal(); G.family += familyJournal(); G.pictures += playJournal() + awayJournal(); G.wardrobe += wearJournal(); G.garden += gardenJournal() + visitorJournal();
+  G.journey += storyJournal(); G.family += familyJournal(); G.pictures += playJournal() + awayJournal() + tripsJournal(); G.wardrobe += wearJournal(); G.garden += gardenJournal() + visitorJournal();
   journalSheet(top, G, typeof page === 'string' ? page : null);
 }
 /* The journal opens on a contents page: three counts, shortcuts, and a row for each of its pages with how much of it is

@@ -2892,6 +2892,42 @@ the pages paid for (`stickerPages`), so each is paid once.
 of a file page, that nothing is earned while the journal stays shut, what is already done counting as it opens, the
 contents row and the new ones on the page, how-to lines, hidden stickers, a full page paid once, and an older save.
 
+### 4.4.35 Expeditions
+
+Added 26 December 2026 (from the same ideas round as the long road), in `src/trips.js`: littles set off by themselves
+to a world type for a few hours and come home with what they found. It gives a player something to come back for.
+
+**Opening.** Expeditions open after the ninth finished quest (an unlock sheet, "Expeditions"; What's new, news version
+101). From then Where to?'s Other places has a tile for them, saying how many are out and when the next is home, or
+"Send littles exploring".
+
+**Sending.** The sheet lists the expeditions out, each with its littles, its world type, how long until it is home and
+"Call home early". Below, while fewer than two are out (`TRIP_MAX`) and the nest has two or more littles: up to two
+littles from the nest (`TRIP_LITTLES`), a world type from those visited, and Short (2 hours) or Long (8 hours), with a
+line on what that brings. Send them off is greyed out until a little is chosen. One little always stays in the nest, and
+a third pick, or a pick that would leave the nest empty, is refused in a toast. Littles in the burrow do not go. A
+little sent leaves the nest and the party (Where to? fills the party again as it does when a party is empty) and is kept
+in the save with the expedition (`trips`: `to`, `len`, `at`, `back`, `seed` and the littles themselves in `ls`), as a
+little on a sleepover is kept in `sleep`. Today's little wish, little game ask or offer for that little is dropped.
+
+**Coming home.** Every few seconds, while the nest is in view with no sheet open and no room shown, an expedition whose
+time is up comes home: its littles go back to the nest, or the burrow when the nest is full, and a sheet, "Home from
+(world type)", shows what they brought. One comes home at a time. What they bring is rolled from the expedition's own
+seed, so it is the same whenever it is worked out (`tripFinds`):
+
+| Length | Berries of the world type's own, for each little | Stardust, for each little | Experience, for each little | Sometimes |
+| --- | --- | --- | --- | --- |
+| Short, 2 hours | 2 to 3 | 8 | 4 | Nothing more |
+| Long, 8 hours | 5 to 7 | 25 | 10 | About one in three: a map piece (while under three), a starfruit or a tool |
+
+A little whose kind is the world type's own finds 2 more berries. Called home early, an expedition's littles come home
+at once with nothing. The journal's Pictures and the nest page counts the expeditions home (`j.trips`) and those out.
+
+**Checks.** `test/trips.py` checks, in a browser, nothing before the ninth quest, the unlock sheet and the tile, the
+choices on the sheet, two littles at most, one always home, leaving the nest and the party, two out at most, calling
+one home early with nothing, waiting while a sheet is open, coming home with the finds worked out for it and
+experience, the journal and an older save.
+
 ### 4.6 The save document
 
 The whole game state for one player is a single JSON object, `S` in `src/game.js`, of a few kilobytes. It
@@ -2904,7 +2940,7 @@ there, `built` the nest pieces built, `order` this journey's regions in order, `
 version shown), `today` (today's world: `day`, `done`), `j.days` (days today's world was finished), `advent` (December's gifts:
 `y`, `got`), `j.gifts` (gifts opened), `j.frost` (frostberries eaten), and on an egg `kinds`, `from` and `pair`
 (a friends' egg, with `pair` on the little it hatches and on its `away` entry) with `j.feggs` (friends' eggs laid), `j.rules` (visits made while a world's rule applied, by world type) and `j.bonus`
-(visits to each bonus world), `road` (the long road's record: `best`, `runs`, `worlds`, 4.4.33), `stickers` and `stickerPages` (the sticker book, 4.4.34), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`, `seeds`). For things that move (4.4.19) `j.moveTold` and `j.lostHome`. For two ways out (4.4.20) `j.twoTold`. For weather (4.4.21) `j.weatherTold`. For the cooking pot (4.3.4) `pot`. For rooms of the nest (4.3.7) `rooms`. For village builds (4.4.22) `village.builds`, `village.used` and `village.made`. For evenings at the fire (4.4.27) `village.sang` and `j.songs`. For the glooms' cottage (4.4.28) `village.gloomsTold`. For rain showers (4.4.23) `garden.rainFrom` and `garden.rainTold`. For the pond (4.4.26) `garden.dive`, `garden.frogs` and `j.dives`. For things put where you like (4.3.6) `place` and each keepsake's `a`. For the Saturday fair (4.4.24) `fair` and `j.fairs`, and for the flower show (4.4.25) `j.shown`. For neighbours (4.4.29) `j.visits`, `j.sent`, `j.got`, `j.marks`, `j.sleeps`, `nbh` (hearts last told, by neighbour), `j.filled` (requests filled by a neighbour's gift), `from` on a picture (the neighbour who sent it), `sleep` (a sleepover asked for or away: `id`, `to`, `name`, `state`, with `lid` while asked and `l` and `back` while away; null otherwise) and `met` on a little.
+(visits to each bonus world), `road` (the long road's record: `best`, `runs`, `worlds`, 4.4.33), `stickers` and `stickerPages` (the sticker book, 4.4.34), `trips` and `j.trips` (expeditions, 4.4.35), `sky` (constellations kept from Starweave), and for nest play (4.3.1) `spot` with `j.spots` and `j.spotKinds`, `j.catchBest`, `pet.tricks`, `muck` on a little, `keeps`, `offer`, `j.tower`, `dream`, `j.copyBest` and `pics`, for a new generation (4.4.8) `gen`, `elders`, `heir`, `nestSeed`, `reg.most`, `reg.stars`, `pet.born`, `pet.q0`, `pet.visits`, `pet.hue0` and `el` on a picture, for dressing up (4.4.9) `wardrobe`, `pet.wear` and `wear` on an elder and a picture, and for the garden (4.4.7) `garden`, `tend` on a little, `j.flowers` and `j.picked`, for visitors `garden.seen`, and for a flower crown `pet.crown` and `crown` on a picture's `pet`. `burrow` (the burrow, 4.4.7: `littles` and `eggs`, or null before it is dug). `j.toolTold` (the tools whose first glow has been explained, 4.4.10), `j.lockTold` (the kinds of lock whose first meeting has been explained), `mark` on a little, on an adventure and on a picture's little (a starfruit mark of its own), `j.littleStars`, `j.sold`, `j.puzzles`, `j.songs`, `j.shrines`, `j.banners`, `portals.banner`, `j.vaults` (treasure vaults opened), `j.locked` (locked worlds visited) and `portals.locked` (the locked world on offer, with `needs`). `j.swaps` (eggs swapped at the trader), `away`, `awayNo` and `j.away` (adventures, 4.3). For the story of the glooms (4.4.11) `story` (`told`), `calmed`, `j.calmed` and `j.calmedBoss`. For Glimmer village (4.4.12) `village` (`roles`, `tended`, `stall`). For little games (4.3.3) `gask` and `j.games`. For the requests board (4.4.13) `req`, `favours` and `j.requests`. For the picnic basket (4.4.14) `basket` and `j.picnics`. For the hatchery (4.4.15) `chose` on an egg and `j.chosen`. For big builds (4.4.16) `builds`. For trials (4.4.17) `j.trials` (`tried`, `won`, `kinds`, `seeds`). For things that move (4.4.19) `j.moveTold` and `j.lostHome`. For two ways out (4.4.20) `j.twoTold`. For weather (4.4.21) `j.weatherTold`. For the cooking pot (4.3.4) `pot`. For rooms of the nest (4.3.7) `rooms`. For village builds (4.4.22) `village.builds`, `village.used` and `village.made`. For evenings at the fire (4.4.27) `village.sang` and `j.songs`. For the glooms' cottage (4.4.28) `village.gloomsTold`. For rain showers (4.4.23) `garden.rainFrom` and `garden.rainTold`. For the pond (4.4.26) `garden.dive`, `garden.frogs` and `j.dives`. For things put where you like (4.3.6) `place` and each keepsake's `a`. For the Saturday fair (4.4.24) `fair` and `j.fairs`, and for the flower show (4.4.25) `j.shown`. For neighbours (4.4.29) `j.visits`, `j.sent`, `j.got`, `j.marks`, `j.sleeps`, `nbh` (hearts last told, by neighbour), `j.filled` (requests filled by a neighbour's gift), `from` on a picture (the neighbour who sent it), `sleep` (a sleepover asked for or away: `id`, `to`, `name`, `state`, with `lid` while asked and `l` and `back` while away; null otherwise) and `met` on a little.
 
 Loading and storing happens in one place: `loadLocal`, `saveLocal`, `save`, `initCloud` and `pushCloud`. That
 is the only part of the game the hosted version changes. The rule it applies stays the same: the newer of

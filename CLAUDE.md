@@ -110,6 +110,7 @@ python3 test/nbgifts.py     # browser: gifts worth sending: berries, seeds, spar
 python3 test/nbhearts.py    # browser: neighbour hearts: the row and the visit, sleepovers at two, a level told once, the neckerchief at four
 python3 test/road.py        # browser: the long road: the unlock at eighteen, sparks carried on, the camp and its gifts, heading home, the best walk
 python3 test/stickers.py    # browser: the sticker book: earned as the journal opens, new ones named, how to earn the rest, hidden ones, a full page paid once
+python3 test/trips.py       # browser: expeditions: the unlock at nine, choosing littles, a world type and a length, one always home, calling home early, coming home with finds
 ( cd server && npm ci && npm run lint && npm test )    # server: type-check and tests (DATABASE_URL: see README)
 sh setup.sh && docker compose up -d --build && python3 test/hosted.py  # browser: the running stack on port 7777
 ```
