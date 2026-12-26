@@ -214,7 +214,7 @@ The creature changes in three ways:
 - **Diet.** There are six berries, one per element. What it eats shifts its colour and adds that element's
   feature (a flame, a leaf sprout, a halo and so on).
 - **Starfruit.** Each one eaten leaves one of eight permanent marks.
-- **Mythic form.** At bond level 10 it becomes one of six Mythics, fixed for good:
+- **Mythic form.** At bond level 10 it becomes one of six Mythics, and then keeps learning the others (4.2.3):
 
   | Element | Mythic | Looks |
   | --- | --- | --- |
@@ -251,8 +251,8 @@ appears 90 seconds later. Each wish is rolled from the local day and the creatur
 
 ### 4.2.2 The form compass
 
-Each Glimmerkin reaches one form, and a generation takes about 24 quests, so a form the family already has costs a
-whole generation. The form compass shows the race before it is decided.
+The first form a Glimmerkin takes is decided at bond level 10, and the rest are learnt one at a time afterwards
+(4.2.3). The form compass shows the race before it is decided, and what is still to learn after.
 
 - **Opening it.** Tapping the stage in the top panel ("Gen 3 · Wanderer · Lv 9") opens "Mythic forms" at any time.
   The journal's Mythic forms section has a button, "The form compass", that opens it with "Back to the journal".
@@ -265,8 +265,8 @@ whole generation. The form compass shows the race before it is decided.
 - **The Prismheart.** For a Glimmerkin that can become one (4.4.8.2) it adds a checklist of the three conditions,
   each ticked when met: every kind eaten at least 4 times (naming the least eaten), the least-eaten kind at least
   three quarters as often as the most (with how many more it needs), and every world type visited (naming those left).
-- **After Mythic** it names the form, and both views end with the forms the family has, each with the Glimmerkin
-  that first brought it home.
+- **After Mythic** it names the worn form and shows learning more forms (4.2.3). Both views end with the forms the
+  family has, each with the Glimmerkin that first brought it home.
 - **One level to go.** The first time the Glimmerkin is at bond level 9 or more and not yet Mythic, a sheet at the
   nest with nothing else open names the form it would become and whether the family has it, with "The form compass"
   and "Good". It comes straight after the level is reached at the nest, or after the quest, or at start-up, once
@@ -275,6 +275,35 @@ whole generation. The form compass shows the race before it is decided.
   world's colour naming the form that world pulls towards, with "(leaning)" for the leader and "(the family has it)".
 
 How it works says where to find the compass. What's new (news version 93) tells of it.
+
+### 4.2.3 Learning more forms
+
+A Mythic Glimmerkin keeps learning forms, so the family collects them faster than one a generation.
+
+- **Its first form** comes at bond level 10 from the pull (4.2), as before. Counting for the next form starts then.
+- **Another of the six** is learnt once, since the last form it learnt, it has eaten 12 of that form's berries and
+  visited its world type 3 times. Counting starts again from zero for every form each time one is learnt, so forms
+  come one at a time, about one every four to six quests.
+- **The Prismheart**, for a Glimmerkin that can become one (4.4.8.2), is learnt once its three conditions hold over
+  its whole life, so a Glimmerkin that missed a world type before level 10 can still learn it later.
+- **A new form** sheet comes at the nest with nothing else open, straight after the berry that made it ready, or
+  after the quest, or at start-up. It shows the Glimmerkin in the new form, says whether the form is new to the
+  family, and offers "Keep the <worn form>" and "Wear it". When more than one form is ready, one the family lacks
+  comes first.
+- **Wearing a form.** The compass (4.2.2) lists the forms it has learnt; tapping one wears it. The worn form is
+  `pet.form`, so the look, the top panel, pictures, the nest's song, rare littles and the village follow it. An elder
+  keeps the form it wore last and every form it learnt.
+- **The compass** after Mythic shows the forms learnt, then the forms still to learn, ready ones first, then those
+  the family lacks, each with its berries and visits so far ("8 of 12 Pebblenuts · 2 of 3 Stonesong worlds") and a
+  bar, and the Prismheart's checklist when it applies.
+- **Where to?** For a Mythic, a portal to a world type whose form it has not learnt says "Learning the <form>: N of
+  3 visits" until the visits are done.
+- **The family** counts every form any Glimmerkin learnt: the crest (4.4.8.1), "Forms in the family" and who first
+  brought each form home.
+
+Saved on the Glimmerkin as `forms` (every form learnt, in order) and `since` (`at`, `ate` and `visits` when the last
+form was learnt), and on an elder as `forms`. An older Mythic save gets `forms` of its one form and starts counting
+at load. What's new (news version 94) tells of it.
 
 ### 4.3 Littles
 
@@ -1607,15 +1636,16 @@ has had all six Mythic forms, the nest gains the six-form crest (4.4.8.1).
 
 #### 4.4.8.1 The six-form crest
 
-The crest is the family's reward for having had every Mythic form, which takes at least six generations because each
-Glimmerkin reaches one form and forms can repeat.
+The crest is the family's reward for having had every Mythic form. Every form a Glimmerkin learns counts (4.2.3), so
+one Glimmerkin can finish the set, after about 25 quests as a Mythic.
 
 - **Where.** A small gold ring with a light of each form's colour, in the top panel just after the stage and level
   (4.3.12). It hung above the nest until December 2026.
 - **The moment.** The first time the family has all six, a sheet, "The whole family", says which Glimmerkin
   finished the set and shows the six forms, each with the Glimmerkin that first brought it home (elders oldest first,
   then the current Glimmerkin). It comes at the nest when nothing else is open: straight after the Glimmerkin
-  becomes Mythic there, or after the quest that made it Mythic, or at start-up. It is shown once.
+  becomes Mythic there, or after the quest that made it Mythic, or when the "A new form" sheet that finished the set
+  is closed, or at start-up. It is shown once.
 - **The gift.** 300 stardust and the six-form circlet for the wardrobe (4.4.9), given once, when the set is
   finished. A save that already had all six forms gets both when it loads, and the moment at start-up.
 - **Tapping the crest** in the top panel opens "The six-form crest": the same six forms and who brought each one home, and the date
@@ -2665,7 +2695,7 @@ carries a format version (`v: 1`) and the time it was last saved (`savedAt`).
 
 Fields added after the move get a default in `afterLoad`, so older saves load unchanged: `wish` (today's wish)
 `j.wishes` (wishes granted), `j.pairs` (pair skills used), `pet.ate` (berries ever eaten, by element) and
-`pet.form` (the Mythic form), `pet.nine` (the heads-up one level before Mythic has been shown, 4.2.2), `friends` (quests finished together, by pair of littles), `lwish` (today's little wish), `reg` (the journey: `i` the current region, `n` the quests counted
+`pet.form` (the Mythic form), `pet.nine` (the heads-up one level before Mythic has been shown, 4.2.2), `pet.forms`, `pet.since` and an elder's `forms` (the forms learnt, 4.2.3), `friends` (quests finished together, by pair of littles), `lwish` (today's little wish), `reg` (the journey: `i` the current region, `n` the quests counted
 there, `built` the nest pieces built, `order` this journey's regions in order, `quarters` the first journey's order for the garden's quarters), `j.regions` (regions beaten), `seen` (unlocks shown), `news` (the last news
 version shown), `today` (today's world: `day`, `done`), `j.days` (days today's world was finished), `advent` (December's gifts:
 `y`, `got`), `j.gifts` (gifts opened), `j.frost` (frostberries eaten), and on an egg `kinds`, `from` and `pair`

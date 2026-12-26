@@ -17,7 +17,8 @@ const elder = () => S.elders.length ? S.elders[S.elders.length - 1] : null;
 /* The visits that pull towards a Mythic form: the journal's for the first Glimmerkin, as they always were, and its own
    for every one after, so a child is not pulled towards its parent's form. */
 const formVisits = () => S.gen > 1 ? (S.pet.visits || {}) : S.j.biomes;
-const familyForms = () => { const f = new Set(S.elders.map(e => e.form).filter(Boolean)); if (S.pet.form) f.add(S.pet.form); return f; };
+const formsOf = m => (m.forms && m.forms.length ? m.forms : m.form ? [m.form] : []);   // every form a Glimmerkin learnt (4.2.3), in order
+const familyForms = () => new Set(S.elders.concat([S.pet]).flatMap(formsOf));
 const sixHad = () => ELS.filter(el => familyForms().has(el)).length;   // of the six; the Prismheart is a seventh
 /* The Prismheart is open to a Glimmerkin hatched under the six-form crest, so never to the one that finished the set. */
 const prismOpen = () => !!S.crest && (S.pet.born || 0) >= S.crest.at;
@@ -101,8 +102,8 @@ function askHatch() {
 }
 function hatchHeir() {
   const h = S.heir; if (!h) return; const old = S.pet, r = RNG(h.seed), was = petLook(old);
-  if (!old.form) old.form = formNow(old);
-  S.elders.push({ name: old.name, seed: old.seed, xp: Math.round(old.xp), diet: Object.assign({}, old.diet), marks: (old.marks || []).slice(), form: old.form, tricks: Object.fromEntries(Object.keys(PET_TRICKS).filter(knows).map(k => [k, LEARN_AT])), born: old.born || S.createdAt || Date.now(), done: Date.now(), quests: S.quests - (old.q0 || 0) });
+  if (!old.form) becomeMythic(old);
+  S.elders.push({ name: old.name, seed: old.seed, xp: Math.round(old.xp), diet: Object.assign({}, old.diet), marks: (old.marks || []).slice(), form: old.form, forms: formsOf(old).slice(), tricks: Object.fromEntries(Object.keys(PET_TRICKS).filter(knows).map(k => [k, LEARN_AT])), born: old.born || S.createdAt || Date.now(), done: Date.now(), quests: S.quests - (old.q0 || 0) });
   if (old.hue0 !== undefined) S.elders[S.elders.length - 1].hue0 = old.hue0;
   if (old.wear) S.elders[S.elders.length - 1].wear = old.wear;   // the elder keeps what it was wearing; the new one hatches with nothing on
   const mark = (old.marks || []).length ? old.marks[old.marks.length - 1] : null;
@@ -121,8 +122,8 @@ function hatchHeir() {
 const CREST_DUST = 300;
 /* The family oldest first, the Glimmerkin last, with the one that first brought each form home. */
 function crestFirsts() {
-  const fam = S.elders.map((e, i) => ({ name: e.name, form: e.form, ic: 'elder:' + i })).concat(S.pet.form ? [{ name: S.pet.name, form: S.pet.form, ic: 'kin' }] : []), out = {};
-  for (const f of fam) if (f.form && !out[f.form]) out[f.form] = f;
+  const fam = S.elders.map((e, i) => ({ name: e.name, forms: formsOf(e), ic: 'elder:' + i })).concat([{ name: S.pet.name, forms: formsOf(S.pet), ic: 'kin' }]), out = {};
+  for (const f of fam) for (const form of f.forms) if (!out[form]) out[form] = { name: f.name, form, ic: f.ic };
   return out;
 }
 /* Earned once, the moment the sixth form arrives, or at load for a family that already had all six. */

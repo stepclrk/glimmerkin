@@ -64,9 +64,9 @@ async def main():
         # becoming a Mythic: the compass names its form, and the marks go
         await ev(SETUP, 9); await ev("S.pet.nine = true; gainXp(petNeed(9))"); await page.wait_for_timeout(300)
         await ev("closeSheet(); openCompass()")
-        rec('mythic', await ev("({ form: S.pet.form, became: " + SHEET + ".includes('became a Tidecaller'), family: " + SHEET + ".includes('The family has') })"))
+        rec('mythic', await ev("({ form: S.pet.form, became: " + SHEET + ".includes('is a Tidecaller'), family: " + SHEET + ".includes('The family has') })"))
         await ev("closeSheet(); openQuestSheet()"); await page.wait_for_timeout(200)
-        rec('mythic marks', await ev("document.querySelectorAll('#sheet .fmark').length"))
+        rec('mythic marks', await ev("[...document.querySelectorAll('#sheet .fmark')].map(e => e.textContent)"))
         # under the crest: the Prismheart's checklist
         await ev(SETUP, 9)
         await ev("""(() => { const E = (name, seed, form) => ({ name, seed, xp: 99999, diet: {}, marks: [], form, tricks: {}, born: Date.now() - 9e9, done: Date.now() - 5e9, quests: 40 });
@@ -98,7 +98,7 @@ async def main():
         ('portals name their form', len(R['where to']['marks']) > 0 and R['where to']['right']),
         ('no marks before level 6', R['young'] == 0),
         ('mythic compass', R['mythic']['form'] == 'tide' and R['mythic']['became'] and R['mythic']['family']),
-        ('no marks once Mythic', R['mythic marks'] == 0),
+        ('once Mythic, marks only for forms it is learning (4.2.3)', all(t.startswith('Learning the ') and 'Tidecaller' not in t for t in R['mythic marks'])),
         ('Prismheart checklist', R['prism']['list'] and R['prism']['least'] and R['prism']['share'] and R['prism']['worlds'] and R['prism']['ticks'] == 0 and R['prism']['had']),
         ('journal button', R['journal']['compass'] and R['journal']['back'] and R['journal back']),
         ('How it works', R['help']),
