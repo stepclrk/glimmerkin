@@ -206,6 +206,90 @@ jobs:
         run: python3 test/hatchery.py
       - name: Big builds
         run: python3 test/builds.py
+      - name: The Google Play app's page (no server, the bridge to Android)
+        run: |
+          sh android/page.sh
+          python3 test/app.py
+
+  android:
+    name: Android app builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: The Gradle wrapper is Gradle's own
+        uses: gradle/actions/wrapper-validation@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: The game and the icons into the app
+        run: |
+          sh android/page.sh
+          (cd server && npm ci --no-audit --no-fund && npm run build)
+          node android/icons.mjs
+      - name: Build a debug app and an unsigned release bundle, and run Android lint
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug bundleRelease lintDebug
+      - name: The app holds the game, targets API 36 and asks for nothing beyond notes
+        run: |
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
+          "$aapt" dump badging "$apk" | tee badging.txt
+          grep -q "package: name='io.flokr.glimmerkin'" badging.txt
+          grep -q "targetSdkVersion:'36'" badging.txt
+          # No INTERNET: the app cannot reach any server. Notes need the two below, and nothing else is asked for.
+          perms=$(grep "uses-permission" badging.txt | sed "s/.*name='\([^']*\)'.*/\1/" | sort | tr '\n' ' ')
+          echo "Permissions: $perms"
+          [ "$perms" = "android.permission.POST_NOTIFICATIONS android.permission.RECEIVE_BOOT_COMPLETED " ] || { echo "The app asks for a permission it should not need."; exit 1; }
+          unzip -l "$apk" | grep -q 'assets/index.html'
+          unzip -l "$apk" | grep -q 'assets/fonts/nunito-latin-wght-normal.woff2'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: glimmerkin-android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+
+  android-phone:
+    name: Android app on a phone
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: glimmerkin-android-debug
+          path: android/app/build/outputs/apk/debug
+      - name: Let the emulator use the runner's KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: The app on an Android 15 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SHOTS_DIR: ${{ runner.temp }}/shots
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: sh android/device-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: glimmerkin-android-screens
+          path: ${{ runner.temp }}/shots
+          retention-days: 7
 
   server:
     name: Server checks

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later. Only the save copy goes in the backup and moves to a new phone: save.json, written by
+     the game through the bridge (src/app.js). The WebView's own storage is left out, so a restored phone starts
+     from this copy rather than from half of the WebView's files. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="save.json" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="save.json" />
+    </device-transfer>
+</data-extraction-rules>

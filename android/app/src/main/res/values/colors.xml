@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The game's ink colour: the colour behind everything, so nothing flashes white while the page opens. -->
+    <color name="ink">#120D22</color>
+    <color name="lantern">#FFCF6B</color>
+</resources>

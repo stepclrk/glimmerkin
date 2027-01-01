@@ -25,6 +25,7 @@ before changing anything.
 | Backups | `backup/backup.sh` in its own container: nightly `pg_dump`, encrypted with `openssl` |
 | Pages around the game | Plain HTML, CSS and JavaScript in `server/pages/`. No libraries, nothing inline |
 | Front door | A Cloudflare Tunnel, set up by the owner, carrying `glimmerkin.flokr.io` to port 7777 |
+| Google Play app | `android/`: Java, a WebView holding the built game, no libraries and no INTERNET permission. See `android/README.md` |
 
 ## Commands
 
@@ -111,6 +112,8 @@ python3 test/nbhearts.py    # browser: neighbour hearts: the row and the visit, 
 python3 test/road.py        # browser: the long road: the unlock at eighteen, sparks carried on, the camp and its gifts, heading home, the best walk
 python3 test/stickers.py    # browser: the sticker book: earned as the journal opens, new ones named, how to earn the rest, hidden ones, a full page paid once
 python3 test/trips.py       # browser: expeditions: the unlock at nine, choosing littles, a world type and a length, one always home, calling home early, coming home with finds
+sh android/page.sh && python3 test/app.py   # browser: the Google Play app's page, with no server and a stand-in bridge
+( cd android && ./gradlew assembleDebug )   # the Android app (needs the Android SDK; CI builds it and plays it on an emulator)
 ( cd server && npm ci && npm run lint && npm test )    # server: type-check and tests (DATABASE_URL: see README)
 sh setup.sh && docker compose up -d --build && python3 test/hosted.py  # browser: the running stack on port 7777
 ```
@@ -142,7 +145,8 @@ what failed, and exits non-zero on failure. CI runs all of them on every pull re
   `.env.example` together, so that an existing install picks it up on its next update.
 - **Storage** goes through `loadLocal`, `saveLocal`, `save`, `initCloud` and `pushCloud` only. The account copy sits
   behind a store with `get` and `set`: `claudeStore` inside Claude, `serverStore` on the hosted site. The game
-  must keep working in both, and from a `file://` page with neither.
+  must keep working in both, and from a `file://` page with neither, and in the Google Play app (`APP`, `src/app.js`),
+  which has no account or server at all.
 - **Drawing** in the game is procedural. No image or sound files. The landing page's two screenshots in
   `server/pages/assets/` are the only images in the repository.
 - **Words on screen**: UK English, sentence case, plain and specific. Errors say what happened and what to do.
