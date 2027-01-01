@@ -609,12 +609,13 @@ function homeHit(pt) {
   if (S.heir && near({ x: H.heirPos && H.heirPos.x, y: H.heirPos && H.heirPos.y - H.baseS * 0.13 }, Math.max(24, H.baseS * 0.16))) return { k: 'heir' };
   let lf = null, ld = H.baseS * 0.26;   // the nearest little, where two stand close together
   for (const f of H.lits) { const d = f.room ? Infinity : Math.hypot(pt.x - f.x, pt.y - (f.y - H.baseS * 0.2)); if (d < ld) { ld = d; lf = f; } }
+  // A bubble waiting its turn: drawn over the toys, so it answers first (a glint can sit over the music box).
+  for (const g of H.glints || []) if (near(g, Math.max(20, bs8(H)))) return g.k === 'adv' ? { k: 'adv', id: g.id } : { k: g.k };
   const bd = S.toys.ball ? Math.hypot(pt.x - H.ball.px, pt.y - (H.ball.py - H.baseS * 0.08)) : Infinity;
   if (bd < 26 && !(lf && ld < bd)) return { k: 'ball' };   // unless a little standing over it is nearer
   if (S.toys.musicbox && near({ x: H.box && H.box.x, y: H.box && H.box.y - H.baseS * 0.08 }, 28)) return { k: 'box' };
   if (near(H.gift, Math.max(24, H.baseS * 0.2))) return { k: 'gift' };
   if (near(H.bubble, 30)) return { k: 'wish' };
-  for (const g of H.glints || []) if (near(g, Math.max(20, bs8(H)))) return g.k === 'adv' ? { k: 'adv', id: g.id } : { k: g.k };   // a bubble waiting its turn
   const ab = adventureHit(pt); if (ab) return { k: 'adv', id: ab };
   if (near(H.lbubble, 22)) return { k: 'lwish' };
   if (near(H.gbubble, 24)) return { k: 'game' };
