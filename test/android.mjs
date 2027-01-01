@@ -46,15 +46,18 @@ async function until(expression, ms = 30000) {
 function close() { if (ws) ws.close(); ws = null; try { adb('forward', '--remove', 'tcp:9222'); } catch (e) { } }
 const shot = name => writeFileSync(SHOTS + '/' + name, execFileSync('adb', ['exec-out', 'screencap', '-p']));
 const runAs = (...a) => { try { return adb('shell', 'run-as', PKG, ...a); } catch (e) { return ''; } };
-const focused = () => /mCurrentFocus=.*io\.flokr\.glimmerkin/.test(adb('shell', 'dumpsys', 'window'));
+// Whether the app is the one on screen: the resumed activity, as the activity manager tells it.
+const resumed = () => (adb('shell', 'dumpsys', 'activity', 'activities').split('\n').find(l => /ResumedActivity/.test(l)) || '').trim();
+const focused = () => /io\.flokr\.glimmerkin/.test(resumed());
 
 await open();
 rec('game open', await until("typeof S !== 'undefined' && !!S && scene === 'home'", 90000));
 await sleep(1500);
 await ev("closeSheet(); ui.tray.hidden = true; S.pet.asleep = false; S.pet.rest = 100; updateHud(); true");
 rec('app, not hosted', await ev("[APP, HOSTED]"));
-await ev("document.fonts.ready.then(() => true)");
-rec('typefaces', await ev("[document.fonts.check('16px Nunito'), document.fonts.check('16px \"Mystery Quest\"')]"));
+await ev("Promise.all([document.fonts.load('800 16px Nunito'), document.fonts.load('16px \"Mystery Quest\"')]).then(() => true, () => false)");
+rec('typefaces', await ev("[document.fonts.check('800 16px Nunito'), document.fonts.check('16px \"Mystery Quest\"')]"));
+rec('typeface files', await ev("[...document.fonts].map(f => f.family + ' ' + f.status).concat(performance.getEntriesByType('resource').map(e => e.name.split('/').pop() + ' ' + (e.responseStatus || '')))"));
 rec('fetched', await ev("performance.getEntriesByType('resource').map(e => e.name).filter(n => !n.startsWith('https://appassets.androidplatform.net/'))"));
 rec('the internet refused', await ev("fetch('https://example.com/').then(() => 'reached', () => 'refused')"));
 shot('android_nest.png');
@@ -86,8 +89,10 @@ adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
 rec('back closes the journal', await until("ui.sheet.hidden", 5000));
 rec('still in the app', focused());
 await sleep(800);
+rec('before the last back', await ev("({ busy: backBusy(), scene, sheet: ui.sheet.hidden ? null : (ui.sheet.querySelector('h2') || {}).textContent, tray: !ui.tray.hidden, room: home.room || 0 })"));
 adb('shell', 'input', 'keyevent', 'KEYCODE_BACK');
-await sleep(2000);
+await sleep(2500);
+rec('on screen after the last back', resumed());
 rec('back at the nest leaves', !focused());
 close();
 
