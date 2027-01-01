@@ -16,6 +16,7 @@ function pictureFile(draw, w, h, name) {
 const keepName = (who, at) => { const d = new Date(at); return 'glimmerkin-' + (String(who).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'picture') + '-' + d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + '.png'; };
 function keepPicture(draw, w, h, who, at) {
   let f; try { f = pictureFile(draw, w, h, keepName(who, at)); } catch (e) { toast('The picture could not be made. Try again.'); return; }
+  if (APP) { appPicture(f); return; }                                             // the Google Play app (src/app.js)
   if (keepByShare(f)) {
     navigator.share({ files: [f] }).catch(e => { if (!e || e.name !== 'AbortError') toast('The share sheet did not open. Try again.'); });
     return;
