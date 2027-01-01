@@ -86,7 +86,7 @@ async def main():
         # three red ribbons laid in the kite's way
         await ev("() => { const s = BW.s; s.turns = []; s.dir = [0, -1]; s.body = [[4, 8], [4, 9], [4, 10]]; s.cols = [null, 'tide', 'bloom']; s.clouds = []; s.ribbon = { x: 4, y: 7, c: 'ember' }; s.run = 0; s.last = null; BW.go = true; BW.stepT = 0; }")
         for y in (6, 5):
-            await page.wait_for_function("() => BW.s.caught >= 1 && BW.s.ribbon && BW.s.ribbon.y !== 7", timeout=4000) if y == 6 else None
+            await page.wait_for_function("() => BW.s.caught >= 1", timeout=4000) if y == 6 else None   # the new ribbon can land anywhere, row 7 too
             await ev("(y) => { BW.s.ribbon = { x: 4, y, c: 'ember' }; }", y)
             await page.wait_for_function("(y) => BW.s.body[0][1] <= y", arg=y, timeout=4000)
         await page.wait_for_timeout(50)
