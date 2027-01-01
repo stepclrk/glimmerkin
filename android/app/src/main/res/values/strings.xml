@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Glimmerkin</string>
+    <string name="notes_channel">Notes from the nest</string>
+    <string name="notes_channel_text">At most one a day, between 8 in the morning and 8 in the evening, for the kinds you switch on in the game.</string>
+</resources>

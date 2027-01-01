@@ -662,7 +662,9 @@ picture as a PNG (`src/keep.js`): drawn again at four times its size on the shee
 "Save to Photos" and opens the share sheet with the file, where Save Image puts it in Photos; the PNG is drawn and
 encoded inside the tap, because Safari opens the share sheet only from a tap. Everywhere else it reads "Save picture"
 and downloads the file: Android keeps it in Downloads, which the photos app shows, and the toast says so. It all
-happens on the device, so it works offline, in the home screen app and from a `file://` page. Selfies from littles
+happens on the device, so it works offline, in the home screen app and from a `file://` page. In the Google Play app
+(section 5) the PNG goes through the app into the phone's photos, in a Glimmerkin album (Pictures/Glimmerkin), and
+the toast says so. Selfies from littles
 away on adventures (4.3) have the same button. What's new (24) tells of it. The button sits in the journal rather than
 the top bar, where a fourth button would crowd out the creature's name on narrow phones.
 
@@ -1211,7 +1213,8 @@ screens when opened from the "?" sheet).
 **How it works.** The "?" sheet holds the game's tips in six topics, each a row naming the tips inside: Looking after
 your Glimmerkin, Quests, Littles, The nest, Out and about, and Collecting. One is open at a time, the first to begin
 with; a tap opens another and closes the one before, or closes the open one. A tip that matches no topic goes under the
-last. Got it, What's new, Keep a copy and (on the hosted site) Notes stay pinned at the bottom. Rearranged on
+last. Got it, What's new, Keep a copy, (in the Google Play app) Bring in and (on the hosted site and in the app)
+Notes stay pinned at the bottom. Rearranged on
 3 December 2026 (the tips had been one list of about ten screens).
 
 ### 4.4.4 Today's world
@@ -2993,7 +2996,11 @@ treated as before: stored if its `savedAt` is not older than the stored one, and
 
 **Keep a copy.** The "?" sheet has a "Keep a copy" button that shows the whole save as a code, `GLIM1.` followed
 by the save in base64. Pasting it into the account page brings that creature into the account. This is also how
-the owner's creature leaves the Claude-hosted version.
+the owner's creature leaves the Claude-hosted version. In the Google Play app, which has no account, the "?" sheet
+also has "Bring in": paste a code, see which creature it holds (name, bond level, quests, when it was saved) and
+which one it replaces, then "Bring in <name>", "Keep a copy of <name> first" or "Back". This is how a creature
+moves from the website into the app, and from one phone to another by hand. A code that cannot be read says so and
+asks for the whole code again.
 
 ## 5. Architecture
 
@@ -3104,7 +3111,9 @@ anything is open, and none at the bare nest. Chrome skips entries a page adds wi
 back, so entries are only added after a touch: several presses of back in a row without touching the game can
 still reach the bare nest's entry and leave. A sheet that opens by itself, with no tap since the last press, gets
 its entries at the next touch. Leaving for the sign-in or join page, a link in a sheet, or the reload for a new build first takes the game's entries off, so back from those pages is the nest. Nothing goes to the server, so it works offline. Inside Claude and from a `file://`
-page the history is left alone.
+page the history is left alone. The Google Play app leaves the history alone too: Android's back button asks the
+game for the same one step back (`appBack` in `src/app.js`), and the app goes to the background only when the game
+answers that the nest is bare.
 
 Inside the game, the "?" sheet says whether progress is saving to an account or only to this browser, links
 to sign in or to the account page, and has a "Keep a copy" button. On the hosted site, a guest also sees a
@@ -3132,8 +3141,54 @@ it belongs to the device. Periodic background sync is in Chrome on Android, for 
 where the phone will not allow it, the sheet says so in a sentence and the switch stays off. iPhone and iPad do
 not offer it.
 
-**Not built: a home screen widget.** A widget on Android's home screen needs native code in the Google Play
-app's Android project, which waits on that app being merged.
+In the Google Play app the same list goes to the app instead of the cache (`setNotes`), and the app keeps the same
+rules with Android's own parts: one inexact alarm for the next moment a note could be due, set again after the phone
+restarts or the app updates, and a notification channel called "Notes from the nest". Switching a kind on asks
+Android for permission to show notifications (Android 13 and later); if it is refused the sheet says where to
+allow it. Tapping a note opens the app.
+
+**Not built: a home screen widget.** A widget on Android's home screen would be native code in the Google Play
+app's Android project (`android/`).
+
+### The Google Play app
+
+Added 1 January 2027, replacing the Trusted Web Activity of November (pull request 99, never merged), which only
+opened `https://glimmerkin.flokr.io/play` and so needed the website. Stephen chose a fully standalone app: **the
+game ships inside the app and the app never talks to the website or any other server.** The website carries on as
+it is, with accounts, saves across devices and Neighbours.
+
+- **What it is.** `android/`: a small Android project in Java with no libraries beyond the Android SDK. One screen
+  holds a WebView showing the built game page, which `android/page.sh` copies into the app's assets. Package
+  `io.flokr.glimmerkin`, Android 10 (API 29) and later, targeting API 36 as Google Play requires. The page is served
+  from inside the app at `https://appassets.androidplatform.net/`, which stays the same from version to version, so
+  the game's own storage survives updates. Every other address is refused, and the app has no INTERNET permission.
+- **Typefaces.** The page normally takes Mystery Quest and Nunito from Google Fonts. `android/page.sh` swaps that
+  for copies kept in the app (`android/app/src/main/assets/fonts/`, SIL Open Font License, from Fontsource), so
+  they show with no connection and nothing is fetched.
+- **The game in the app.** The app adds `window.GlimmerkinApp` before the page runs, which sets `APP` in
+  `src/game.js`. The game then behaves as it does from a `file://` page: no account, no sign-in links, no
+  Neighbours (they need the website), no home screen offer, no update check, no service worker, and the hosted-only
+  stickers and What's new items are left out. `src/app.js` is the game's side of the bridge.
+- **The save.** The save lives on the phone, in the WebView's storage as on the web, with a copy written to the
+  app's own files (`save.json`) two seconds after a change and at once when the app goes out of view. Android's
+  backup includes only that file, so a new phone restored from the player's Google account starts from it when
+  the WebView's storage is empty. The "?" sheet says: "Progress is saved on this phone. Android's backup keeps a
+  copy with your Google account when backup is switched on, and Keep a copy gives you a code to move <name>
+  yourself." Keep a copy and Bring in (4.6) move a creature by hand, including from the website.
+- **Pictures, back, notes.** Pictures go to the phone's photos (4.3), the back button steps back through the game
+  (The back button, above), and notes from the nest are Android notifications (Notes from the nest, above).
+- **Permissions.** Only `POST_NOTIFICATIONS` (asked for when a note is switched on) and `RECEIVE_BOOT_COMPLETED`
+  (to set the next note again after a restart). CI fails if any other appears.
+- **Privacy.** The app collects nothing and sends nothing; uninstalling it removes everything but a backup the
+  player's own Google account keeps. On Google Play's Data safety form: no data collected, no data shared.
+- **Updates.** A change to the game reaches the app only in a new release: the "Android release" workflow, run by
+  hand, builds and signs the bundle from the branch it is run on, with the upload key in GitHub secrets
+  (`android/README.md`). Paid on Google Play with no adverts and no in-app purchases (decided 14 November 2026).
+- **Tests.** `test/app.py` plays the app's page in a browser with a stand-in bridge. CI builds the app, checks its
+  permissions, and runs it on an Android 15 emulator (`android/device-test.sh`, `test/android.mjs`): the game
+  opens with its typefaces and nothing fetched, the save copy, a restored phone, a picture in the photos, notes
+  handed over, and the back button.
+
 
 ### API
 

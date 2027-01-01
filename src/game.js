@@ -38,8 +38,9 @@ function newGame() {
   for (const k of kinds) s.pantry[k] = 2; s.pantry[r.pick(ELS)] = (s.pantry[r.pick(ELS)] || 0) + 2;
   return s;
 }
-function loadLocal() { try { const s = localStorage.getItem(SAVE_KEY); if (s) { const d = JSON.parse(s); if (d && d.v === 1 && d.pet && d.littles) return d; } } catch (e) { } return null; }
-function saveLocal() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } }
+function loadLocal() { try { const s = localStorage.getItem(SAVE_KEY) || (APP ? appCopy() : null);   // the app's own copy after a restore (src/app.js)
+  if (s) { const d = JSON.parse(s); if (d && d.v === 1 && d.pet && d.littles) return d; } } catch (e) { } return null; }
+function saveLocal() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } if (APP) appKeepSoon(); }
 let loadStamp = 0, cloudOk = false, cloudRef = null, cloudReady = false, cloudDirty = false, cloudBusy = false, cloudOff = false, cloudTimer = 0, pendingRemote = null;
 // Where the account copy lives: 'claude' inside a Claude artifact, 'server' on the hosted site, '' when there is none.
 let cloudKind = '', account = null, signedOut = false, cloudWaiting = false, cloudAsking = false, cloudRetry = 0, cloudAway = false, pendingConflict = null;   // signedOut: the hosted server answered that nobody is signed in
@@ -53,10 +54,13 @@ function readBase(id) { try { const b = JSON.parse(localStorage.getItem(BASE_KEY
 function writeBase(b) { try { if (b) localStorage.setItem(BASE_KEY, JSON.stringify(b)); else localStorage.removeItem(BASE_KEY); } catch (e) { } }
 function inStep(rev, savedAt) { if (cloudKind === 'server' && account) writeBase({ account: account.id, rev, savedAt: savedAt || 0, away: false }); }
 function markAway() { const b = readBase(); if (b && !b.away) { b.away = true; writeBase(b); } }
-const HOSTED = !(window.claude && window.claude.use) && /^https?:$/.test(location.protocol);
+// The Google Play app (android/, src/app.js) serves this page from inside the app and adds window.GlimmerkinApp
+// before it runs. It is not the hosted site, though its address is https: there is no account and no server.
+const APP = !!window.GlimmerkinApp;
+const HOSTED = !APP && !(window.claude && window.claude.use) && /^https?:$/.test(location.protocol);
 // savedAt only ever goes up, so a change made here counts as one even on a device whose clock is behind.
 function save() {
-  touched = true; S.savedAt = Math.max(Date.now(), (S.savedAt || 0) + 1); saveLocal(); if (HOSTED && typeof notesSync === 'function') notesSync();   // notes from the nest (src/notes.js)
+  touched = true; S.savedAt = Math.max(Date.now(), (S.savedAt || 0) + 1); saveLocal(); if ((HOSTED || APP) && typeof notesSync === 'function') notesSync();   // notes from the nest (src/notes.js)
   if (HOSTED && cloudKind !== 'claude' && (cloudAway || offline())) markAway(); cloudDirty = true; clearTimeout(cloudTimer); cloudTimer = setTimeout(pushCloud, 4000);
 }
 function validSave(d) { return !!(d && d.v === 1 && d.pet && d.littles); }
@@ -218,6 +222,7 @@ function saveNote() {
   }
   if (HOSTED && !signedOut && accountHere()) return offline() ? 'You are offline. Progress is saved on this device and will reach your account when you are back online.' : 'Progress is saved in this browser and will reach your account when the server can be reached.';
   if (HOSTED && !signedOut && offline()) return 'You are offline. Progress is saved on this device.';
+  if (APP) return 'Progress is saved on this phone. Android\'s backup keeps a copy with your Google account when backup is switched on, and Keep a copy gives you a code to move ' + esc(S.pet.name) + ' yourself.';
   if (HOSTED) return 'Progress is saved in this browser only. <a href="/signin">Sign in</a> or <a href="/join">create an account</a> to keep it on any device.';
   return cloudOk && !cloudOff ? 'Progress saves to your Claude account, so it follows you to any device.' : cloudRef && !cloudOff ? 'Progress saves to your Claude account once you have played a little.' : 'Progress is saved in this browser only. Account saving is not reachable right now.';
 }
@@ -225,7 +230,7 @@ function saveNote() {
 function saveCode() { return 'GLIM1.' + btoa(unescape(encodeURIComponent(JSON.stringify(S)))); }
 function openExport() {
   saveLocal();
-  openSheet('<h2>Keep a copy</h2><p>This code is ' + esc(S.pet.name) + ' and everything it owns, as of now. To move it to another Glimmerkin account, paste it into “Bring in a creature saved somewhere else” on the account page.</p><textarea id="save-code" readonly rows="5" aria-label="Save code">' + saveCode() + '</textarea><div class="btns"><button class="btn main" data-do="copy">Copy the code</button><button class="btn" data-do="ok">Done</button></div>', {
+  openSheet('<h2>Keep a copy</h2><p>This code is ' + esc(S.pet.name) + ' and everything it owns, as of now. ' + (APP ? 'To move it to another phone, paste it into Bring in, under “?” in the app there. To move it to the website, paste it into “Bring in a creature saved somewhere else” on your account page at glimmerkin.flokr.io.' : 'To move it to another Glimmerkin account, paste it into “Bring in a creature saved somewhere else” on the account page.') + '</p><textarea id="save-code" readonly rows="5" aria-label="Save code">' + saveCode() + '</textarea><div class="btns"><button class="btn main" data-do="copy">Copy the code</button><button class="btn" data-do="ok">Done</button></div>', {
     ok: closeSheet,
     copy: async () => {
       const box = $('#save-code'); let done = false;

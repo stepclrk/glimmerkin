@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'io.flokr.glimmerkin'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'io.flokr.glimmerkin'
+        minSdk 29      // Android 10: pictures go to the photos without asking for storage access
+        targetSdk 36
+        // Google Play needs a higher versionCode for every upload. The release workflow passes its run number.
+        versionCode((System.getenv('ANDROID_VERSION_CODE') ?: '1') as int)
+        versionName(System.getenv('ANDROID_VERSION_NAME') ?: '1.0.0')
+    }
+
+    signingConfigs {
+        // The upload key, only when the release workflow unpacks it (README.md, The upload key).
+        if (System.getenv('UPLOAD_KEYSTORE')) {
+            upload {
+                storeFile file(System.getenv('UPLOAD_KEYSTORE'))
+                storeType 'pkcs12'
+                storePassword System.getenv('UPLOAD_KEYSTORE_PASSWORD')
+                keyAlias 'upload'
+                keyPassword System.getenv('UPLOAD_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (System.getenv('UPLOAD_KEYSTORE')) signingConfig signingConfigs.upload
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    androidResources {
+        // The page is 1.5 MB of text: kept uncompressed it loads faster, and the bundle compresses it anyway.
+        noCompress 'html'
+    }
+}

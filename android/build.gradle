@@ -1,0 +1,4 @@
+// The Android app: the game inside a WebView, with no libraries beyond the Android SDK itself (README.md).
+plugins {
+    id 'com.android.application' version '8.13.2' apply false
+}
