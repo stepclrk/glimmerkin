@@ -61,8 +61,9 @@ async def main():
         ev = page.evaluate
 
         rec('app, not hosted', await ev("[APP, HOSTED, cloudKind]"))
-        await page.evaluate("document.fonts.ready")
-        rec('typefaces from the app', await ev("[document.fonts.check('16px Nunito'), document.fonts.check('16px \"Mystery Quest\"'), [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family).sort().join(',')]"))
+        # Loaded for the game's own text (Latin), then checked: a face for other scripts stays unloaded until needed.
+        await ev("Promise.all([document.fonts.load('800 16px Nunito', 'Glimmerkin'), document.fonts.load('16px \"Mystery Quest\"', 'Glimmerkin')]).then(() => true)")
+        rec('typefaces from the app', await ev("[document.fonts.check('800 16px Nunito', 'Glimmerkin'), document.fonts.check('16px \"Mystery Quest\"', 'Glimmerkin'), [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family).sort().join(',')]"))
         await page.screenshot(path=SHOTS + '/app_nest.png')
 
         # The save copy follows a change, a moment later.

@@ -55,8 +55,8 @@ rec('game open', await until("typeof S !== 'undefined' && !!S && scene === 'home
 await sleep(1500);
 await ev("closeSheet(); ui.tray.hidden = true; S.pet.asleep = false; S.pet.rest = 100; updateHud(); true");
 rec('app, not hosted', await ev("[APP, HOSTED]"));
-await ev("Promise.all([document.fonts.load('800 16px Nunito'), document.fonts.load('16px \"Mystery Quest\"')]).then(() => true, () => false)");
-rec('typefaces', await ev("[document.fonts.check('800 16px Nunito'), document.fonts.check('16px \"Mystery Quest\"')]"));
+await ev("Promise.all([document.fonts.load('800 16px Nunito', 'Glimmerkin'), document.fonts.load('16px \"Mystery Quest\"', 'Glimmerkin')]).then(() => true, () => false)");
+rec('typefaces', await ev("[document.fonts.check('800 16px Nunito', 'Glimmerkin'), document.fonts.check('16px \"Mystery Quest\"', 'Glimmerkin')]"));
 rec('typeface files', await ev("[...document.fonts].map(f => f.family + ' ' + f.status).concat(performance.getEntriesByType('resource').map(e => e.name.split('/').pop() + ' ' + (e.responseStatus || '')))"));
 rec('fetched', await ev("performance.getEntriesByType('resource').map(e => e.name).filter(n => !n.startsWith('https://appassets.androidplatform.net/'))"));
 rec('the internet refused', await ev("fetch('https://example.com/').then(() => 'reached', () => 'refused')"));
